@@ -1,0 +1,12 @@
+/* Vampiric Web • Dracula palette • Dank Mono is resolved locally. */
+:root {
+  --vw-night: #282A36;
+  --vw-panel: #44475A;
+  --vw-paper: #F8F8F2;
+  --vw-lilac: #BD93F9;
+  --vw-pink: #FF79C6;
+  --vw-cyan: #8BE9FD;
+  --vw-mint: #50FA7B;
+  --vw-warning: #F1FA8C;
+  --vw-font: "Dank Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}

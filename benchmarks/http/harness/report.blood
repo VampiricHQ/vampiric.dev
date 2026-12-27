@@ -1,0 +1,474 @@
+namespace http_benchmark
+
+priv fn f1(value: f64) -> str {
+    std.text.fmt_f64_fixed(value, 1)
+}
+
+priv fn f2(value: f64) -> str {
+    std.text.fmt_f64_fixed(value, 2)
+}
+
+priv fn count_text(value: f64) -> str {
+    grouped_u64(std.f64.to_u64(std.f64.round(value)))
+}
+
+priv fn throughput_scale(value: f64) -> f64 {
+    let step: f64 = if value <= 10_000.0 { 2_500.0 } else if value <= 40_000.0 { 10_000.0 } else if value <= 80_000.0 { 20_000.0 } else if value <= 160_000.0 { 40_000.0 } else if value <= 320_000.0 { 80_000.0 } else { 100_000.0 }
+    let top = step * 4.0
+    while top < value { top += step }
+    top
+}
+
+priv fn latency_scale(value: f64) -> f64 {
+    let step: f64 = if value <= 4.0 { 1.0 } else if value <= 8.0 { 2.0 } else if value <= 20.0 { 5.0 } else if value <= 40.0 { 10.0 } else if value <= 80.0 { 20.0 } else if value <= 160.0 { 40.0 } else { 50.0 }
+    let top = step * 4.0
+    while top < value { top += step }
+    top
+}
+
+pub fn latency_tick(value: f64) -> str {
+    if value == 0.0 { return "0" }
+    if value >= 10.0 || value == std.f64.trunc(value) { std.text.fmt_f64_fixed(value, 0) } else { std.text.fmt_f64_fixed(value, 1) }
+}
+
+pub fn throughput_tick(value: f64) -> str {
+    if value == 0.0 { return "0" }
+    compact_number(value)
+}
+
+pub fn throughput_line_chart(data: ResultFile, target: str) -> str {
+    chart_svg(data, target, "rps")
+}
+
+pub fn latency_line_chart(data: ResultFile, target: str) -> str {
+    chart_svg(data, target, "p95")
+}
+
+fn chart_svg(data: ResultFile, target: str, metric: str) -> str {
+    let width: f64 = 560.0
+    let height: f64 = 318.0
+    let left: f64 = 58.0
+    let right: f64 = 18.0
+    let top: f64 = 18.0
+    let bottom: f64 = 44.0
+    let plot_w = width - left - right
+    let plot_h = height - top - bottom
+    let cs = connections()
+    let highest: f64 = 0.0
+    for framework in framework_ids() {
+        for concurrency in cs {
+            let value = aggregate_at(data, framework, target, concurrency, metric)
+            if value > highest { highest = value }
+        }
+    }
+    let top_y = if metric == "rps" { throughput_scale(highest) } else { latency_scale(highest) }
+    if top_y <= 0.0 { return "<svg viewBox=\"0 0 560 318\"></svg>" }
+
+    let svg = "<svg viewBox=\"0 0 560 318\" role=\"img\" aria-label=\"$metric chart for $target\">"
+    for tick in 0..5 {
+        let frac = tick.to_f64() / 4.0
+        let y = top + plot_h - frac * plot_h
+        let value = top_y * frac
+        let label = if metric == "rps" { throughput_tick(value) } else { latency_tick(value) }
+        let opacity = if tick == 0 { "0.9" } else { "0.45" }
+        svg.push("<line x1=\"${f1(left)}\" y1=\"${f1(y)}\" x2=\"${f1(width - right)}\" y2=\"${f1(y)}\" stroke=\"var(--edge)\" stroke-width=\"1\" opacity=\"$opacity\"/>")
+        svg.push("<text x=\"${f1(left - 10.0)}\" y=\"${f1(y + 4.0)}\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted-foreground, #A7ABC1)\">$label</text>")
+    }
+    for i in 0..cs.len() {
+        let x = left + (i.to_f64() / (cs.len() - 1).to_f64()) * plot_w
+        svg.push("<line x1=\"${f1(x)}\" y1=\"${f1(top)}\" x2=\"${f1(x)}\" y2=\"${f1(top + plot_h)}\" stroke=\"var(--edge)\" stroke-width=\"1\" opacity=\"0.22\"/>")
+        svg.push("<text x=\"${f1(x)}\" y=\"${f1(height - 18.0)}\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted-foreground, #A7ABC1)\">c=${cs[i]}</text>")
+    }
+    for framework in framework_ids() {
+        let color = framework_color(framework)
+        let points = ""
+        let dots = ""
+        for i in 0..cs.len() {
+            let x = left + (i.to_f64() / (cs.len() - 1).to_f64()) * plot_w
+            let value = aggregate_at(data, framework, target, cs[i], metric)
+            let y = top + plot_h - (value / top_y) * plot_h
+            let pair = "${f1(x)},${f1(y)}"
+            if points.is_empty() {
+                points.push(pair)
+            } else {
+                points.push(" $pair")
+            }
+            dots.push("<circle cx=\"${f1(x)}\" cy=\"${f1(y)}\" r=\"4\" fill=\"$color\" stroke=\"var(--panel)\" stroke-width=\"1.8\"/>")
+        }
+        let line_cls = if framework == "vampiric" { "rpt-line rpt-vamp-line" } else { "rpt-line" }
+        let line_w = if framework == "vampiric" { "3.8" } else { "3" }
+        svg.push("<polyline class=\"$line_cls\" pathLength=\"1000\" fill=\"none\" stroke=\"$color\" stroke-width=\"$line_w\" stroke-linejoin=\"round\" stroke-linecap=\"round\" points=\"$points\"/>$dots")
+    }
+    svg.push("</svg>")
+    svg
+}
+
+pub fn high_load_bar_chart(data: ResultFile) -> str {
+    let width: f64 = 1160.0
+    let height: f64 = 320.0
+    let left: f64 = 76.0
+    let right: f64 = 22.0
+    let top: f64 = 24.0
+    let bottom: f64 = 56.0
+    let plot_w = width - left - right
+    let plot_h = height - top - bottom
+    let cs = connections()
+    let high = cs[cs.len() - 1]
+    let highest: f64 = 0.0
+    for target in test_names() {
+        for framework in framework_ids() {
+            let value = aggregate(data, framework, target, high).rps
+            if value > highest { highest = value }
+        }
+    }
+    let top_y = throughput_scale(highest)
+    if top_y <= 0.0 { return "<svg viewBox=\"0 0 1160 320\"></svg>" }
+
+    let svg = "<svg viewBox=\"0 0 1160 320\" role=\"img\" aria-label=\"Throughput at high load\">"
+    for tick in 0..5 {
+        let frac = tick.to_f64() / 4.0
+        let y = top + plot_h - frac * plot_h
+        let label = throughput_tick(top_y * frac)
+        let opacity = if tick == 0 { "0.9" } else { "0.45" }
+        svg.push("<line x1=\"${f1(left)}\" y1=\"${f1(y)}\" x2=\"${f1(width - right)}\" y2=\"${f1(y)}\" stroke=\"var(--edge)\" stroke-width=\"1\" opacity=\"$opacity\"/>")
+        svg.push("<text x=\"${f1(left - 12.0)}\" y=\"${f1(y + 4.0)}\" text-anchor=\"end\" font-size=\"12\" fill=\"var(--muted-foreground, #A7ABC1)\">$label</text>")
+    }
+    svg.push("<text transform=\"translate(20 ${f1(top + plot_h / 2.0)}) rotate(-90)\" text-anchor=\"middle\" font-size=\"12\" fill=\"var(--muted-foreground, #A7ABC1)\">requests / second</text>")
+
+    let targets = test_names()
+    let group_w = plot_w / 2.0
+    let frameworks = framework_ids()
+    let bar_w = 52.0
+    let gap = 10.0
+    let total_w = bar_w * frameworks.len().to_f64() + gap * (frameworks.len().to_f64() - 1.0)
+    for target_index in 0..targets.len() {
+        let target = targets[target_index]
+        let center = left + group_w * (target_index.to_f64() + 0.5)
+        let start_x = center - total_w / 2.0
+        for framework_index in 0..frameworks.len() {
+            let framework = frameworks[framework_index]
+            let value = aggregate(data, framework, target, high).rps
+            let bar_h = (value / top_y) * plot_h
+            let x = start_x + (bar_w + gap) * framework_index.to_f64()
+            let y = top + plot_h - bar_h
+            let color = framework_color(framework)
+            let delay = (target_index * 7 + framework_index) * 55
+            svg.push("<rect class=\"rpt-bar\" style=\"animation-delay:${delay}ms\" x=\"${f1(x)}\" y=\"${f1(y)}\" width=\"${f1(bar_w)}\" height=\"${f1(bar_h)}\" rx=\"7\" fill=\"$color\"/>")
+            svg.push("<text x=\"${f1(x + bar_w / 2.0)}\" y=\"${f1(y - 9.0)}\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"700\" fill=\"var(--paper)\">${compact_number(value)}</text>")
+        }
+        svg.push("<text x=\"${f1(center)}\" y=\"${f1(height - 16.0)}\" text-anchor=\"middle\" font-size=\"14\" font-weight=\"700\" fill=\"var(--paper)\">${test_label(target)} · /$target</text>")
+    }
+    svg.push("</svg>")
+    svg
+}
+
+pub fn legend_html() -> str {
+    let html = "<div class=\"legend\">"
+    for framework in framework_ids() {
+        html.push("<span class=\"legend-item\"><span class=\"dot\" style=\"background:${framework_color(framework)}\"></span>${framework_label(framework)}</span>")
+    }
+    html.push("</div>")
+    html
+}
+
+priv fn file_version(data: ResultFile, framework: str) -> str {
+    for info in data.frameworks {
+        if info.id == framework { return info.version.clone() }
+    }
+    ""
+}
+
+priv fn file_runtime(data: ResultFile, framework: str) -> str {
+    for info in data.frameworks {
+        if info.id == framework { return info.runtime.clone() }
+    }
+    ""
+}
+
+priv fn file_server(data: ResultFile, framework: str) -> str {
+    for info in data.frameworks {
+        if info.id == framework { return info.server.clone() }
+    }
+    ""
+}
+
+priv fn file_build(data: ResultFile, framework: str) -> str {
+    for info in data.frameworks {
+        if info.id == framework { return info.build.clone() }
+    }
+    ""
+}
+
+priv fn card_html(data: ResultFile, framework: str) -> str {
+    let cs = connections()
+    let high = cs[cs.len() - 1]
+    let json = aggregate(data, framework, "json", high)
+    let html_agg = aggregate(data, framework, "html", high)
+    let label = framework_label(framework)
+    let color = framework_color(framework)
+    let start = framework_median_start(data, framework)
+    let best_json = best_rps(data, framework, "json")
+    let best_html = best_rps(data, framework, "html")
+    let version = file_version(data, framework)
+    let server = file_server(data, framework)
+    let card = "<article class=\"card\" style=\"--accent:$color\">"
+    card.push("<div class=\"card-head\"><span class=\"dot\" style=\"background:$color\"></span><span class=\"card-name\">$label</span><span class=\"card-start\">${f2(start / 1000.0)} s boot</span></div>")
+    card.push("<p class=\"card-version\">$version</p>")
+    card.push("<div class=\"stat-row\"><div><span class=\"stat-label\">JSON · c=$high</span><span class=\"stat-value\">${count_text(json.rps)}</span><span class=\"stat-unit\">req/s</span></div>")
+    card.push("<div><span class=\"stat-label\">HTML · c=$high</span><span class=\"stat-value\">${count_text(html_agg.rps)}</span><span class=\"stat-unit\">req/s</span></div></div>")
+    card.push("<dl class=\"card-meta\"><div><dt>Best JSON</dt><dd>${compact_number(best_json)}</dd></div><div><dt>Best HTML</dt><dd>${compact_number(best_html)}</dd></div>")
+    card.push("<div><dt>p95 JSON</dt><dd>${f2(json.p95_ms)} ms</dd></div><div><dt>p95 HTML</dt><dd>${f2(html_agg.p95_ms)} ms</dd></div></dl>")
+    card.push("<p class=\"card-server\">$server</p>")
+    card.push("</article>")
+    card
+}
+
+pub fn snapshot_table(data: ResultFile, target: str) -> str {
+    let cs = connections()
+    let high = cs[cs.len() - 1]
+    let html = "<table><thead><tr><th>Framework</th><th class=\"num\">Requests/s</th><th class=\"num\">p50 ms</th><th class=\"num\">p95 ms</th><th class=\"num\">p99 ms</th><th class=\"num\">Failures</th><th class=\"num\">Cold start</th></tr></thead><tbody>"
+    for framework in framework_ids() {
+        let agg = aggregate(data, framework, target, high)
+        let start = framework_median_start(data, framework)
+        let color = framework_color(framework)
+        let failure_class = if agg.errors == 0 { "num ok" } else { "num warn" }
+        html.push("<tr><td><span class=\"dot\" style=\"background:$color\"></span>${framework_label(framework)}</td>")
+        html.push("<td class=\"num strong\">${count_text(agg.rps)}</td>")
+        html.push("<td class=\"num\">${f2(agg.p50_ms)}</td><td class=\"num\">${f2(agg.p95_ms)}</td><td class=\"num\">${f2(agg.p99_ms)}</td>")
+        html.push("<td class=\"$failure_class\">${agg.errors}</td><td class=\"num\">${f2(start / 1000.0)} s</td></tr>")
+    }
+    html.push("</tbody></table>")
+    html
+}
+
+pub fn sweep_table(data: ResultFile, target: str) -> str {
+    let cs = connections()
+    let best_values: Vec<f64> = []
+    for concurrency in cs {
+        let best: f64 = 0.0
+        for framework in framework_ids() {
+            let value = aggregate(data, framework, target, concurrency).rps
+            if value > best { best = value }
+        }
+        best_values.push(best)
+    }
+    let html = "<table class=\"sweep\"><thead><tr><th>Framework</th>"
+    for concurrency in cs {
+        html.push("<th class=\"num\">c=$concurrency</th>")
+    }
+    html.push("</tr></thead><tbody>")
+    for framework in framework_ids() {
+        let color = framework_color(framework)
+        html.push("<tr><td><span class=\"dot\" style=\"background:$color\"></span>${framework_label(framework)}</td>")
+        for i in 0..cs.len() {
+            let value = aggregate(data, framework, target, cs[i]).rps
+            let class = if value >= best_values[i] { "num best" } else { "num" }
+            html.push("<td class=\"$class\">${count_text(value)}</td>")
+        }
+        html.push("</tr>")
+    }
+    html.push("</tbody></table>")
+    html
+}
+
+pub fn render_report(data: ResultFile) -> str {
+    let cs = connections()
+    let high = cs[cs.len() - 1]
+    let errors = total_errors(data)
+    let total_requests: u64 = 0
+    let total_runs: u64 = 0
+    for run in data.runs {
+        total_requests += run.requests
+        total_runs += 1
+    }
+    let avg_load = average_load(data)
+    let peak_load = max_load(data)
+    let error_chip = if errors == 0 { "<span class=\"chip chip-good\">0 failed requests</span>" } else { "<span class=\"chip chip-warn\">${errors} failed requests</span>" }
+    let error_note = if errors == 0 { "Zero failed or non-200 requests were recorded across all measured runs." } else { "${errors} failed or non-200 requests were recorded. Inspect results/latest.json before trusting the affected cells." }
+
+    let cards = "<section class=\"cards\">"
+    for framework in framework_ids() {
+        cards.push(card_html(data, framework))
+    }
+    cards.push("</section>")
+
+    let snapshot = "<div class=\"grid-2\">"
+    for target in test_names() {
+        snapshot.push("<div class=\"table-block\"><h3>${test_label(target)} · /$target</h3>${snapshot_table(data, target)}</div>")
+    }
+    snapshot.push("</div>")
+
+    let sweeps = "<div class=\"grid-2\">"
+    for target in test_names() {
+        sweeps.push("<div class=\"table-block\"><h3>${test_label(target)} · /$target</h3>${sweep_table(data, target)}</div>")
+    }
+    sweeps.push("</div>")
+
+    let config_rows = "<tbody>"
+    for framework in framework_ids() {
+        config_rows.push("<tr><td><span class=\"dot\" style=\"background:${framework_color(framework)}\"></span><strong>${framework_label(framework)}</strong></td>")
+        config_rows.push("<td>${file_version(data, framework)}</td><td>${file_runtime(data, framework)}</td><td>${file_server(data, framework)}</td><td><code>${file_build(data, framework)}</code></td></tr>")
+    }
+    config_rows.push("</tbody>")
+
+    let page = "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>HTTP throughput benchmark · Vampiric, Express, Phoenix, Rails, Axum, Next.js, Go</title>\n<style>"
+    page.push(report_css())
+    page.push("</style>\n</head>\n<body>\n<main class=\"page\">\n")
+    page.push("<header class=\"hero\">\n")
+    page.push("<div class=\"brandline\"><span class=\"mark\"><svg viewBox=\"0 0 128 128\" width=\"30\" height=\"30\" aria-hidden=\"true\"><path fill=\"#BD93F9\" d=\"M4 26Q27 7 48 23L64 52 80 23Q101 7 124 26L110 56Q105 40 90 42L81 77 74 65 64 84 54 65 47 77 38 42Q23 40 18 56Z\"/><path fill=\"#FF79C6\" d=\"M64 91C61 97 54 104 54 109a10 10 0 0 0 20 0C74 104 67 97 64 91Z\"/></svg></span>")
+    page.push("<span>Vampiric Web · Benchmark report</span><span class=\"spacer\"></span><span class=\"date\">${escaped(data.generated_at)}</span></div>\n")
+    page.push("<h1>JSON &amp; HTML throughput under load</h1>\n")
+    page.push("<p class=\"lede\">Seven minimal HTTP apps, identical response bytes, measured with <strong>oha</strong> at ${cs[0]}–${high} keep-alive connections. Each value is the median of ${data.config.rounds} fresh-process rounds of ${data.config.duration_s} s on one shared Linux host.</p>\n")
+    page.push("<div class=\"chips\"><span class=\"chip\">${data.config.rounds} rounds × ${data.config.duration_s} s</span><span class=\"chip\">${grouped_u64(total_requests)} ok requests · ${total_runs} runs</span>$error_chip<span class=\"chip\">server CPUs ${data.config.server_cpus}</span><span class=\"chip\">load generator CPUs ${data.config.loadgen_cpus}</span></div>\n")
+    page.push("</header>\n")
+    page.push(cards)
+    page.push("\n<section class=\"panel\">\n<div class=\"panel-head\"><div><h2>High-load throughput</h2><p>Median requests per second at ${high} concurrent connections. Higher is better.</p></div>${legend_html()}</div>\n")
+    page.push(high_load_bar_chart(data))
+    page.push("\n</section>\n<section class=\"panel\">\n<div class=\"panel-head\"><div><h2>Scaling with concurrency</h2><p>Throughput across the sweep. X positions are the tested connection counts.</p></div>${legend_html()}</div>\n")
+    page.push("<div class=\"grid-2\"><div class=\"chart-card\"><h3>JSON · /json <span>requests / second</span></h3>${throughput_line_chart(data, "json")}</div>")
+    page.push("<div class=\"chart-card\"><h3>HTML · /html <span>requests / second</span></h3>${throughput_line_chart(data, "html")}</div></div>\n</section>\n")
+
+    page.push("<section class=\"panel\">\n<div class=\"panel-head\"><div><h2>Tail latency under load</h2><p>Median p95 latency for successful requests across the same sweep. Lower is better.</p></div>${legend_html()}</div>\n")
+    page.push("<div class=\"grid-2\"><div class=\"chart-card\"><h3>JSON · /json <span>p95 latency (ms)</span></h3>${latency_line_chart(data, "json")}</div>")
+    page.push("<div class=\"chart-card\"><h3>HTML · /html <span>p95 latency (ms)</span></h3>${latency_line_chart(data, "html")}</div></div>\n</section>\n")
+
+    page.push("<section class=\"panel\">\n<div class=\"panel-head\"><div><h2>High-load snapshot · c=$high</h2><p>Median throughput, latency percentiles and failures at the highest tested concurrency.</p></div></div>\n")
+    page.push(snapshot)
+    page.push("\n</section>\n<section class=\"panel\">\n<div class=\"panel-head\"><div><h2>Median requests/s across the sweep</h2><p>Bold marks the highest median at that connection count.</p></div></div>\n")
+    page.push(sweeps)
+    page.push("\n</section>\n")
+
+    page.push("<section class=\"panel\">\n<div class=\"panel-head\"><div><h2>Configurations</h2><p>Every server runs in production mode with per-request logging suppressed. All seven receive the same 8 logical CPUs; no stack is limited to a single core except by its own architecture.</p></div></div>\n")
+    page.push("<div class=\"table-wrap\"><table class=\"config\"><thead><tr><th>Framework</th><th>Versions</th><th>Runtime</th><th>Server setup</th><th>Build</th></tr></thead>")
+    page.push(config_rows)
+    page.push("</table></div>\n</section>\n")
+
+    page.push("<section class=\"panel method\">\n<h2>Method &amp; caveats</h2>\n<div class=\"method-grid\"><div><h3>What was measured</h3><ul>")
+    page.push("<li><strong>Contract.</strong> <code>GET /json</code> returns 27-byte JSON and <code>GET /html</code> returns a 128-byte HTML document, both status 200. An unknown path returns 404. Bodies and content types were verified before each server was timed.</li>")
+    page.push("<li><strong>Workload.</strong> HTTP/1.1 keep-alive GETs, no database, no authentication, no assets, no compression and no TLS. Rails and Phoenix render a template (ERB / HEEx) and Axum serializes a typed JSON value per request; Express and Go send constant bodies (Go's JSON handler writes the constant bytes); Vampiric serves an HTML literal and a typed JSON value; Next.js runs a force-dynamic route handler per request.</li>")
+    page.push("<li><strong>Load.</strong> <code>oha</code> uses ${data.config.worker_threads} worker threads on CPUs ${data.config.loadgen_cpus}. Every server and load generator is pinned with <code>taskset</code>; the server side gets logical CPUs ${data.config.server_cpus} (four fast physical cores plus SMT).</li>")
+    page.push("<li><strong>Sampling.</strong> Each round starts a fresh server, checks the contract, warms both endpoints for ${data.config.warmup_s} s at c=${data.config.warmup_concurrency}, then measures c=${cs[0]}, ${cs[1]}, ${cs[2]}, ${cs[3]} and ${cs[4]} for ${data.config.duration_s} s each. Cells are medians of ${data.config.rounds} rounds. Server startup is recorded separately.</li>")
+    page.push("</ul></div><div><h3>Read this before citing numbers</h3><ul>")
+    page.push("<li><strong>Shared host.</strong> These runs are exploratory. Other builds and tests ran on the same host: 1-minute load average was ${f2(avg_load)} on average during measured runs (peak ${f2(peak_load)}). The benchmark cgroup ran with CPU weight ${escaped(data.host.cpu_weight)} (default 100) to reduce preemption on its pinned CPUs. CPU pinning and weight reduce interference but do not remove it; small gaps can be noise.</li>")
+    page.push("<li><strong>No application state.</strong> This is a framework + HTTP stack baseline, not a Night Journal ranking. Databases, templates with data, middleware, JSON size and network RTT change the picture.</li>")
+    page.push("<li><strong>Concurrency is saturating for some stacks.</strong> A higher connection count is not automatically faster; Rails keeps gaining throughput while others plateau or regress. Read throughput together with p95/p99 latency and the failure count.</li>")
+    page.push("<li><strong>Correctness gate.</strong> $error_note</li>")
+    page.push("</ul></div></div>\n</section>\n")
+
+    page.push("<footer><span>Host: ${escaped(data.host.cpu)} · ${escaped("${data.host.logical_cpus}")} logical CPUs · ${escaped(data.host.os)} ${escaped(data.host.kernel)}</span>")
+    page.push("<span>${escaped(data.host.load_before)} → ${escaped(data.host.load_after)} · ${escaped(data.config.oha_version)}</span>")
+    page.push("<span>Raw evidence: <a href=\"../results/latest.json\">results/latest.json</a> · <a href=\"../results/summary.csv\">results/summary.csv</a> · <a href=\"../results/raw/\">results/raw/</a></span></footer>\n")
+    page.push("</main>\n</body>\n</html>\n")
+    page
+}
+
+fn report_css() -> str {
+    r#"
+:root{--night:var(--background,#282A36);--panel:var(--card,#21222C);--panel2:var(--secondary,#2C2E3B);--edge:var(--border,#44475A);--paper:var(--foreground,#F8F8F2);--lilac:var(--primary,#BD93F9);--pink:#FF79C6;--mint:var(--success-foreground,#50FA7B);--cyan:var(--info-foreground,#8BE9FD);--yellow:#F1FA8C;--orange:var(--warning-foreground,#FFB86C)}
+*{box-sizing:border-box}
+html{background:var(--night)}
+body{margin:0;color:var(--paper);font-family:"Dank Mono","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;line-height:1.5;-webkit-font-smoothing:antialiased;background:radial-gradient(1100px 420px at 12% -8%,rgba(189,147,249,.16),transparent 62%),radial-gradient(900px 380px at 95% 0%,rgba(255,121,198,.10),transparent 60%),var(--night)}
+.page{max-width:1240px;margin:0 auto;padding:34px 30px 40px}
+.hero{padding:8px 2px 22px}
+.brandline{display:flex;align-items:center;gap:10px;color:var(--muted-foreground,#A7ABC1);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.mark{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:var(--panel);border:1px solid var(--edge)}
+.spacer{flex:1}
+.date{letter-spacing:.06em;color:var(--muted-foreground,#A7ABC1);text-transform:none}
+h1{font-size:40px;line-height:1.12;letter-spacing:-.03em;margin:24px 0 12px;font-weight:700;color:var(--paper)}
+.lede{max-width:980px;color:var(--paper);opacity:.9;font-size:15px;margin:0 0 18px}
+.lede strong{color:var(--cyan);font-weight:600;opacity:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;border:1px solid var(--edge);background:var(--panel);color:var(--paper);border-radius:999px;padding:5px 11px;font-size:11px;letter-spacing:.01em}
+.chip-good{border-color:var(--mint);color:var(--mint)}
+.chip-warn{border-color:var(--orange);color:var(--orange)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:6px 0 18px}
+.card{position:relative;background:var(--panel);border:1px solid var(--edge);border-top:3px solid var(--accent);border-radius:14px;padding:16px 16px 14px;min-width:0;box-shadow:0 14px 34px rgba(0,0,0,.18)}
+.card-head{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+.card-name{color:var(--paper)}
+.card-start{margin-left:auto;color:var(--muted-foreground,#A7ABC1);font-size:10px;font-weight:400;white-space:nowrap}
+.card-version{color:var(--muted-foreground,#A7ABC1);font-size:10px;line-height:1.45;margin:7px 0 14px;min-height:29px}
+.stat-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px 0 10px;border-top:1px solid var(--edge);border-bottom:1px solid var(--edge)}
+.stat-label{display:block;color:var(--muted-foreground,#A7ABC1);font-size:10px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+.stat-value{font-size:23px;font-weight:700;letter-spacing:-.03em;line-height:1.1;display:block}
+.stat-unit{display:block;color:var(--muted-foreground,#A7ABC1);font-size:10px;margin-top:2px}
+.card-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:11px 0 8px}
+.card-meta div{min-width:0}
+.card-meta dt{color:var(--muted-foreground,#A7ABC1);font-size:9px;text-transform:uppercase;letter-spacing:.07em}
+.card-meta dd{margin:1px 0 0;font-size:12px;color:var(--paper)}
+.card-server{color:var(--muted-foreground,#A7ABC1);font-size:9.5px;line-height:1.45;margin:8px 0 0;min-height:27px}
+.panel{background:var(--panel);border:1px solid var(--edge);border-radius:16px;padding:20px 22px 18px;margin:0 0 16px;box-shadow:0 18px 40px rgba(0,0,0,.14)}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}
+h2{font-size:19px;letter-spacing:-.02em;margin:0 0 4px;color:var(--paper)}
+h3{font-size:13px;margin:0 0 8px;color:var(--paper)}
+h3 span{color:var(--muted-foreground,#A7ABC1);font-weight:400;font-size:10px;margin-left:6px;letter-spacing:.03em}
+.panel-head p{margin:0;color:var(--muted-foreground,#A7ABC1);font-size:11.5px;max-width:780px}
+.legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;flex-shrink:0;padding-top:3px}
+.legend-item{display:inline-flex;align-items:center;gap:6px;color:var(--paper);font-size:11px;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.legend .dot{margin-right:0}
+svg{display:block;width:100%;height:auto;font-family:inherit}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.chart-card{background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:12px 12px 8px;min-width:0}
+.table-block{min-width:0;background:var(--panel2);border:1px solid var(--edge);border-radius:12px;padding:12px 12px 4px;overflow-x:auto}
+.table-block h3{color:var(--lilac)}
+table{border-collapse:collapse;width:100%;font-size:11.5px;margin:2px 0 8px}
+th{text-align:left;color:var(--muted-foreground,#A7ABC1);font-weight:400;font-size:10px;text-transform:uppercase;letter-spacing:.07em;border-bottom:1px solid var(--edge);padding:6px 8px;white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid var(--edge);white-space:nowrap}
+tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.strong{color:var(--paper);font-weight:700}
+.best{color:var(--mint);font-weight:700}
+.ok{color:var(--mint)}
+.warn{color:var(--orange);font-weight:700}
+th.num{text-align:right}
+.table-wrap{overflow-x:auto}
+table.config td{white-space:normal;vertical-align:top;line-height:1.45;font-size:11px}
+table.config td:first-child{white-space:nowrap}
+table.config code{color:var(--cyan);font-size:10.5px}
+.method h2{margin-bottom:10px}
+.method-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.method h3{color:var(--lilac);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px}
+.method ul{margin:0;padding-left:17px;color:var(--paper);opacity:.9;font-size:11.5px}
+.method li{margin:0 0 7px}
+.method code{color:var(--cyan);font-size:10.5px}
+.method strong{color:var(--paper);opacity:1}
+footer{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;color:var(--muted-foreground,#A7ABC1);font-size:10px;padding:4px 2px 0}
+footer a{color:var(--cyan);text-decoration:none;border-bottom:1px solid var(--cyan)}
+@media(max-width:1050px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:780px){.page{padding:22px 14px 30px}h1{font-size:30px}.cards,.grid-2,.method-grid{grid-template-columns:1fr}.panel{padding:16px 14px}.panel-head{flex-direction:column}.legend{justify-content:flex-start}}
+.card{animation:rptCardIn .65s cubic-bezier(.22,1,.36,1) both}
+.cards .card:nth-child(1){animation-delay:0ms}.cards .card:nth-child(2){animation-delay:70ms}.cards .card:nth-child(3){animation-delay:140ms}.cards .card:nth-child(4){animation-delay:210ms}.cards .card:nth-child(5){animation-delay:280ms}.cards .card:nth-child(6){animation-delay:350ms}.cards .card:nth-child(7){animation-delay:420ms}
+.rpt-bar{transform-box:fill-box;transform-origin:center bottom;animation:rptBarRise .85s cubic-bezier(.22,1,.36,1) both}
+.rpt-line{stroke-dasharray:1000;stroke-dashoffset:1000;animation:rptLineDraw 1.9s cubic-bezier(.4,0,.2,1) forwards}
+.rpt-vamp-line{filter:drop-shadow(0 0 5px rgba(189,147,249,.55))}
+@keyframes rptCardIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rptBarRise{from{transform:scaleY(0);opacity:.35}to{transform:scaleY(1);opacity:1}}
+@keyframes rptLineDraw{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.card,.rpt-bar,.rpt-line{animation:none!important}.rpt-line{stroke-dasharray:none!important;stroke-dashoffset:0!important}.rpt-bar{transform:none!important}}
+"#
+}
+
+pub fn build_report(data: ResultFile) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+    let plan = Plan { rounds: data.config.rounds, duration_s: data.config.duration_s }
+    let page = render_report(data)
+    if full_sweep(plan) { std.sys.Fs.make_dir_all("../report")? }
+    else {
+        std.sys.Fs.make_dir_all(output_root(plan, false))?
+        page = page.replace("href=\"../results/", "href=\"./")
+    }
+    std.sys.write_text(report_path(plan), page)?
+}
+
+pub fn summary_csv(data: ResultFile) -> str {
+    let csv = "target,framework,concurrency,samples,median_rps,median_p50_ms,median_p95_ms,median_p99_ms,errors\n"
+    for target in test_names() {
+        for mode in data.frameworks {
+            let framework = mode.id
+            for concurrency in connections() {
+                let agg = aggregate(data, framework, target, concurrency)
+                csv.push("$target,$framework,$concurrency,${agg.samples},${f2(agg.rps)},${f2(agg.p50_ms)},${f2(agg.p95_ms)},${f2(agg.p99_ms)},${agg.errors}\n")
+            }
+        }
+    }
+    csv
+}

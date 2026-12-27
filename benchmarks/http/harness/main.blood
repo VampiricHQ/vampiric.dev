@@ -1,0 +1,616 @@
+namespace http_benchmark
+
+priv struct HttpReply {
+    status: u16,
+    content_type: str,
+    body: str,
+}
+
+priv struct OhaSample {
+    raw_json: str,
+    rps: f64,
+    requests: u64,
+    p50_ms: f64,
+    p95_ms: f64,
+    p99_ms: f64,
+    mean_ms: f64,
+    success_rate: f64,
+    errors: u64,
+    total_data: u64,
+    bytes_per_sec: f64,
+    duration_s: f64,
+}
+
+priv fn json_field(value: std.json.Value, key: str) -> std.json.Value {
+    match (try value.get(key)) {
+        .Ok(found) => found,
+        .Err(_) => .Null,
+    }
+}
+
+priv fn json_f64(value: std.json.Value, key: str) -> f64 {
+    json_field(value, key).as_f64() ?? 0.0
+}
+
+priv fn json_u64(value: std.json.Value, key: str) -> u64 {
+    json_field(value, key).as_u64() ?? 0
+}
+
+priv fn sum_numbers(value: std.json.Value) -> u64 {
+    if value.as_u64() is .Some(number) { return number }
+    match value {
+        .Object { values, .. } => {
+            let total: u64 = 0
+            for i in 0..values.len() { total += sum_numbers(values[i].clone()) }
+            total
+        },
+        .List { items } => {
+            let total: u64 = 0
+            for i in 0..items.len() { total += sum_numbers(items[i].clone()) }
+            total
+        },
+        _ => 0,
+    }
+}
+
+priv fn port_for(framework: str) -> u16 {
+    if framework == "offload" || framework == "single" { return 4101 }
+    if framework == "vampiric" { 4101 } else if framework == "express" { 4102 } else if framework == "phoenix" { 4103 } else if framework == "rust" { 4105 } else if framework == "next" { 4106 } else if framework == "go" { 4107 } else { 4104 }
+}
+
+fn command_output(program: str, args: Vec<str>) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(program)
+    cmd.args = args.clone()
+    cmd.timeout_ns = 5_000_000_000
+    let output = std.sys.Process.run_status(cmd)?
+    output.stdout.trim().clone()
+}
+
+fn read_load() -> f64 needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("/proc/loadavg") ?? return 0.0
+    let parts = text.split_whitespace()
+    if parts.is_empty() { return 0.0 }
+    std.num.parse_f64(parts[0]) ?? 0.0
+}
+
+pub fn read_cpu_model() -> str needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("/proc/cpuinfo") ?? return "unknown"
+    let model = "unknown"
+    for line in text.split("\n") {
+        if model == "unknown" && line.starts_with("model name") {
+            match (try line.split_once(":")) {
+                .Ok(pair) => { model = pair.after.trim().clone() },
+                .Err(_) => (),
+            }
+        }
+    }
+    model
+}
+
+pub fn read_cpu_weight() -> str needs { std.sys.Fs } {
+    let cgroup = std.sys.Fs.read_text("/proc/self/cgroup") ?? return "unknown"
+    let lines = cgroup.split("\n")
+    for i in 0..lines.len() {
+        if lines[i].starts_with("0::") {
+            let path = lines[i].split_once("::") ?? continue
+            let weight_path = "/sys/fs/cgroup${path.after.trim()}/cpu.weight"
+            let weight = std.sys.Fs.read_text(weight_path) ?? return "unknown"
+            return weight.trim().clone()
+        }
+    }
+    "unknown"
+}
+
+pub fn collect_host(load_before: str) -> HostInfo needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
+    let sysname = command_output("uname", ["-s"])?
+    let kernel = command_output("uname", ["-r"])?
+    let machine = command_output("uname", ["-m"])?
+    let cpus = std.num.parse_u64(command_output("nproc", [])?) ?? 0
+    HostInfo {
+        os: "$sysname $machine",
+        kernel,
+        cpu: read_cpu_model(),
+        logical_cpus: cpus,
+        server_cpus: SERVER_CPUS,
+        loadgen_cpus: CLIENT_CPUS,
+        cpu_weight: read_cpu_weight(),
+        load_before: load_before.clone(),
+        load_after: "pending",
+    }
+}
+
+pub fn initial_frameworks() -> Vec<FrameworkInfo> {
+    [
+        FrameworkInfo {
+            id: "vampiric",
+            label: "Vampiric",
+            version: "Blood 0.0.24 · vamp_server + vamp_web 0.0.1",
+            runtime: "Native Blood release binary",
+            server: "6 reactors, 256 connections per reactor, inline handlers",
+            build: "blood build --release http_bench.main",
+            cold_start_ms: [],
+        },
+        FrameworkInfo {
+            id: "express",
+            label: "Express",
+            version: "Express 5.3.0 · Node.js 26.13.1",
+            runtime: "Node.js / V8",
+            server: "1 primary + 8 cluster workers, HTTP/1.1 keep-alive",
+            build: "npm ci --omit=dev",
+            cold_start_ms: [],
+        },
+        FrameworkInfo {
+            id: "phoenix",
+            label: "Phoenix",
+            version: "Phoenix 1.8.19 · Bandit 1.16.0 · Elixir 1.20.5 · OTP 29",
+            runtime: "BEAM, JIT, release",
+            server: "1 release node, +S 8:8 schedulers, Bandit HTTP/1.1",
+            build: "MIX_ENV=prod mix release",
+            cold_start_ms: [],
+        },
+        FrameworkInfo {
+            id: "rails",
+            label: "Ruby on Rails",
+            version: "Rails 8.1.4.1 · Puma 8.2.1 · Ruby 4.0.10",
+            runtime: "CRuby 4.0.10",
+            server: "Puma cluster: 8 workers × 4 threads, production",
+            build: "bundle install",
+            cold_start_ms: [],
+        },
+        FrameworkInfo {
+            id: "rust",
+            label: "Axum (Rust)",
+            version: "Axum 0.8.9 · Tokio 1.55.0 · Rust 1.100.0",
+            runtime: "Tokio multi-thread runtime",
+            server: "1 Axum/Hyper server, Tokio worker threads, HTTP/1.1",
+            build: "cargo build --release",
+            cold_start_ms: [],
+        },
+        FrameworkInfo {
+            id: "next",
+            label: "Next.js",
+            version: "Next.js 16.5.3 · React 19.3.1 · Node.js 26.13.1",
+            runtime: "Node.js / V8",
+            server: "1 production server process (next start), force-dynamic route handlers, compression disabled",
+            build: "npm ci --omit=dev && npm run build",
+            cold_start_ms: [],
+        },
+        FrameworkInfo {
+            id: "go",
+            label: "Go",
+            version: "Go 1.27.5 · net/http standard library",
+            runtime: "Go 1.27.5",
+            server: "1 net/http server, GOMAXPROCS threads, HTTP/1.1",
+            build: "go build -trimpath -o go_bench .",
+            cold_start_ms: [],
+        },
+    ]
+}
+
+priv fn result_dir(dispatch: bool) -> str {
+    if dispatch { "../results/dispatch" } else { "../results" }
+}
+
+pub fn logs_dir(dispatch: bool) -> str {
+    "${result_dir(dispatch)}/logs"
+}
+
+priv fn full_sweep(plan: Plan) -> bool {
+    plan.rounds == ROUND_COUNT && plan.duration_s == DURATION_SECONDS
+}
+
+priv fn output_root(plan: Plan, dispatch: bool) -> str {
+    if full_sweep(plan) { return result_dir(dispatch) }
+    if dispatch { "../tmp/smoke/dispatch" } else { "../tmp/smoke/comparison" }
+}
+
+priv fn report_path(plan: Plan) -> str {
+    if full_sweep(plan) { "../report/index.html" } else { "${output_root(plan, false)}/index.html" }
+}
+
+priv fn dispatch_modes() -> Vec<FrameworkInfo> {
+    let versions = initial_frameworks()
+    let direct = versions[0]
+    let offload = FrameworkInfo {
+        id: "offload", label: "Worker offload", server: "1 reactor + 8 workers, 256 in-flight slots",
+        version: direct.version.clone(), build: direct.build.clone(), runtime: direct.runtime.clone(), cold_start_ms: [],
+    }
+    let single = FrameworkInfo {
+        id: "single", label: "Single listener", server: "1 reactor, 256 connections, inline handlers",
+        version: direct.version.clone(), build: direct.build.clone(), runtime: direct.runtime.clone(), cold_start_ms: [],
+    }
+    [offload, single, direct.clone()]
+}
+
+fn launch_command(framework: str, port: u16) -> std.sys.Command {
+    let cmd = std.sys.command("env")
+    if framework == "vampiric" || framework == "single" || framework == "offload" {
+        cmd.args = ["taskset", "-c", SERVER_CPUS, "../apps/vampiric_bench/vampiric_bench", "--port", "$port"]
+        if framework == "offload" {
+            for arg in ["--workers", "8", "--max-in-flight", "256"] { cmd.args.push(arg.clone()) }
+        } else {
+            cmd.args.push("--reactors")
+            cmd.args.push(if framework == "single" { "1" } else { "6" })
+        }
+    } else if framework == "express" {
+        cmd.cwd = "../apps/express_bench"
+        cmd.args = ["PORT=$port", "WEB_CONCURRENCY=8", "NODE_ENV=production", "taskset", "-c", SERVER_CPUS, "node", "server.js"]
+    } else if framework == "phoenix" {
+        cmd.cwd = "../apps/phoenix_bench"
+        cmd.args = [
+            "PHX_SERVER=true", "PORT=$port", "SECRET_KEY_BASE=bench-secret-key-base-0123456789abcdef",
+            "RELEASE_DISTRIBUTION=none", "ELIXIR_ERL_OPTIONS=+S 8:8", "taskset", "-c", SERVER_CPUS,
+            "_build/prod/rel/phoenix_bench/bin/phoenix_bench", "start",
+        ]
+    } else if framework == "rust" {
+        cmd.cwd = "../apps/rust_bench"
+        cmd.args = ["PORT=$port", "taskset", "-c", SERVER_CPUS, "./target/release/rust_bench"]
+    } else if framework == "next" {
+        cmd.cwd = "../apps/next_bench"
+        cmd.args = [
+            "PORT=$port", "NODE_ENV=production", "taskset", "-c", SERVER_CPUS,
+            "./node_modules/.bin/next", "start", "--hostname", "127.0.0.1", "--port", "$port",
+        ]
+    } else if framework == "go" {
+        cmd.cwd = "../apps/go_bench"
+        cmd.args = ["PORT=$port", "taskset", "-c", SERVER_CPUS, "./go_bench"]
+    } else {
+        cmd.cwd = "../apps/rails_bench"
+        cmd.args = [
+            "PORT=$port", "WEB_CONCURRENCY=8", "RAILS_MAX_THREADS=4", "RAILS_ENV=production",
+            "SECRET_KEY_BASE=bench-secret-key-base-0123456789abcdef", "taskset", "-c", SERVER_CPUS,
+            "bundle", "exec", "puma", "-C", "config/puma.rb",
+        ]
+    }
+    cmd
+}
+
+priv fn decode_chunked(body: str) -> str {
+    let raw = std.bytes.Bytes.new()
+    raw.push_str(body)
+    let out = std.bytes.Bytes.new()
+    let pos: u64 = 0
+    loop {
+        if pos + 1 >= raw.len() { break }
+        let line_end: u64 = pos
+        let found = false
+        while line_end + 1 < raw.len() {
+            if raw.byte(line_end) == 13 && raw.byte(line_end + 1) == 10 { found = true; break }
+            line_end += 1
+        }
+        if !found { break }
+        let size_line = match (try raw.to_str_range(pos, line_end)) {
+            .Ok(text) => text,
+            .Err(_) => return body.clone(),
+        }
+        let size_head = size_line.split(";")[0].trim().clone()
+        let parsed: Option<u64> = try std.num.parse_u64_radix(size_head, 16)
+        let size = parsed ?? return body.clone()
+        if size == 0 { break }
+        let start = line_end + 2
+        let end = start + size
+        if end > raw.len() { break }
+        out.push_bytes(raw.view_range(start, end))
+        pos = end + 2
+    }
+    out.into_str_lossy()
+}
+
+priv fn try_get(port: u16, path: str) -> Option<HttpReply> needs { std.sys.Net } fails { std.sys.IoError } {
+    let address = std.sys.SocketAddr.localhost(port)
+    let fd = std.sys.Net.connect(address, .Some(.{ sec: 1, nsec: 0 }))?
+    defer std.sys.Net.close_quiet(move fd)
+    std.sys.Net.send(fd, "GET $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\nAccept: */*\r\nConnection: close\r\n\r\n")?
+    let buf = std.bytes.Bytes.new()
+    loop {
+        let n = std.sys.Net.recv_upto(fd, mut buf, 8192)?
+        if n == 0 { break }
+    }
+    let text = buf.to_str() ?? return .None
+    let split = text.split_once("\r\n\r\n") ?? return .None
+    let lines = split.before.split("\r\n")
+    if lines.is_empty() { return .None }
+    let status_parts = lines[0].split(" ")
+    if status_parts.len() < 2 { return .None }
+    let status = std.num.parse_u16(status_parts[1]) ?? return .None
+    let content_type = ""
+    let chunked = false
+    for i in 1..lines.len() {
+        match (try lines[i].split_once(":")) {
+            .Ok(header) => {
+                if header.before.trim().eq_ignore_ascii_case("content-type") {
+                    content_type = header.after.trim().clone()
+                }
+                if header.before.trim().eq_ignore_ascii_case("transfer-encoding") && std.text.lower(header.after.trim()).contains("chunked") {
+                    chunked = true
+                }
+            },
+            .Err(_) => (),
+        }
+    }
+    let body = if chunked { decode_chunked(split.after) } else { split.after.clone() }
+    .Some(HttpReply { status, content_type, body })
+}
+
+pub fn probe_get(port: u16, path: str) -> Option<HttpReply> needs { std.sys.Net } {
+    match (try try_get(port, path)) {
+        .Ok(reply) => reply,
+        .Err(_) => .None,
+    }
+}
+
+priv fn wait_ready(port: u16, timeout_ns: u64) -> bool needs { std.sys.Net, std.sys.Clock } {
+    let deadline = std.sys.Clock.now() + timeout_ns
+    while std.sys.Clock.now() < deadline {
+        if probe_get(port, "/json") is .Some(reply) {
+            if reply.status == 200 && reply.body == JSON_BODY && reply.content_type.starts_with("application/json") {
+                return true
+            }
+        }
+        std.time.sleep(std.time.millis(50))
+    }
+    false
+}
+
+/// Expected startup mode for Vampiric binaries. A stale probe can ignore --reactors
+/// and serve through the offload pool while still passing the HTTP body check.
+pub fn ready_log_matches(framework: str, log: str) -> bool {
+    if framework == "vampiric" {
+        return log.contains("\"event\":\"ready\"") && log.contains("\"reactors\":6") && !log.contains("\"workers\":")
+    }
+    if framework == "single" {
+        return log.contains("\"event\":\"ready\"") && log.contains("\"reactors\":1") && !log.contains("\"workers\":")
+    }
+    if framework == "offload" {
+        return log.contains("\"event\":\"ready\"") && log.contains("\"workers\":8") &&
+            log.contains("\"max_in_flight\":256")
+    }
+    true
+}
+
+priv fn wait_mode_ready(framework: str, log_path: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
+    if framework != "vampiric" && framework != "single" && framework != "offload" { return true }
+    let deadline = std.sys.Clock.now() + 5_000_000_000
+    while std.sys.Clock.now() < deadline {
+        let text = std.sys.Fs.read_text(log_path) ?? ""
+        if ready_log_matches(framework, text) { return true }
+        if text.contains("\"event\":\"ready\"") { return false }
+        std.time.sleep(std.time.millis(20))
+    }
+    false
+}
+
+pub fn contract_ok(port: u16) -> (bool, str) needs { std.sys.Net } {
+    let json = probe_get(port, "/json") ?? return (false, "no response for /json")
+    if json.status != 200 { return (false, "GET /json returned ${json.status}") }
+    if json.body != JSON_BODY { return (false, "GET /json body mismatch") }
+    if !json.content_type.starts_with("application/json") { return (false, "GET /json content-type is '${json.content_type}'") }
+    let page = probe_get(port, "/html") ?? return (false, "no response for /html")
+    if page.status != 200 { return (false, "GET /html returned ${page.status}") }
+    if page.body != HTML_BODY { return (false, "GET /html body mismatch") }
+    if !page.content_type.starts_with("text/html") { return (false, "GET /html content-type is '${page.content_type}'") }
+    let missing = probe_get(port, "/missing") ?? return (false, "no response for /missing")
+    if missing.status != 404 { return (false, "GET /missing returned ${missing.status}") }
+    (true, "ok")
+}
+
+priv fn execute_oha(port: u16, target: str, concurrency: u64, duration_s: u64) -> Option<OhaSample>
+    needs { std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    let cmd = std.sys.command("taskset")
+    cmd.args = [
+        "-c", CLIENT_CPUS, "oha", "--no-tui", "--output-format", "json", "-w",
+        "-z", "${duration_s}s", "-c", "$concurrency", "--worker-threads", "$WORKER_THREADS",
+        "-t", "10s", "--connect-timeout", "2s", "http://127.0.0.1:$port/$target",
+    ]
+    cmd.stdout = .Capture
+    cmd.stderr = .Capture
+    cmd.timeout_ns = OHA_TIMEOUT_NS
+    let output = std.sys.Process.run_status(cmd)?
+    if output.timed_out {
+        std.sys.Stdio.eprintln("oha timed out for $target at c=$concurrency")
+        return .None
+    }
+    if output.status is .Signal { number: _ } {
+        std.sys.Stdio.eprintln("oha stopped by signal for $target at c=$concurrency: ${output.stderr}")
+        return .None
+    }
+    let root = std.json.Value.parse(output.stdout) ?? return .None
+    let summary = json_field(root, "summary")
+    let metrics = json_field(root, "metrics")
+    let latency = json_field(metrics, "latency_ms")
+    let statuses = json_field(root, "statusCodeDistribution")
+    let error_dist = json_field(root, "errorDistribution")
+    let ok = json_u64(statuses, "200")
+    if ok == 0 { return .None }
+    let status_total = sum_numbers(statuses)
+    let non_ok_statuses = if status_total > ok { status_total - ok } else { 0 }
+    .Some(OhaSample {
+        raw_json: output.stdout.clone(),
+        rps: json_f64(summary, "requestsPerSec"),
+        requests: ok,
+        p50_ms: json_f64(latency, "p50"),
+        p95_ms: json_f64(latency, "p95"),
+        p99_ms: json_f64(latency, "p99"),
+        mean_ms: json_f64(latency, "mean"),
+        success_rate: json_f64(summary, "successRate"),
+        errors: sum_numbers(error_dist) + non_ok_statuses,
+        total_data: json_u64(summary, "totalData"),
+        bytes_per_sec: json_f64(summary, "sizePerSec"),
+        duration_s: json_f64(summary, "total"),
+    })
+}
+
+priv fn record_start(mut data: ResultFile, framework: str, elapsed_ms: f64) {
+    for i in 0..data.frameworks.len() {
+        if data.frameworks[i].id == framework {
+            data.frameworks[i].cold_start_ms.push(elapsed_ms)
+        }
+    }
+}
+
+priv fn measure_framework(mut data: ResultFile, framework: str, round: u64, round_dir: str, plan: Plan, dispatch: bool)
+    needs { std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, BenchmarkFailed } {
+    let port = port_for(framework)
+    let logs = if full_sweep(plan) { logs_dir(dispatch) } else { "$round_dir/logs" }
+    let log_path = "$logs/${framework}-round-${round + 1}.log"
+    let cmd = launch_command(framework, port)
+    let started = std.sys.Clock.now()
+    let child = std.sys.spawn_io(cmd, .{
+        stdin: .Null,
+        stdout: .File { path: log_path.clone(), append: false },
+        stderr: .File { path: log_path.clone(), append: true },
+        own_group: true,
+        reset_sigpipe: true,
+    })?
+    defer child.abort()
+    if !wait_ready(port, 30_000_000_000) {
+        std.sys.Stdio.eprintln("error: $framework did not become ready; see $log_path")
+        fail BenchmarkFailed {}
+    }
+    if !wait_mode_ready(framework, log_path) {
+        std.sys.Stdio.eprintln("error: $framework ready mode does not match expected configuration; see $log_path (rebuild stale binaries)")
+        fail BenchmarkFailed {}
+    }
+    let startup_ms = (std.sys.Clock.now() - started).to_f64() / 1_000_000.0
+    let (ok, reason) = contract_ok(port)
+    if !ok {
+        std.sys.Stdio.eprintln("error: $framework contract failed: $reason")
+        fail BenchmarkFailed {}
+    }
+    record_start(mut data, framework, startup_ms)
+    std.sys.Stdio.write_out("[round ${round + 1}/${plan.rounds}] $framework ready in ${decimal_text(startup_ms, 1)} ms\n")?
+
+    let tests = test_names()
+    for test_slot in 0..2 {
+        let target = tests[if round % 2 == 0 { test_slot } else { 1 - test_slot }].clone()
+        let warm = execute_oha(port, target, WARMUP_CONCURRENCY, WARMUP_SECONDS)?
+        if warm is .None {
+            std.sys.Stdio.eprintln("error: warmup failed for $framework /$target")
+            fail BenchmarkFailed {}
+        }
+        for concurrency in connections() {
+            let sample = execute_oha(port, target, concurrency, plan.duration_s)?
+            let measured = match sample {
+                .Some(item) => item,
+                .None => {
+                    std.sys.Stdio.eprintln("error: load run failed for $framework /$target at c=$concurrency")
+                    fail BenchmarkFailed {}
+                },
+            }
+            let raw_rel = "${round_dir}/${framework}-${target}-c${concurrency}.json"
+            std.sys.write_text(raw_rel, measured.raw_json)?
+            let sequence = data.runs.len() + 1
+            let run = Run {
+                framework: framework.clone(),
+                target: target.clone(),
+                concurrency,
+                round: round + 1,
+                sequence,
+                rps: measured.rps,
+                requests: measured.requests,
+                p50_ms: measured.p50_ms,
+                p95_ms: measured.p95_ms,
+                p99_ms: measured.p99_ms,
+                mean_ms: measured.mean_ms,
+                success_rate: measured.success_rate,
+                errors: measured.errors,
+                total_data: measured.total_data,
+                bytes_per_sec: measured.bytes_per_sec,
+                duration_s: measured.duration_s,
+                load_1m: read_load(),
+                raw: raw_rel,
+            }
+            data.runs.push(run)
+            std.sys.Stdio.write_out("  ${pad_right(framework, 9)} ${pad_right(target, 4)} c=${pad_left("$concurrency", 3)}  ${pad_left(integer_text(measured.rps), 7)} req/s  p50=${pad_left(decimal_text(measured.p50_ms, 2), 5)}  p95=${pad_left(decimal_text(measured.p95_ms, 2), 5)}  p99=${pad_left(decimal_text(measured.p99_ms, 2), 5)} ms  errors=${measured.errors}\n")?
+        }
+    }
+
+    let _ = std.sys.Process.kill(child.pid().to_u64(), std.os.SIGTERM) ?? ()
+    let _ = child.wait_within(5_000_000_000)?
+}
+
+pub fn run_all(plan: Plan, dispatch: bool = false) -> ResultFile
+    needs { std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, BenchmarkFailed } {
+    let root = output_root(plan, dispatch)
+    std.sys.Fs.make_dir_all("$root/raw")?
+    if full_sweep(plan) { std.sys.Fs.make_dir_all(logs_dir(dispatch))? }
+    let load_before = load_text()
+    let host = collect_host(load_before)?
+    let oha_version = command_output("oha", ["--version"])?
+    let config = ConfigInfo {
+        tool: "oha",
+        oha_version,
+        duration_s: plan.duration_s,
+        warmup_s: WARMUP_SECONDS,
+        rounds: plan.rounds,
+        connections: connections(),
+        worker_threads: WORKER_THREADS,
+        server_cpus: SERVER_CPUS,
+        loadgen_cpus: CLIENT_CPUS,
+        warmup_concurrency: WARMUP_CONCURRENCY,
+        keep_alive: true,
+        http_version: "HTTP/1.1",
+        json_body: JSON_BODY,
+        html_body: HTML_BODY,
+    }
+    let data = ResultFile {
+        schema: SCHEMA,
+        generated_at: command_output("date", ["-u", "+%Y-%m-%dT%H:%M:%SZ"])?,
+        host,
+        config,
+        frameworks: if dispatch { dispatch_modes() } else { initial_frameworks() },
+        runs: [],
+    }
+    let order: Vec<str> = []
+    for mode in data.frameworks { order.push(mode.id.clone()) }
+    std.sys.Stdio.write_out("HTTP benchmark: ${plan.rounds} rounds × ${plan.duration_s}s runs, server CPUs ${SERVER_CPUS}, loadgen CPUs ${CLIENT_CPUS}\n")?
+    for round in 0..plan.rounds {
+        let round_dir = "$root/raw/round-${round + 1}"
+        std.sys.Fs.make_dir_all(round_dir)?
+        if !full_sweep(plan) { std.sys.Fs.make_dir_all("$round_dir/logs")? }
+        for slot in 0..order.len() {
+            let framework = order[(slot + round) % order.len()].clone()
+            measure_framework(mut data, framework, round, round_dir, plan, dispatch)?
+        }
+    }
+    data.host.load_after = load_text()
+    let errors = total_errors(data)
+    if errors != 0 {
+        std.sys.Stdio.eprintln("warning: $errors request failures were recorded; inspect results/latest.json")
+    }
+    data
+}
+
+pub fn main() -> u8
+    needs { std.sys.Env, std.sys.Fs, std.sys.Net, std.sys.Process, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, BenchmarkFailed, std.json.Bad } {
+    let args = std.os.args()
+    let report_only = args.contains("--report-only")
+    let smoke = args.contains("--smoke")
+    let dispatch = args.contains("--dispatch")
+    if args.contains("--verify") {
+        if args.len() != (if dispatch { 2 } else { 1 }) { return 2 }
+        return verify_results(dispatch)?
+    }
+    let plan = if smoke { Plan { rounds: 1, duration_s: 1 } } else { Plan { rounds: ROUND_COUNT, duration_s: DURATION_SECONDS } }
+    let root = output_root(plan, dispatch)
+    if report_only {
+        let source = std.sys.Fs.read_text("$root/latest.json")?
+        let data = std.json.decode<ResultFile>(source)?
+        if !dispatch { build_report(data)? }
+        std.sys.write_text("$root/summary.csv", summary_csv(data))?
+        std.sys.Stdio.write_out("Rebuilt results from $root/latest.json\n")?
+        if total_errors(data) != 0 {
+            std.sys.Stdio.eprintln("warning: recorded runs contain ${total_errors(data)} request failures")
+        }
+        return 0
+    }
+    let data = run_all(plan, dispatch)?
+    std.sys.write_text("$root/latest.json", "${std.json.encode(data)}\n")?
+    if !dispatch { build_report(data)? }
+    std.sys.write_text("$root/summary.csv", summary_csv(data))?
+    std.sys.Stdio.write_out("Wrote $root/latest.json and $root/summary.csv\n")?
+    0
+}

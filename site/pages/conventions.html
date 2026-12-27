@@ -1,0 +1,20 @@
+<p class="lede">The goal is an ordinary Blood application you can edit after the generator leaves.</p>
+<p class="note">Design sketch. These commands and files describe a possible scaffold. The CLI is coming later.</p>
+<div class="editor"><div class="filebar">@icon(scaffold) Proposed workflow</div><pre><code>vamp new journal
+cd journal
+vamp generate scaffold Post title:str body:str published:bool=false
+vamp db prepare
+vamp context Post
+vamp test test/posts_tests.blood
+vamp server --editor</code></pre></div>
+<h2>Where would a change go?</h2>
+<dl>
+<dt>db/migrate/001_create_posts.blood</dt><dd>Create the posts table and keep new posts private by default.</dd>
+<dt>app/models/post.blood</dt><dd>Validate the title and define the query a reader can use.</dd>
+<dt>app/controllers/posts.blood</dt><dd>Use the same query for the list and the detail lookup.</dd>
+<dt>app/views/posts.blood</dt><dd>Read typed fields and escape text when rendering the form and both pages.</dd>
+<dt>config/routes.blood</dt><dd>Keep the editor separate from reader routes.</dd>
+<dt>test/posts_tests.blood</dt><dd>Check response status and content with a fresh in-memory database.</dd>
+</dl>
+<p>A generator can identify a Boolean field. Only the person writing the application knows when a reader should see a post. Generated readers start closed. The rule stays in the app.</p>
+<p>See the <a href="@repo/blob/main/roadmap/CONVENTIONS.md">example agent workflow</a> and <a href="@repo/blob/main/ROADMAP.md">implementation roadmap</a>.</p>

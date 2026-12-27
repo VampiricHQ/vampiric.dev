@@ -1,0 +1,206 @@
+namespace http_benchmark
+
+priv fn sample_run(framework: str, target: str, concurrency: u64, round: u64, rps: f64) -> Run {
+    Run {
+        framework: framework.clone(),
+        target: target.clone(),
+        concurrency,
+        round,
+        sequence: round,
+        rps,
+        requests: std.f64.to_u64(rps),
+        p50_ms: 1.0 + round.to_f64(),
+        p95_ms: 2.0 + round.to_f64(),
+        p99_ms: 3.0 + round.to_f64(),
+        mean_ms: 1.5,
+        success_rate: 1.0,
+        errors: 0,
+        total_data: 1000,
+        bytes_per_sec: 10000.0,
+        duration_s: 4.0,
+        load_1m: 1.0,
+        raw: "results/raw/sample.json",
+    }
+}
+
+priv fn sample_data() -> ResultFile {
+    let frameworks = initial_frameworks()
+    for i in 0..frameworks.len() {
+        frameworks[i].cold_start_ms.push(100.0)
+    }
+    let runs: Vec<Run> = []
+    runs.push(sample_run("vampiric", "json", 200, 2, 300.0))
+    runs.push(sample_run("vampiric", "json", 200, 1, 100.0))
+    runs.push(sample_run("express", "json", 200, 1, 500.0))
+    runs.push(sample_run("vampiric", "json", 100, 1, 250.0))
+    runs.push(sample_run("vampiric", "html", 200, 1, 200.0))
+    ResultFile {
+        schema: SCHEMA,
+        generated_at: "2026-01-01T00:00:00Z",
+        host: HostInfo {
+            os: "Linux x86_64",
+            kernel: "test",
+            cpu: "Test CPU",
+            logical_cpus: 24,
+            server_cpus: SERVER_CPUS,
+            loadgen_cpus: CLIENT_CPUS,
+            cpu_weight: "100",
+            load_before: "load 0.10",
+            load_after: "load 0.10",
+        },
+        config: ConfigInfo {
+            tool: "oha",
+            oha_version: "oha test",
+            duration_s: 4,
+            warmup_s: 1,
+            rounds: 3,
+            connections: connections(),
+            worker_threads: WORKER_THREADS,
+            server_cpus: SERVER_CPUS,
+            loadgen_cpus: CLIENT_CPUS,
+            warmup_concurrency: WARMUP_CONCURRENCY,
+            keep_alive: true,
+            http_version: "HTTP/1.1",
+            json_body: JSON_BODY,
+            html_body: HTML_BODY,
+        },
+        frameworks,
+        runs,
+    }
+}
+
+test "median handles odd, even and unsorted samples" {
+    let odd: Vec<f64> = [3.0, 1.0, 2.0]
+    let even: Vec<f64> = [40.0, 10.0, 30.0, 20.0]
+    assert median(mut odd) == 2.0
+    assert median(mut even) == 25.0
+}
+
+test "aggregate uses the median across rounds and sums failures" {
+    let data = sample_data()
+    let agg = aggregate(data, "vampiric", "json", 200)
+    assert agg.samples == 2
+    assert agg.rps == 200.0
+    assert agg.p50_ms == 2.5
+    assert agg.p95_ms == 3.5
+    assert agg.errors == 0
+    assert aggregate(data, "express", "json", 200).rps == 500.0
+    assert best_rps(data, "vampiric", "json") == 250.0
+    assert total_errors(data) == 0
+}
+
+test "number formatting and report rendering agree" {
+    assert grouped_u64(1234567) == "1,234,567"
+    assert compact_number(118034.0) == "118.0k"
+    assert latency_tick(0.0) == "0"
+    assert latency_tick(2.5) == "2.5"
+    assert latency_tick(20.0) == "20"
+    let data = sample_data()
+    let html = render_report(data)
+    assert html.contains("<!doctype html>")
+    assert html.contains("JSON &amp; HTML throughput under load")
+    assert html.contains("High-load throughput")
+    assert html.contains("Vampiric")
+    assert snapshot_table(data, "json").contains("200")
+    assert snapshot_table(data, "json").contains("500")
+    assert sweep_table(data, "json").contains("250")
+}
+
+test "chunked transfer encoding is decoded before the contract compares bodies" {
+    assert decode_chunked("1b\r\n{\"message\":\"Hello, World!\"}\r\n0\r\n\r\n") == JSON_BODY
+    assert decode_chunked("80\r\n$HTML_BODY\r\n0\r\n\r\n") == HTML_BODY
+    assert decode_chunked("3\r\nabc\r\n2\r\nde\r\n0\r\n\r\n") == "abcde"
+    assert decode_chunked("not hex\r\nabc") == "not hex\r\nabc"
+}
+
+test "Vampiric's launch settings agree with the direct reactor description" {
+    let cmd = launch_command("vampiric", 4101)
+    let info = initial_frameworks()[0]
+    assert info.id == "vampiric"
+    assert cmd.args.contains("--reactors") && !cmd.args.contains("--workers")
+    assert info.server.contains("6 reactors") && info.server.contains("256 connections per reactor")
+    assert cmd.args[cmd.args.len()-1] == "6"
+}
+
+test "ready mode gate refuses an offload server labelled as six reactors" {
+    let direct_log = "{\"event\":\"ready\",\"port\":4101,\"reactors\":6,\"connections_per_reactor\":256}"
+    let offload_log = "{\"event\":\"ready\",\"port\":4101,\"workers\":8,\"max_in_flight\":256,\"drain_ms\":500,\"realtime\":\"off\"}"
+    assert ready_log_matches("vampiric", direct_log)
+    assert !ready_log_matches("vampiric", offload_log)
+    assert !ready_log_matches("vampiric", "")
+    assert ready_log_matches("single", "{\"event\":\"ready\",\"reactors\":1,\"connections_per_reactor\":256}")
+    assert !ready_log_matches("single", direct_log)
+    assert ready_log_matches("offload", offload_log)
+    assert !ready_log_matches("offload", direct_log)
+    assert ready_log_matches("express", "")
+}
+
+test "saved plan metadata must describe the harness configuration" {
+    let data = sample_data()
+    let original = data.frameworks[0].server.clone()
+    assert framework_metadata_matches(data.frameworks, initial_frameworks())
+    assert framework_metadata_matches(dispatch_modes(), dispatch_modes())
+    data.frameworks[0].server = "8 reactors, mislabeled server"
+    assert !framework_metadata_matches(data.frameworks, initial_frameworks())
+    assert !framework_metadata_matches(dispatch_modes(), initial_frameworks())
+    assert original == initial_frameworks()[0].server
+}
+
+test "Rust, Next.js and Go join the sweep on their own ports with their production launchers" {
+    assert framework_ids().len() == 7
+    assert framework_label("rust") == "Axum (Rust)" && framework_label("next") == "Next.js" && framework_label("go") == "Go"
+    assert port_for("rust") == 4105 && port_for("next") == 4106 && port_for("go") == 4107
+    let rust_cmd = launch_command("rust", port_for("rust"))
+    assert rust_cmd.args.contains("PORT=4105") && rust_cmd.args.contains("./target/release/rust_bench")
+    let next_cmd = launch_command("next", port_for("next"))
+    assert next_cmd.args.contains("./node_modules/.bin/next") && next_cmd.args.contains("start") && next_cmd.args.contains("NODE_ENV=production")
+    let go_cmd = launch_command("go", port_for("go"))
+    assert go_cmd.args.contains("PORT=4107") && go_cmd.args.contains("./go_bench")
+    for info in initial_frameworks() {
+        if info.id == "rust" || info.id == "next" || info.id == "go" {
+            assert !info.version.is_empty() && !info.server.is_empty() && !info.build.is_empty()
+        }
+    }
+}
+
+test "dispatch comparison holds CPU mask, executable and port constant and names each mode" {
+    let modes = dispatch_modes()
+    assert modes.len() == 3
+    for mode in modes {
+        let cmd = launch_command(mode.id, port_for(mode.id))
+        assert cmd.args[2] == SERVER_CPUS && cmd.args[3] == "../apps/vampiric_bench/vampiric_bench"
+        assert cmd.args[5] == "4101" && !mode.server.is_empty()
+        if mode.id == "offload" {
+            assert cmd.args[6] == "--workers" && cmd.args[7] == "8"
+            assert cmd.args[8] == "--max-in-flight" && cmd.args[9] == "256"
+        } else {
+            assert mode.id == "single" || mode.id == "vampiric"
+            assert cmd.args[6] == "--reactors"
+            assert (mode.id == "single" && cmd.args[7] == "1") || (mode.id == "vampiric" && cmd.args[7] == "6")
+        }
+    }
+}
+
+test "dispatch summary selects only its own configurations and never replaces the comparison" {
+    let data = sample_data()
+    data.frameworks = dispatch_modes()
+    let csv = summary_csv(data)
+    assert csv.contains("json,offload,10,") && csv.contains("html,single,200,")
+    assert !csv.contains(",express,") && !csv.contains(",rails,")
+    assert result_dir(true) == "../results/dispatch" && result_dir(false) == "../results"
+    assert logs_dir(false) == "../results/logs" && logs_dir(true) == "../results/dispatch/logs"
+    assert logs_dir(true) != logs_dir(false)
+}
+
+test "a one-round smoke check cannot overwrite either saved sweep or its HTML report" {
+    let plan = Plan { rounds: 1, duration_s: 1 }
+    assert output_root(plan, false) == "../tmp/smoke/comparison"
+    assert output_root(plan, true) == "../tmp/smoke/dispatch"
+    assert report_path(plan) == "../tmp/smoke/comparison/index.html"
+    let full = Plan { rounds: ROUND_COUNT, duration_s: DURATION_SECONDS }
+    assert output_root(full, false) == result_dir(false)
+    assert output_root(full, true) == result_dir(true)
+    assert report_path(full) == "../report/index.html"
+    let short = Plan { rounds: ROUND_COUNT, duration_s: 1 }
+    assert output_root(short, false) != result_dir(false)
+}

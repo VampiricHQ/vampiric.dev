@@ -1,0 +1,42 @@
+namespace http_benchmark
+
+priv const RAW_SAMPLE: str = r#"{
+  "summary":{"successRate":1.0,"total":4.0,"requestsPerSec":50.0,"totalData":5400,"sizePerRequest":27,"sizePerSec":1350.0},
+  "metrics":{"latency_ms":{"mean":1.5,"p50":2.0,"p95":3.0,"p99":4.0}},
+  "statusCodeDistribution":{"200":200},"errorDistribution":{}
+}"#
+
+test "saved evidence requires complete raw timing, exact successful bodies and no other statuses" {
+    let run = sample_run("vampiric", "json", 10, 1, 50.0)
+    run.requests = 200
+    run.total_data = 5400
+    run.bytes_per_sec = 1350.0
+    assert verified_sample(run, RAW_SAMPLE)
+    for bad in [RAW_SAMPLE.replace("5400", "5399"), RAW_SAMPLE.replace("p95", "missing"),
+                RAW_SAMPLE.replace("\"200\":200", "\"200\":200,\"503\":1"),
+                RAW_SAMPLE.replace("{}", "{\"timeout\":1}"), RAW_SAMPLE.replace("50.0,", "51.0,"),
+                RAW_SAMPLE.replace("errorDistribution", "missing"), RAW_SAMPLE.replace("4.0}", "1.0}")] {
+        assert !verified_sample(run, bad)
+    }
+    run.target = "html"
+    assert !verified_sample(run, RAW_SAMPLE)
+    run.target = "json"
+    run.rps = 51.0
+    assert !verified_sample(run, RAW_SAMPLE.replace("50.0,", "51.0,"))
+}
+
+test "saved runs follow the recorded rotation exactly and never choose their own file path" {
+    let data = sample_data()
+    let run = sample_run("vampiric", "json", 10, 1, 50.0)
+    run.raw = "../results/raw/round-1/vampiric-json-c10.json"
+    assert expected_cell(run, 0, false)
+    assert !expected_cell(run, 1, false)
+    assert !expected_cell(run, 0, true)
+    run.raw = "../../elsewhere"
+    assert !expected_cell(run, 0, false)
+    run = sample_run("express", "html", 10, 2, 50.0)
+    run.sequence = 71
+    run.raw = "../results/raw/round-2/express-html-c10.json"
+    assert expected_cell(run, 70, false)
+    assert !verified_plan(data, false)
+}

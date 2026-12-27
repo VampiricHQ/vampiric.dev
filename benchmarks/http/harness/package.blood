@@ -1,0 +1,7 @@
+Package {
+    name: "http_benchmark"
+    version: "0.0.1"
+    toolchain: "0.0.24"
+    entry: "http_benchmark.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Stdio]
+}

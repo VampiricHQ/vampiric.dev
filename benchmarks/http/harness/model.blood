@@ -1,0 +1,260 @@
+namespace http_benchmark
+
+pub const JSON_BODY: str = "{\"message\":\"Hello, World!\"}"
+pub const HTML_BODY: str = "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Hello</title></head><body><h1>Hello, World!</h1></body></html>"
+
+pub const SCHEMA: str = "vampiric.http-benchmark.v1"
+pub const SERVER_CPUS: str = "0-3,12-15"
+pub const CLIENT_CPUS: str = "4-11,16-23"
+pub const WORKER_THREADS: u64 = 16
+pub const DURATION_SECONDS: u64 = 4
+pub const WARMUP_SECONDS: u64 = 1
+pub const ROUND_COUNT: u64 = 3
+pub const WARMUP_CONCURRENCY: u64 = 50
+pub const OHA_TIMEOUT_NS: u64 = 40_000_000_000
+
+pub fn connections() -> Vec<u64> {
+    [10u64, 25, 50, 100, 200]
+}
+
+pub fn framework_ids() -> Vec<str> {
+    ["vampiric", "express", "phoenix", "rails", "rust", "next", "go"]
+}
+
+pub fn test_names() -> Vec<str> {
+    ["json", "html"]
+}
+
+pub fn framework_color(id: str) -> str {
+    if id == "vampiric" { "#BD93F9" } else if id == "phoenix" { "#FF79C6" } else if id == "express" { "#50FA7B" } else if id == "rust" { "#FF5555" } else if id == "next" { "#8BE9FD" } else if id == "go" { "#00ADD8" } else { "#FFB86C" }
+}
+
+pub fn framework_label(id: str) -> str {
+    if id == "vampiric" { "Vampiric" } else if id == "phoenix" { "Phoenix" } else if id == "express" { "Express" } else if id == "rust" { "Axum (Rust)" } else if id == "next" { "Next.js" } else if id == "go" { "Go" } else { "Rails" }
+}
+
+pub fn grouped_u64(value: u64) -> str {
+    let digits = "$value"
+    let out = std.bytes.Bytes.new()
+    let n = digits.len()
+    for i in 0..n {
+        if i > 0 && (n - i) % 3 == 0 { out.push_byte(44) }
+        out.push_byte(digits.byte(i))
+    }
+    out.into_str_lossy()
+}
+
+pub fn test_label(target: str) -> str {
+    if target == "json" { "JSON" } else { "HTML" }
+}
+
+@derive(Copy)
+pub struct BenchmarkFailed {}
+
+@derive(Copy)
+pub struct Plan {
+    pub rounds: u64,
+    pub duration_s: u64,
+}
+
+@derive(std.Json)
+pub struct Run {
+    pub framework: str,
+    pub target: str,
+    pub concurrency: u64,
+    pub round: u64,
+    pub sequence: u64,
+    pub rps: f64,
+    pub requests: u64,
+    pub p50_ms: f64,
+    pub p95_ms: f64,
+    pub p99_ms: f64,
+    pub mean_ms: f64,
+    pub success_rate: f64,
+    pub errors: u64,
+    pub total_data: u64,
+    pub bytes_per_sec: f64,
+    pub duration_s: f64,
+    pub load_1m: f64,
+    pub raw: str,
+}
+
+@derive(std.Json)
+pub struct FrameworkInfo {
+    pub id: str,
+    pub label: str,
+    pub version: str,
+    pub runtime: str,
+    pub server: str,
+    pub build: str,
+    pub cold_start_ms: Vec<f64>,
+}
+
+@derive(std.Json)
+pub struct HostInfo {
+    pub os: str,
+    pub kernel: str,
+    pub cpu: str,
+    pub logical_cpus: u64,
+    pub server_cpus: str,
+    pub loadgen_cpus: str,
+    pub cpu_weight: str,
+    pub load_before: str,
+    pub load_after: str,
+}
+
+@derive(std.Json)
+pub struct ConfigInfo {
+    pub tool: str,
+    pub oha_version: str,
+    pub duration_s: u64,
+    pub warmup_s: u64,
+    pub rounds: u64,
+    pub connections: Vec<u64>,
+    pub worker_threads: u64,
+    pub server_cpus: str,
+    pub loadgen_cpus: str,
+    pub warmup_concurrency: u64,
+    pub keep_alive: bool,
+    pub http_version: str,
+    pub json_body: str,
+    pub html_body: str,
+}
+
+@derive(std.Json)
+pub struct ResultFile {
+    pub schema: str,
+    pub generated_at: str,
+    pub host: HostInfo,
+    pub config: ConfigInfo,
+    pub frameworks: Vec<FrameworkInfo>,
+    pub runs: Vec<Run>,
+}
+
+@derive(Copy)
+pub struct Aggregate {
+    pub samples: u64,
+    pub rps: f64,
+    pub p50_ms: f64,
+    pub p95_ms: f64,
+    pub p99_ms: f64,
+    pub errors: u64,
+}
+
+pub fn median(mut values: Vec<f64>) -> f64 {
+    if values.is_empty() { return 0.0 }
+    values.sort()
+    let n = values.len()
+    if n % 2 == 1 {
+        values[n / 2]
+    } else {
+        (values[n / 2 - 1] + values[n / 2]) / 2.0
+    }
+}
+
+pub fn aggregate(data: ResultFile, framework: str, target: str, concurrency: u64) -> Aggregate {
+    let rps: Vec<f64> = []
+    let p50: Vec<f64> = []
+    let p95: Vec<f64> = []
+    let p99: Vec<f64> = []
+    let errors: u64 = 0
+    let samples: u64 = 0
+    for run in data.runs {
+        if run.framework == framework && run.target == target && run.concurrency == concurrency {
+            rps.push(run.rps)
+            p50.push(run.p50_ms)
+            p95.push(run.p95_ms)
+            p99.push(run.p99_ms)
+            errors += run.errors
+            samples += 1
+        }
+    }
+    Aggregate { samples, rps: median(mut rps), p50_ms: median(mut p50), p95_ms: median(mut p95), p99_ms: median(mut p99), errors }
+}
+
+pub fn aggregate_at(data: ResultFile, framework: str, target: str, concurrency: u64, field: str) -> f64 {
+    let agg = aggregate(data, framework, target, concurrency)
+    if field == "rps" { agg.rps } else if field == "p50" { agg.p50_ms } else if field == "p95" { agg.p95_ms } else { agg.p99_ms }
+}
+
+pub fn best_rps(data: ResultFile, framework: str, target: str) -> f64 {
+    let best: f64 = 0.0
+    for c in connections() {
+        let value = aggregate(data, framework, target, c).rps
+        if value > best { best = value }
+    }
+    best
+}
+
+pub fn total_errors(data: ResultFile) -> u64 {
+    let total: u64 = 0
+    for run in data.runs { total += run.errors }
+    total
+}
+
+pub fn framework_median_start(data: ResultFile, framework: str) -> f64 {
+    for info in data.frameworks {
+        if info.id == framework {
+            let samples = info.cold_start_ms.clone()
+            return median(mut samples)
+        }
+    }
+    0.0
+}
+
+pub fn max_load(data: ResultFile) -> f64 {
+    let highest: f64 = 0.0
+    for run in data.runs {
+        if run.load_1m > highest { highest = run.load_1m }
+    }
+    highest
+}
+
+pub fn average_load(data: ResultFile) -> f64 {
+    if data.runs.is_empty() { return 0.0 }
+    let total: f64 = 0.0
+    for run in data.runs { total += run.load_1m }
+    total / data.runs.len().to_f64()
+}
+
+pub fn compact_number(value: f64) -> str {
+    if value >= 1_000_000.0 {
+        "${std.text.fmt_f64_fixed(value / 1_000_000.0, 2)}M"
+    } else if value >= 1_000.0 {
+        "${std.text.fmt_f64_fixed(value / 1_000.0, 1)}k"
+    } else {
+        std.text.fmt_f64_fixed(value, 0)
+    }
+}
+
+pub fn integer_text(value: f64) -> str {
+    std.text.fmt_f64_fixed(value, 0)
+}
+
+pub fn pad_left(value: str, width: u64) -> str {
+    if value.len() >= width { return value.clone() }
+    "${std.text.repeat(" ", width - value.len())}$value"
+}
+
+pub fn pad_right(value: str, width: u64) -> str {
+    if value.len() >= width { return value.clone() }
+    "$value${std.text.repeat(" ", width - value.len())}"
+}
+
+pub fn load_text() -> str needs { std.sys.Fs } {
+    let text = std.sys.Fs.read_text("/proc/loadavg") ?? "unavailable"
+    "load ${text.split_whitespace()[0]}"
+}
+
+pub fn decimal_text(value: f64, places: u64) -> str {
+    std.text.fmt_f64_fixed(value, places)
+}
+
+pub fn escaped(value: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..value.len() {
+        let byte = value.byte(i)
+        if byte == 38 { out.push_str("&amp;") } else if byte == 60 { out.push_str("&lt;") } else if byte == 62 { out.push_str("&gt;") } else if byte == 34 { out.push_str("&quot;") } else { out.push_byte(byte) }
+    }
+    out.into_str_lossy()
+}

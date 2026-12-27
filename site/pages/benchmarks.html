@@ -1,0 +1,53 @@
+<div class="wrap bench blab">
+  @bench_hero
+  <section id="performance" class="blab-section" aria-labelledby="blab-perf-title">
+    <div class="blab-section-head">
+      <div class="eyebrow">@icon(test) Throughput sweep</div>
+      <h2 id="blab-perf-title">Vampiric led all 10 throughput tests</h2>
+      <p>At 200 concurrent clients, Vampiric Web handled <strong>673,119 JSON requests/s</strong> and <strong>549,049 HTML requests/s</strong>. That’s 65% more JSON and 39% more HTML throughput than Rust/Axum, the runner-up on both endpoints at that load.</p>
+      <p class="blab-links"><a href="/benchmarks/results/summary.csv">Download all 70 medians (CSV)</a> · <a href="/assets/http-samples-2026-12-27.zip">Download 210 raw samples (ZIP)</a></p>
+    </div>
+    @bench_interactive
+    @bench_scorecards
+    @bench_latency
+    @bench_table
+  </section>
+  @bench_method
+  <aside class="blab-panel" aria-label="Benchmark correction">
+    <h2>December 27 rerun</h2>
+    <p>The first run used an older Vampiric binary with eight workers. The rerun shown here verified six reactors at startup. Use the downloads on this page to check the numbers against that run.</p>
+  </aside>
+  <section id="ai" class="blab-section" aria-labelledby="blab-ai-title">
+    <div class="blab-panel blab-ai">
+      <div class="blab-ai-head">
+        <div>
+          <div class="eyebrow">Agent evaluation</div>
+          <h2 id="blab-ai-title">Model leaderboard stays empty on purpose</h2>
+        </div>
+        <span class="blab-pill blab-pill-lilac">Synthetic harness verified · No paid runs</span>
+      </div>
+      <p>Inspired by <a href="https://rubyonrails.org/ai">Agents on Rails</a>. Every model must get the same frozen task, budget and external acceptance tests; retries count against the result. T03 verified the scoring and replay harness offline, and T04 exported a reviewed agent walkthrough. Until matched, reproducible live-model runs exist, publishing token or ranking numbers would be fiction.</p>
+      <div class="blab-ai-grid">
+        <div class="blab-ai-card"><span class="blab-ai-tag">Measured per run</span><h3>Independent accuracy</h3><p>Draft leak, field rename, rejected form and resource generation, plus the separate noon follow-up. External tests decide pass or fail.</p></div>
+        <div class="blab-ai-card"><span class="blab-ai-tag">Provider accounting</span><h3>Tokens across attempts</h3><p>Input, output and cached tokens summed over every retry. Missing usage is recorded as unknown, never inferred from byte length.</p></div>
+        <div class="blab-ai-card"><span class="blab-ai-tag">Four fixed conditions</span><h3>Skill and docs effects</h3><p>Baseline, coding skill, read-only docs MCP and both together. Synthetic transcripts are never mixed into published rankings.</p></div>
+      </div>
+      <p class="blab-links"><a class="text-link" href="@repo/blob/main/roadmap/10-proof.md#t04-give-visitors-a-reproducible-agent-walkthrough">Read the T04 walkthrough plan @icon(arrow)</a> · <a href="@repo/blob/main/bench/agents/README.md">Agent harness notes</a> · <a href="@repo/blob/main/bench/report/README.md">Showcase exporter</a></p>
+    </div>
+  </section>
+  <section id="maintenance" class="blab-section" aria-labelledby="blab-maint-title">
+    <div class="blab-panel blab-maint">
+      <div class="blab-maint-copy">
+        <div class="eyebrow">Maintainability handoff · T02 verified</div>
+        <h2 id="blab-maint-title">A new builder added noon without the chat.</h2>
+        <p>A fresh maintainer with no prior conversation received a green Night Journal and a date-only brief: publish at noon UTC, withdraw immediately. The shared reader rule changed once, both URLs agreed at 11:59:59, 12:00:00 and 12:00:01, and an external test caught a deliberate inclusive-to-exclusive noon bug.</p>
+        <p class="blab-links"><a class="text-link" href="@repo/blob/main/roadmap/10-proof.md#t02-show-that-another-maintainer-can-extend-the-rule">Read the T02 evidence @icon(arrow)</a> · <a href="@repo/blob/main/roadmap/CONVENTIONS.md">App conventions</a></p>
+      </div>
+      <div class="blab-maint-stats" aria-label="Noon handoff results">
+        <div><strong>7m 44s</strong><span>brief to finished change</span></div>
+        <div><strong>8 / 8</strong><span>application tests passing</span></div>
+        <div><strong>1 rule</strong><span>shared by list and detail</span></div>
+      </div>
+    </div>
+  </section>
+</div>

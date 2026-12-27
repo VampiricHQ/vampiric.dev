@@ -1,0 +1,38 @@
+namespace visibility
+
+// Simulate a journal with one record. Both readers use the same rule.
+fn visible(published: bool) -> bool {
+    published
+}
+
+fn index_title(published: bool) -> str {
+    if visible(published) { "First snow" } else { "" }
+}
+
+fn detail_status(id: i32, published: bool) -> i32 {
+    if id == 42 && visible(published) { 200 } else { 404 }
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    for published in [false, true, false] {
+        let state = if published { "Published" } else { "Draft" }
+        let title = index_title(published)
+        let status = detail_status(42, published)
+        std.sys.Stdio.write_out("${state}   /posts [${title}]   /posts/42 ${status}\n")?
+    }
+}
+
+test "a draft is absent from the list and has no reader page" {
+    assert index_title(false) == ""
+    assert detail_status(42, false) == 404
+}
+
+test "a published post is visible on both routes" {
+    assert index_title(true) == "First snow"
+    assert detail_status(42, true) == 200
+}
+
+test "an unknown ID stays missing even if the journal contains a published post" {
+    assert detail_status(999, true) == 404
+    assert detail_status(999, false) == 404
+}

@@ -1,0 +1,29 @@
+<div class="wrap reading">
+  <div class="eyebrow">@icon(route) Language choice</div>
+  <h1>Why <em>Blood?</em></h1>
+  <p class="lede">We want a framework that feels like Rails when you build the first page and helps you find every place you missed when you rename a field six months later.</p>
+  <p>Blood gives us two useful tools together. It can generate routes and a typed client from one service declaration. It can also check which services a function needs. That means we can explore how far a form, a handler and a test can share one definition, all the way to a native executable.</p>
+  <p><strong>We’d keep production apps on Rails today.</strong> <a href="@blood">Blood 0.0.24</a> is early pre-alpha. Vampiric Web is an open-source experiment, and this is a chance to help shape its conventions.</p>
+  <h2>Can we test noon at midnight?</h2>
+  <p>Imagine a scheduled post. At 11:59 a reader should get a 404. One minute later the same URL should show the post. A test needs to change the time without waiting or resetting a machine’s clock.</p>
+  <p>With Blood’s <a href="https://github.com/anomalyco/blood/blob/v0.0.24/docs/guide/effects.md">typed effects</a>, a handler can declare that it needs a clock and a database. The test can supply a fixed time and fresh data. If a helper later needs a mailer, the compiler can tell us which callers still need to provide one.</p>
+  <p>Our <a href="@repo/blob/main/examples/effects/main.blood">runnable example</a> applies the idea to a file. Try changing the word that makes a post public.</p>
+  <div class="editor"><div class="filebar">@icon(test) main.blood @copy</div><pre><code>@effect</code></pre></div>
+  <p><code>needs</code> declares the file system. <code>provide</code> gives the test its own empty one. The compiler checks that the dependency is available. The test proves that a draft stays private.</p>
+  <h2>What Blood already ships</h2>
+  <dl>
+    <dt>Requests and APIs</dt><dd>The <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/http/README.md">HTTP library</a> handles servers, routing, forms, cookies, server-sent events and WebSockets. <a href="https://blood-lang.org/#meta">Compile-time code generation</a> handles JSON and can derive a router and a typed Blood client from one API declaration.</dd>
+    <dt>Storage and pages</dt><dd>The <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/sql/README.md">SQL library</a> supports SQLite, PostgreSQL, transactions and forward-only migrations. <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/html/README.md">HTML templates</a> escape values according to where they appear. Both HTML and the <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/README.md">Redis client</a> are still early.</dd>
+    <dt>Concurrency and feedback</dt><dd><a href="https://github.com/anomalyco/blood/blob/v0.0.24/docs/guide/concurrency.md">Scoped tasks</a> can run independent work in parallel. The <a href="https://github.com/anomalyco/blood/tree/v0.0.24">toolchain</a> supports incremental checks and can reuse test results when inputs stay the same.</dd>
+  </dl>
+  <h2>What we’d build on top</h2>
+  <p>Start with a generator that writes an ordinary model, migration, form and request test. Borrow naming conventions from Rails and Active Record, clear command-line help from Laravel, and the idea of live page updates from Phoenix.</p>
+  <p>Render the first page on the server. When a writer publishes a post, a <a href="https://turbo.hotwired.dev/handbook/streams">Hotwire-style update</a> could replace just that row. We’d bring in WebAssembly only if sharing a specific piece of Blood code, such as a complex validation rule, earns its download. A browser target still leaves us with the work of building a usable interface.</p>
+  <h2>How other languages approach it</h2>
+  <p>Any of these languages can enforce the same publishing rule. The difference is where you describe it, what the tooling checks and what you get on day one.</p>
+  @languages
+  <h2>Where we’d be careful</h2>
+  <p>Ownership and borrowing add decisions that Ruby developers rarely face. Libraries are young, integrations are sparse and upgrades can break code before 1.0. Blood’s <a href="https://github.com/anomalyco/blood/blob/v0.0.24/.github/SECURITY.md">security policy</a> documents gaps in the ownership checker. Its cryptography and TLS are unaudited and unsuitable for production. Even the WebSocket handshake uses that cryptography.</p>
+  <p>Native code without a garbage collector might reduce memory use or latency. A slow query can still dominate a page load. We’ll measure the whole request before making a performance claim. We’ll also test whether better diagnostics save an AI agent enough retries to offset the extra code it has to write.</p>
+  <div class="actions"><a class="button primary" href="/docs/">@icon(book) Try Blood</a><a class="button" href="/benchmarks/">Benchmark plan @icon(arrow)</a></div>
+</div>

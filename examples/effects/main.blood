@@ -1,0 +1,21 @@
+namespace effects
+
+fn ready() -> bool needs { std.sys.Fs } {
+    let status = std.sys.Fs.read_text("status.txt") ?? ""
+    status.trim() == "published"
+}
+
+test "a draft stays private" {
+    provide { std.sys.MemFs } {
+        assert !ready()
+        std.sys.write_text("status.txt", "draft")?
+        assert !ready()
+        std.sys.write_text("status.txt", "published")?
+        assert ready()
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError } {
+    let result = if ready() { "Published" } else { "Private" }
+    std.sys.Stdio.write_out("${result}\n")?
+}

@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vampiric Web · Night Journal</title>
+<style>
+/* Vampiric Web • Dracula palette • Dank Mono is resolved locally. */
+:root {
+  --vw-night: #282A36;
+  --vw-panel: #44475A;
+  --vw-paper: #F8F8F2;
+  --vw-lilac: #BD93F9;
+  --vw-pink: #FF79C6;
+  --vw-cyan: #8BE9FD;
+  --vw-mint: #50FA7B;
+  --vw-warning: #F1FA8C;
+  --vw-font: "Dank Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+:root {
+ color-scheme:dark;
+ --text:var(--vw-paper);
+ --base:var(--vw-night);
+ --line:#56596d;
+ --dim:#c1c3d5;
+ --panel:#303341;
+ --ink:#20212e;
+ --wine:var(--vw-pink);
+ --safe:var(--vw-mint);
+ --round:12px;
+ --mono:var(--vw-font);
+}
+* { box-sizing:border-box }
+body { margin:0; color:var(--text); font:14px/1.5 var(--mono) }
+main { max-width:910px; margin:0 auto; padding-block:10px }
+h1,h2,p,pre { margin:0 }
+code,pre,.mono { font-family:var(--mono) }
+header,.line,.mast,.actions,.rows>div { display:flex; align-items:center; justify-content:space-between; gap:8px }
+header { flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--line) }
+h1 { font: bold 32px/1 var(--mono); letter-spacing:-1.4px }
+h1 i { color:var(--vw-lilac); font-weight:400 }
+small,.muted { color:var(--dim) }
+small { font-size:12px }
+.label { font: bold 11px/1.4 var(--mono); letter-spacing:.09em; text-transform:uppercase; color:var(--dim) }
+.lead { margin:17px 0 12px; font: 23px/1.15 var(--mono); letter-spacing:-.4px }
+summary,button,label:has(input[type=checkbox]) { cursor:pointer }
+details { border-radius:var(--round); background:var(--ink); margin:14px 0; padding:13px 16px }
+summary { font:13px/1.6 var(--mono); overflow-wrap:anywhere }
+summary::marker { color:var(--wine) }
+summary b { color:var(--wine) }
+details[open] summary { margin-bottom:12px }
+.files { border-top:1px solid var(--line); padding-top:10px; display:grid; grid-template-columns:auto 1fr; gap:7px 16px; font-size:12px }
+.files code { overflow-wrap:anywhere }
+.layout { display:grid; grid-template-columns:1fr 1.04fr; gap:12px; margin:14px 0 12px }
+section { border:1px solid var(--line); border-radius:var(--round); padding:16px; background:var(--panel); min-width:0 }
+h2 { font-size:15px; font-weight:650 }
+button,input,textarea { font:inherit; color:inherit }
+button { background:var(--base); padding:8px 13px; border-radius:8px; border:1px solid var(--line); font-size:13px; font-weight:600; min-height:36px }
+button:hover { border-color:var(--wine) }
+button:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible { outline:3px solid var(--vw-cyan); outline-offset:3px }
+button.main { background:var(--wine); color:var(--base); border-color:transparent }
+button.main:hover { filter:brightness(1.15) }
+button.light { border:0; background:transparent; padding-inline:4px; color:var(--dim); text-decoration:underline; text-underline-offset:3px }
+input[type=text],textarea { display:block; background:var(--base); width:100%; min-width:0; border:1px solid var(--line); padding:7px 10px; border-radius:7px }
+.field { display:block; margin:12px 0 4px; font-size:12px; font-weight:550 }
+textarea { resize:vertical; line-height:1.4; min-height:68px }
+.actions { justify-content:flex-start; flex-wrap:wrap; margin-top:12px }
+#feedback { display:block; margin-top:9px; line-height:1.35; min-height:16px }
+#state { color:var(--wine) }
+#state.online,.ok { color:var(--safe) }
+.bad { color:var(--wine) }
+.tabs { display:flex; gap:4px; flex-wrap:wrap; margin:14px 0 10px }
+.tabs button { flex:1; padding:5px 8px; font:12px var(--mono); min-height:34px; white-space:nowrap }
+.tabs button[aria-pressed=true] { border-color:var(--text); background:var(--text); color:var(--base) }
+.paper { padding:16px; background:var(--base); border-radius:8px; border:1px solid var(--line); min-height:195px; overflow-wrap:anywhere }
+.mast { border-block:1px solid var(--line); padding:8px 0; gap:6px; margin-bottom:15px; font:italic 19px/1.1 var(--mono) }
+.mast svg { color:var(--wine); width:21px; height:21px }
+#page h3 { font: bold 23px/1.12 var(--mono); margin:0 0 8px }
+#page p { font:16px/1.45 var(--mono); white-space:pre-wrap }
+#page button { display:block; padding:6px 0; width:100%; border:0; border-bottom:1px dotted var(--line); border-radius:0; text-align:left; font: bold 18px/1.15 var(--mono); text-decoration:underline; text-underline-offset:3px; color:var(--wine); overflow-wrap:anywhere }
+#page .number { font: italic 35px/1 var(--mono); color:var(--dim) }
+#code { font:12px var(--mono) }
+.rules .line { flex-wrap:wrap }
+.rules label { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:550 }
+input[type=checkbox] { margin:0; accent-color:var(--wine); width:17px; height:17px; flex-shrink:0 }
+#checks { font-size:13px; margin-top:10px }
+.rows>div { padding-top:7px; margin-top:7px; border-top:1px solid var(--line); align-items:baseline; gap:8px; justify-content:flex-start }
+.rows span { font:600 12px var(--mono); min-width:3.3em }
+.rows code { font-size:12px }
+footer { margin:12px 0 2px; color:var(--dim); font-size:12px }
+@media(max-width:595px) {
+ .layout,.files { grid-template-columns:1fr }
+ .files { gap:4px }
+ .files code:not(:first-child) { margin-top:7px }
+ h1 {font-size:26px}
+ .lead {font-size:21px}
+ input[type=text],textarea {font-size:16px}
+ button {min-height:40px}
+}
+@media(min-width:920px) { main {padding-block:28px} }
+
+body { background:var(--base); padding-inline:clamp(12px,3vw,32px) }
+h1 { display:flex; align-items:center; gap:10px }
+h1 svg { margin-right:4px }
+.lead { font-weight:700; margin-top:25px }
+summary { color:var(--vw-cyan) }
+.tabs button[aria-pressed=true] { background:var(--vw-lilac); border-color:transparent }
+#code, .mast svg { color:var(--vw-cyan) }
+button.main { font-weight:700 }
+button:hover { border-color:var(--vw-pink) }
+input[aria-invalid=true] { border-color:var(--vw-pink) }
+#feedback { color:var(--vw-cyan) }
+.paper { background:var(--ink) }
+#page .number { color:var(--vw-lilac); font-size:38px }
+#run { color:var(--vw-mint) }
+.mast,.mast svg { flex-shrink:0 }
+.rows div { overflow-wrap:anywhere }
+@media(max-width:660px) {
+ .layout { grid-template-columns:1fr }
+ header .line { flex:1 0 100% }
+ .actions button { flex:auto }
+ h1 svg { width:40px; height:40px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="50" height="50" aria-hidden="true">
+<title>Vampiric Web</title>
+<path fill="#BD93F9" d="M4 26Q27 7 48 23L64 52 80 23Q101 7 124 26L110 56Q105 40 90 42L81 77 74 65 64 84 54 65 47 77 38 42Q23 40 18 56Z"/>
+<path fill="#FF79C6" d="M64 91C61 97 54 104 54 109a10 10 0 0 0 20 0C74 104 67 97 64 91Z"/>
+</svg>
+Vampiric <i>Web</i></h1>
+  <div class="line"><span class="label">Interactive mockup</span><button type="button" id="reset" class="light">Reset</button></div>
+</header>
+<p class="lead">Can a reader open a draft by guessing its URL?</p>
+<p class="muted">Publish the post, then return it to drafts. Turn off the shared rule to see which test catches the mistake.</p>
+<details>
+ <summary><b>vamp</b> generate scaffold Post title:str body:str published:bool=false</summary>
+ <div class="files">
+  <code>db/migrate/001_create_posts.blood</code><span>Start new records as drafts.</span>
+  <code>app/models/post.blood</code><span>Add the journal’s rule for which posts readers can see.</span>
+  <code>app/controllers/posts.blood</code><span>Use that query for both the list and the detail page.</span>
+  <code>app/views/posts.blood</code><span>Render the form, the list and the post.</span>
+  <code>config/routes.blood</code><span>Connect both reader URLs to their handlers.</span>
+  <code>test/posts_tests.blood</code><span>Check the reader responses for each publishing state.</span>
+ </div>
+</details>
+<div class="layout">
+<section aria-label="Editor">
+ <div class="line"><h2>Post editor</h2><span class="label" id="state">Draft · 42</span></div>
+ <form id="form" novalidate>
+  <label class="field" for="title">Title</label>
+  <input id="title" type="text" maxlength="80" required value="First snow">
+  <label class="field" for="body">Body</label>
+  <textarea id="body" rows="3" maxlength="400">By morning, the only tracks on the dock belonged to a raccoon.</textarea>
+  <div class="actions"><button id="save" type="submit">Save draft</button><button class="main" type="button" id="publish">Publish locally</button></div>
+  <small id="feedback" role="status">Saved in this tab.</small>
+ </form>
+</section>
+<section aria-label="Reader">
+ <div class="line"><h2>Reader view</h2><span id="code" aria-live="polite"></span></div>
+ <div class="tabs" role="group" aria-label="Reader address">
+  <button data-route="list" aria-pressed="false">/posts</button>
+  <button data-route="detail" aria-pressed="true">/posts/42</button>
+ </div>
+ <div class="paper">
+  <div class="mast"><span>Night Journal</span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 2A10.5 10.5 0 1 0 22 15 9.1 9.1 0 0 1 16 2Z"/><path d="M18 4l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></svg></div>
+  <div id="page" aria-live="polite"></div>
+ </div>
+</section>
+</div>
+<section class="rules" aria-label="Visibility tests">
+ <div class="line">
+  <label><input type="checkbox" id="protect" checked> Apply the list’s visibility rule to direct links</label>
+  <button type="button" id="run">Run checks</button>
+ </div>
+ <div id="checks" role="status"></div>
+</section>
+<footer>This browser demo uses fictional data and a proposed command. Changes stay in this tab and disappear on reload.</footer>
+</main>
+<script>
+'use strict'
+const el = id => document.getElementById(id)
+let post, route
+const addresses = document.querySelectorAll('[data-route]')
+function response(path,record) {
+  const visible=record.published
+  if(path==='list') return {status:200,posts:visible?[record]:[]}
+  if(path==='detail' && (visible || !el('protect').checked)) return {status:200,post:record}
+  return {status:404}
+}
+function create(tag,txt,cls='') {
+  const x=document.createElement(tag)
+  x.textContent=txt
+  if(cls) x.className=cls
+  return x
+}
+function draw(){
+  const out=response(route,post)
+  el('state').textContent=post.published?'Published · 42':'Draft · 42'
+  el('state').className='label'+(post.published?' online':'')
+  el('publish').textContent=post.published?'Return to draft':'Publish locally'
+  el('save').textContent=post.published?'Save changes':'Save draft'
+  el('code').textContent=out.status===200?'200 OK':'404 Not Found'
+  addresses.forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.route===route?'true':'false'))
+  const page=el('page')
+  page.replaceChildren()
+  if(out.status===404) page.append(create('h3','404','number'),create('p','Post not found.'))
+  else if(out.posts){
+    if(!out.posts.length) page.append(create('p','No published posts yet.'))
+    else {
+      const link=create('button',out.posts[0].title+' →')
+      link.onclick=()=>{route='detail';draw();addresses[1].focus()}
+      page.append(link)
+    }
+  } else page.append(create('h3',out.post.title),create('p',out.post.body))
+}
+function checks(){
+  const tests=[]
+  for (const published of [false,true]) {
+    const sample={...post,published}
+    const index=response('list',sample)
+    const detail=response('detail',sample)
+    const expected=published?200:404
+    tests.push({pass:index.status===200 && index.posts.includes(sample)===published,text:published?'Published post appears on /posts':'Draft stays off /posts'})
+    tests.push({pass:detail.status===expected && Boolean(detail.post)===published,text:(published?'Published':'Draft')+' at /posts/42 · expected '+expected+', got '+detail.status})
+  }
+  const passed=tests.filter(t=>t.pass).length
+  const rows=create('div','','rows')
+  tests.forEach(test=>{
+    const line=create('div','')
+    line.append(create('span',test.pass?'PASS':'FAIL',test.pass?'ok':'bad'),create('code',test.text))
+    rows.append(line)
+  })
+  el('checks').replaceChildren(create('b',passed+' of '+tests.length+' checks passed. '),document.createTextNode(passed===tests.length?'Both routes respect the same rule.':'A draft is visible to anyone with the link.'),rows)
+}
+function hint(){
+  el('checks').textContent=el('protect').checked?'Try both addresses. The checks exercise a draft and a published post.':'The detail page now fetches post 42 by ID alone. Try it with a draft.'
+}
+function save(published){
+  const title=el('title').value.trim()
+  if(!title){
+    el('title').setAttribute('aria-invalid','true')
+    el('feedback').textContent='Enter a title. Your text is still here.'
+    el('title').focus()
+    return
+  }
+  el('title').removeAttribute('aria-invalid')
+  post={title,body:el('body').value,published}
+  el('feedback').textContent=published?'Published in this tab only.':'Draft saved in this tab.'
+  draw()
+}
+function reset(){
+  el('form').reset()
+  el('title').removeAttribute('aria-invalid')
+  post={title:el('title').value,body:el('body').value,published:false}
+  route='detail'
+  el('protect').checked=true
+  el('feedback').textContent='Saved in this tab.'
+  draw()
+  hint()
+}
+el('form').onsubmit=e=>{e.preventDefault();save(post.published)}
+el('form').oninput=()=>{el('feedback').textContent='Unsaved changes.';el('title').removeAttribute('aria-invalid')}
+el('publish').onclick=()=>save(!post.published)
+el('protect').onchange=()=>{route='detail';draw();hint()}
+el('run').onclick=checks
+el('reset').onclick=reset
+addresses.forEach(btn=>btn.onclick=()=>{route=btn.dataset.route;draw()})
+reset()
+</script>
+</body>
+</html>

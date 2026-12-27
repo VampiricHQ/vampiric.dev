@@ -1,0 +1,13 @@
+.DS_Store
+.idea/
+.blood/
+__pycache__/
+*.otf
+*.ttf
+*.woff*
+/_site/
+/.cloudflare/
+
+/framework/journal-app
+/framework/tmp/
+/framework/journal/tmp/

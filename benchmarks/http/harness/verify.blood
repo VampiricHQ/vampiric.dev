@@ -1,0 +1,123 @@
+namespace http_benchmark
+
+// Reconstruct the schedule from the harness, independent of the saved rows.
+// Only read a path after it matches the path for this exact slot.
+priv fn evidence_ids(dispatch: bool) -> Vec<str> {
+    if !dispatch { return framework_ids() }
+    let ids: Vec<str> = []
+    for mode in dispatch_modes() { ids.push(mode.id.clone()) }
+    ids
+}
+
+priv fn expected_cell(run: Run, index: u64, dispatch: bool) -> bool {
+    let modes = evidence_ids(dispatch)
+    let paths = test_names()
+    let clients = connections()
+    let block = paths.len() * clients.len()
+    let round = index / (block * modes.len())
+    let mode = modes[(index / block + round) % modes.len()]
+    let path = paths[(index / clients.len() + round) % paths.len()]
+    let count = clients[index % clients.len()]
+    run.sequence == index + 1 && run.round == round + 1 &&
+        run.framework == mode && run.target == path && run.concurrency == count &&
+        run.raw == "${result_dir(dispatch)}/raw/round-${round + 1}/$mode-$path-c$count.json"
+}
+
+priv fn framework_metadata_matches(saved: Vec<FrameworkInfo>, expected: Vec<FrameworkInfo>) -> bool {
+    if saved.len() != expected.len() { return false }
+    for i in 0..expected.len() {
+        if saved[i].id != expected[i].id || saved[i].server != expected[i].server ||
+           saved[i].version != expected[i].version || saved[i].build != expected[i].build ||
+           saved[i].runtime != expected[i].runtime { return false }
+    }
+    true
+}
+
+priv fn verified_plan(data: ResultFile, dispatch: bool) -> bool {
+    let c = data.config
+    let modes = evidence_ids(dispatch)
+    if data.schema != SCHEMA || c.tool != "oha" || c.http_version != "HTTP/1.1" || !c.keep_alive ||
+       c.rounds != ROUND_COUNT || c.duration_s != DURATION_SECONDS || c.connections != connections() ||
+       c.warmup_s != WARMUP_SECONDS || c.warmup_concurrency != WARMUP_CONCURRENCY ||
+       c.worker_threads != WORKER_THREADS || c.server_cpus != SERVER_CPUS || c.loadgen_cpus != CLIENT_CPUS ||
+       data.host.server_cpus != SERVER_CPUS || data.host.loadgen_cpus != CLIENT_CPUS ||
+       c.json_body != JSON_BODY || c.html_body != HTML_BODY || data.frameworks.len() != modes.len() ||
+       data.runs.len() != c.rounds * modes.len() * test_names().len() * c.connections.len() { return false }
+    let expected_info = if dispatch { dispatch_modes() } else { initial_frameworks() }
+    if !framework_metadata_matches(data.frameworks, expected_info) { return false }
+    for i in 0..modes.len() {
+        if data.frameworks[i].cold_start_ms.len() != c.rounds { return false }
+    }
+    true
+}
+
+priv fn matches_rate(rate: f64, duration: f64, count: u64) -> bool {
+    // Allow only rounding of the oha floating-point division.
+    let delta = rate * duration - count.to_f64()
+    delta > -0.00001 && delta < 0.00001
+}
+
+priv fn verified_sample(run: Run, raw: str) -> bool {
+    let value = std.json.Value.parse(raw) ?? return false
+    let statuses = json_field(value, "statusCodeDistribution")
+    let errors = json_field(value, "errorDistribution")
+    let .Object { values: codes, .. } = statuses else { return false }
+    let .Object { values: failures, .. } = errors else { return false }
+    if codes.len() != 1 || failures.len() != 0 || json_u64(statuses, "200") != run.requests ||
+       run.requests == 0 || run.errors != 0 || run.success_rate != 1.0 { return false }
+    let size = match run.target { "json" => JSON_BODY.len(), "html" => HTML_BODY.len(), _ => return false }
+    if run.total_data % size != 0 || run.total_data / size != run.requests { return false }
+    let summary = json_field(value, "summary")
+    let latency = json_field(json_field(value, "metrics"), "latency_ms")
+    if run.duration_s < DURATION_SECONDS.to_f64() || run.mean_ms <= 0.0 ||
+       run.p50_ms <= 0.0 || run.p50_ms > run.p95_ms || run.p95_ms > run.p99_ms { return false }
+    json_f64(summary, "total") == run.duration_s && json_f64(summary, "successRate") == run.success_rate &&
+        json_u64(summary, "totalData") == run.total_data && json_u64(summary, "sizePerRequest") == size &&
+        json_f64(summary, "sizePerSec") == run.bytes_per_sec && json_f64(summary, "requestsPerSec") == run.rps &&
+        matches_rate(run.rps, run.duration_s, run.requests) && matches_rate(run.bytes_per_sec, run.duration_s, run.total_data) &&
+        json_f64(latency, "p50") == run.p50_ms && json_f64(latency, "p95") == run.p95_ms &&
+        json_f64(latency, "p99") == run.p99_ms && json_f64(latency, "mean") == run.mean_ms
+}
+
+priv fn verify_results(dispatch: bool) -> u8
+    needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let root = result_dir(dispatch)
+    let data = std.json.decode<ResultFile>(std.sys.Fs.read_text("$root/latest.json")?)?
+    if !verified_plan(data, dispatch) {
+        std.sys.Stdio.eprintln("Expected the complete three-round HTTP benchmark under $root")
+        return 1
+    }
+    let total = 0u64
+    for i in 0..data.runs.len() {
+        let row = data.runs[i]
+        if !expected_cell(row, i, dispatch) {
+            std.sys.Stdio.eprintln("Unexpected benchmark slot ${i+1} in $root/latest.json")
+            return 1
+        }
+        if !verified_sample(row, std.sys.Fs.read_text(row.raw)?) || row.requests > std.u64.MAX - total {
+            std.sys.Stdio.eprintln("Invalid or inconsistent response data in ${row.raw}")
+            return 1
+        }
+        total += row.requests
+    }
+    // Full sweeps write server stdout under logs_dir(dispatch). Legacy dispatch
+    // runs predate separate logs; fresh runs always record them for verification.
+    if !dispatch || std.sys.Fs.exists(logs_dir(dispatch))? {
+        for mode in evidence_ids(dispatch) {
+            if mode != "vampiric" && mode != "single" && mode != "offload" { continue }
+            for round in 1..=data.config.rounds {
+                let log_path = "${logs_dir(dispatch)}/$mode-round-$round.log"
+                if !ready_log_matches(mode, std.sys.Fs.read_text(log_path)?) {
+                    std.sys.Stdio.eprintln("Server mode in $log_path does not match expected $mode configuration")
+                    return 1
+                }
+            }
+        }
+    }
+    if summary_csv(data) != std.sys.Fs.read_text("$root/summary.csv")? {
+        std.sys.Stdio.eprintln("Medians differ from $root/summary.csv")
+        return 1
+    }
+    std.sys.Stdio.write_out("$root verified ${data.runs.len()} samples, $total successful requests, zero errors\n")?
+    0
+}
