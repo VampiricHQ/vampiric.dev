@@ -34,8 +34,8 @@ vamp server --editor --port 0</code></pre></div>
 <dt>test/posts_tests.blood</dt><dd>Check what the list and direct link show. Test both drafts and published posts when you change the rule.</dd>
 </dl>
 <h2 id="update">Update Notebook</h2>
-<p>When a new version of Vampiric is ready, save a copy of Notebook or commit your changes. Build <code>vamp</code> from the new framework checkout using the steps above. Return to Notebook and preview the files that would change.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Preview the update @copy</div><pre><code data-lang="shell">export VAMP_WEB="$WEB"
-vamp update --dry-run</code></pre></div>
-<p>Review the list and resolve any conflicts in files you’ve edited. Run <code>vamp update</code> to check, test and build a temporary copy before the tool applies the changes. It keeps your extension versions pinned. Database migrations are a separate step.</p>
+<p>On Linux x86-64, <code>vamp update</code> downloads the <a href="@repo/releases/latest">latest release</a> using <code>curl</code>. Save a copy of Notebook or commit your changes first. Inside Notebook, preview the CLI installation and any app files that would change.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Preview the update @copy</div><pre><code data-lang="shell">vamp update --dry-run</code></pre></div>
+<p>Review the list and resolve any conflicts. Run <code>vamp update</code> to install the verified CLI and its libraries. Vampiric checks, tests and builds a temporary copy before applying app changes. It saves the old launcher and restores it if the app upgrade fails. Extension versions stay pinned. Database migrations are a separate step.</p>
+<p>To update the tool alone, use <code>vamp update --cli-only</code>. To bring another app up to the version you already installed, run <code>vamp update --offline</code> in that app.</p>
 <p>Run <code>vamp update --dry-run</code> again to confirm the app is current. For troubleshooting and rollback, see the <a href="@repo/blob/main/framework/vamp/README.md#upgrade-a-generated-application">upgrade guide</a>. Browse <a href="/ecosystem/">extensions</a> to add features.</p>
