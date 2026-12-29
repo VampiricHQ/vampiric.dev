@@ -1,0 +1,64 @@
+vamp-cli|terminal command shell prompt console vamp executable|M2 6l2-2h16l2 2v12l-2 2H4l-2-2Z M2 8h20M14 8l2 3 2-3|M6 12l3 2-3 2m6 0h5
+blood-source|code file document script language source filetype|M5 2h10l5 5v15H5Z M15 2v5h5|M10 11l-3 3 3 3m5-6 3 3-3 3
+effect-handler|effect function operation async perform handle braces|M8 3H6q-2 0-2 2v4l-2 3 2 3v4q0 2 2 2h2m8-18h2q2 0 2 2v4l2 3-2 3v4q0 2-2 2h-2|M14 5l-6 8h4l-2 6 6-9h-4Z
+blood-layers|stack module framework architecture library dependency|M2 12l10 5 10-5M2 17l10 5 10-5|M2 7l10-5 10 5-10 5Z M8 7l4 2 4-2
+type-check|syntax compiler types lint checked valid code|M7 5l-5 7 5 7M17 5l5 7-5 7|M8 12l3 3 5-7
+vamp-generate|scaffold magic wand template generator create new|M3 18 16 5l3 3L6 21H3Zm10-10 3 3|M7 2v6M4 5h6m8 9v7m-3.5-3.5h7
+blood-compiler|build binary chip cpu processor native hardware|M5 5h14v14H5Z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3|M8 9l4 7 4-7
+vamp-agent|coding assistant model ai robot bot automation|M5 6h14l2 3v8l-3 3H6l-3-3V9ZM8 6 6 2m10 4 2-4M3 11H1.5M21 11h1.5|M7 10l2 2m8-2-2 2M9 15l1 2 2-2 2 2 1-2
+blood-commit|git history save repository revision record version|M2 12h4m12 0h4M6 12l6-9 6 9-6 9Z|M12 9q-4 6 0 6t0-6Z
+vamp-merge|git pull request merge branch source control workflow|M7 8v8M4 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0|M20 4v3q0 5-5 5h-4m3-3-3 3 3 3
+fang-diff|source compare changes add remove plus minus patch code|M9 3H5L3 6v12l2 3h4m6-18h4l2 3v12l-2 3h-4|M9 8h6m-3-3v6m-3 5h6
+vamp-patch|fix repair change edit wrench maintenance upgrade|M14 3a6 6 0 0 0-5 8l-6 6v4h4l6-6a6 6 0 0 0 8-5|M14 3l-1 5 3 3 5-1M6 18l1-1
+night-release|release version tag price label sale milestone|M2 3h10l10 10-9 9L2 11ZM6 7h.2|M11 12l3 5 3-5
+wing-deploy|deploy upload rocket ship launch cloud production|M8 14Q9 5 21 2q1 10-10 14ZM9 9 5 9l-3 5 6-1m8 1-1 5-5 3 1-6|M14 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M6 17l-3 3m5-1-1 2
+midnight-rollback|undo revert back restore previous history clock|M3 5v6h6M3 11a9 9 0 1 1 2 7|M13 6v6l4 2
+vamp-pipeline|workflow integration ci cd build sequence steps nodes|M5 9v6a4 4 0 0 0 4 4h6m0-3 5 3-5 3ZM2 6l3-4 3 4-3 4Z|M10 6h5m0-3 5 3-5 3Z
+blood-store|database storage records data sqlite persistent disk|M3 6c0-5 18-5 18 0S3 11 3 6Zm0 0v12q0 4 9 4m9-16v5M3 12q0 3 8 3|M18 12q-7 9 0 9t0-9Z
+coffin-cache|memory lightning performance temporary storage caching speed|M8 2h8l5 7-5 13H8L3 9Z|M13 6l-5 7h4l-1 5 5-8h-4Z
+vamp-link|api url hyperlink chain connect join integration|M13 3h5l3 3v4l-4 4M11 21H6l-3-3v-4l4-4|M8 16l8-8M9 4 7 2m-2 6L2 7m14 12 2 2m2-6 2 1
+blood-stream|stream event realtime websocket network signal broadcast|M7 7a7 7 0 0 0 0 10M4 4a11 11 0 0 0 0 16M17 7a7 7 0 0 1 0 10m3-13a11 11 0 0 1 0 16|M12 7q-6 10 0 10t0-10Z
+night-cloud|cloud remote server hosting backup sync sky|M7 20H6a4 4 0 1 1 .5-8A6 6 0 0 1 18 13a3.5 3.5 0 1 1 .5 7Z|M14 2a4.5 4.5 0 0 0 8 5 6 6 0 0 1-8-5Z
+vamp-tests|unit test suite passing experiment flask verify laboratory|M8 2h8m-6 0v7L3 19q0 3 3 3h12q3 0 3-3L14 9V2|M9 16l2 2 4-5
+fang-bug|debug defect error insect issue report failure|M7 11a5 5 0 0 1 10 0v5a5 5 0 0 1-10 0ZM8 3l2 3m6-3-2 3M7 12l-4-2m4 6-4 3m14-7 4-2m-4 6 4 3|M7 11h10m-7 0 2 5 2-5
+blood-lock|private security password access protected account closed|M4 10h16v9l-3 3H7l-3-3ZM7 10V7a5 5 0 0 1 10 0v3|M12 13q-4 6 0 6t0-6Z
+vamp-home|house homepage dashboard start castle home navigation|M2 11l10-9 10 9M5 11v10h14V11m-4-6V3h4v5|M9 21v-6l3-3 3 3v6
+wing-return|back reply undo navigation arrow left return|M10 4l-8 8 8 8v-5q8-2 12 3Q21 7 10 9Z|M10 9Q19 7 22 18
+wing-exit|forward outgoing external url link open new tab|M13 3H5L3 5v14l2 2h14l2-2v-8|M10 14 21 3M14 3h7v7
+fang-menu|navigation drawer hamburger menu list options|M3 5h18M3 12h9M3 19h18|M15 10l3 5 3-5
+night-search|search find lookup filter inspect magnifier query|M2 10a8 8 0 1 0 16 0 8 8 0 1 0-16 0m14 6 6 6|M9 6a4 4 0 1 0 5 6 5 5 0 0 1-5-6Z
+blood-pin|location marker map place local position navigation|M12 22C10 19 4 15 4 10a8 8 0 1 1 16 0c0 5-6 9-8 12Z|M12 6q-5 7 0 7t0-7Z
+night-compass|direction north explore discover navigate map needle|M9 3a9.5 9.5 0 0 0 0 18m6 0a9.5 9.5 0 0 0 0-18M12 2v2m0 16v2|M7 17l3-7 7-3-3 7ZM10 10l4 4
+vamp-dash|overview dashboard grid apps menu tiles layout|M3 3h7v7H3Zm11 11h7v7h-7ZM3 14h7v7H3Z|M17.5 2 22 6.5 17.5 11 13 6.5Z
+wing-send|send share submit post message paper plane delivery|M2 9l20-6-6 19-5-8Z M11 14l-2 6 4-3|M11 14 22 3
+quill-edit|pencil edit compose writing feather pen author post|M5 19Q2 9 12 5l10-3-2 8-5 2 3 1q-3 7-13 6Z|M2 22 15 9
+blood-new|add plus new create project insertion action|M14 3H5L3 5v14l2 2h14l2-2v-9M7 12h8m-4-4v8|M19 2q-5 7 0 7t0-7Z
+fang-save|save disk floppy store persist download changes local|M3 3h14l4 4v14H3ZM7 21v-7h10v7|M7 3v5l5 3 5-3V3
+vamp-archive|inbox collection box files storage archive history|M2 4h20v5H2Zm2 5v11h16V9|M8 12l4 5 4-5
+wing-share|share export send social network distribute nodes|M7 11l9-5M7 13l9 5M2 12l3-3 3 3-3 3Z|M15 5l3-3 3 3-3 3Zm0 14 3-3 3 3-3 3Z
+night-copy|duplicate copy clipboard paste clone files stack|M6 16H3V2h12v3M8 8h13v14H8Z|M12 12h5m-5 4h3
+vamp-delete|trash can delete remove discard bin clear|M3 6h18M5 6l2 15h10l2-15M9 6l1-3h4l1 3|M9 10l3 7 3-7
+vamp-pass|success check done complete passed verified status|M12 2l4 3 5 1v6l-3 6-6 4-6-4-3-6V6l5-1Z|M7 11l4 4 6-7
+vamp-fail|error failed close cancel stop issue broken denied|M8 2h8l6 6v8l-6 6H8l-6-6V8Z|M8 8l8 8m0-8-8 8
+fang-warning|warning caution alert attention exclamation danger issue|M12 2 1.5 21h21ZM6 21l2-3m10 3-2-3|M11 9l1 5 1-5Zm1 8v.3
+blood-pending|pending waiting in progress loading latency hourglass timer|M5 2h14M5 22h14M6 2v4l5 6-5 6v4M18 2v4l-5 6 5 6v4|M10 6l2 2 2-2M12 15q-3 4 0 4t0-4Z
+vamp-refresh|update sync reload rotate retry refresh status|M3 5v6h6m6 2h6v6M3 11a9 9 0 0 1 16-4M21 13a9 9 0 0 1-16 4|M10 12l2 3 2-3
+night-sleep|sleep inactive idle snooze moon dark mode quiet|M12 3a9 9 0 1 0 9 12A8 8 0 0 1 12 3Z|M16 3h5l-5 6h5
+blood-live|active online live service health monitor status pulse|M2 14V5h20v9M9 21h6m-3-3v3|M2 14h5l3-5 4 9 3-4h5
+vamp-draft|draft unpublished post journal private edit writing document|M5 2h14v8M5 2v20h5M9 7h6m-6 4h3|M13 18l6-6 3 3-6 6-4 1ZM17 14l3 3
+vamp-profile|avatar profile person user account collar author|M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M3 21q0-5 5-6m8 0q5 1 5 6|M8 15l4 6 4-6m-8 0-3-2m11 2 3-2
+vamp-team|users group people team members collaboration organization|M6 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0M2 20q1-6 7-6t7 6|M15 4a3.5 3.5 0 0 1 0 7m2 2q5 1 5 6M7 15l2 3 2-3
+vamp-login|log in sign in account session enter door gateway|M12 10V5l5-3 5 3v16H12v-5m7-4v2|M2 12h13m-5-5 5 5-5 5
+vamp-logout|sign out log off exit leave session account|M3 19V5l8-3v20ZM3 19h4M7 11v2|M14 12h8m-4-4 4 4-4 4
+fang-password|password passcode secret pin input credentials dots|M2 7l2-2h16l2 2v10l-2 2H4l-2-2ZM6 5l2 3 2-3m4 0 2 3 2-3|M7 13h.3m4.6 0h.3m4.5 0h.3
+vamp-session|time account user active clock tracking session|M3 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M2 20q0-6 7-6|M12 16a5 5 0 1 0 10 0 5 5 0 1 0-10 0m5-2v2l2 1
+vamp-access|identity access pass card badge permission auth|M2 6h6m8 0h6v14H2V6M9 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-4 5 2-1 2 1m4-5h6m-6 4h4|M9 3h6v4l-3 2-3-2Z
+vamp-admin|manage role admin crown premium staff owner|M4 16 2 6l6 5 4-8 4 8 6-5-2 10ZM5 20h14|M12 10l1.5 2-1.5 2-1.5-2Z
+fang-chat|comment reply chat conversation bubble message talk|M3 4h18v13H10l-6 4v-4H3Z|M7 9l2 4 2-4m2 0 2 4 2-4
+night-bell|alert notification bell ring inbox unread|M9 5Q6 7 6 11l-3 6h18l-3-6m-9 9q3 4 6 0|M15 2a4 4 0 1 0 5 5 5 5 0 0 1-5-5Z
+vamp-inbox|mail email message envelope post newsletter subscribe|M2 5h20v14H2ZM2 6l10 7 10-7|M4 17l4-4m8 0 4 4
+blood-calendar|calendar date schedule event release planner time|M3 5h18v16H3ZM3 10h18M8 2v5m8-5v5|M12 12q-5 7 0 7t0-7Z
+fang-like|like heart favorite love support reaction social|M12 21 4 13C-2 6 7 0 12 7c5-7 14-1 8 6Z|M7 10l2 4 2-4m2 0 2 4 2-4
+night-preview|preview read show view visibility public eye|M2 12Q12-2 22 12 12 26 2 12Z|M11 9a3.2 3.2 0 1 0 4 4 4 4 0 0 1-4-4Z
+vamp-bookmark|bookmark save later favorite ribbon reading mark|M5 3h14v19l-7-5-7 5Z|M8 7l4 6 4-6
+wing-flag|flag report flagging mark feedback feature toggle|M4 22V3m0 2q4-3 9-1l8 1-4 5 4 5-8-1q-5-2-9 1|M8 8l2 3 2-3

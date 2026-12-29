@@ -33,9 +33,9 @@ a:focus-visible,button:focus-visible,select:focus-visible,pre:focus-visible { ou
 header { position:relative; z-index:3; border-bottom:1px solid #ffffff12; background:var(--bg) }
 .bar,.bar nav,.logo,.github,.button,.actions,.text-link,footer .wrap,.eyebrow,.status,.filebar,.copy,.codefoot,.next { display:flex; align-items:center }
 .bar { height:84px; justify-content:space-between }
-.logo, .logo img { width:190px; max-width:100%; height:auto }
+.logo, .logo img { width:155px; max-width:100%; height:auto }
 .logo { line-height:1 }
-.bar nav { gap:clamp(20px,2.8vw,46px) }
+.bar nav { gap:clamp(16px,2vw,34px) }
 .bar nav a,footer a { font-size:15px; text-decoration:none; color:#dad5e6 }
 .bar nav a:hover,.bar nav a[aria-current],footer a:hover { color:var(--pink) }
 .github { gap:9px; padding:8px 15px; border:1px solid #524b63; border-radius:8px }
@@ -59,12 +59,8 @@ header { position:relative; z-index:3; border-bottom:1px solid #ffffff12; backgr
 .button:hover,.github:hover { border-color:var(--accent); color:var(--accent) }
 .primary { color:#20172a; background:var(--accent); border-color:var(--accent) }
 .primary:hover { background:#dbc1ff; color:var(--deep); border-color:#dbc1ff }
-.experiment,.why { display:grid; grid-template-columns:0.9fr 1.15fr; align-items:center; gap:clamp(42px,7.5vw,120px); padding-block:clamp(62px,6vw,98px) }
-.experiment { align-items:start }
-.explain { padding-top:6px }
-.explain h2,.why h2,.road h2 { margin:17px 0 22px }
-.explain p,.why p,.road p,.bench p,.reading p,dd,article p { color:var(--muted); text-wrap:pretty }
-.explain p+p { margin-top:13px }
+.home-row h2,.road h2 { margin:17px 0 22px }
+.home-row p,.road p,.bench p,.reading p,dd,article p { color:var(--muted); text-wrap:pretty }
 .switch { display:inline-flex; margin:23px 0 14px; padding:4px; border-radius:9px; background:var(--deep); border:1px solid var(--line) }
 .switch button { min-width:102px; padding:5px 14px; border-radius:5px; font-size:15px; color:var(--muted) }
 .switch [aria-pressed=true] { background:var(--vw-panel); color:var(--vw-paper) }
@@ -82,19 +78,12 @@ header { position:relative; z-index:3; border-bottom:1px solid #ffffff12; backgr
 .dots i:last-child { background:var(--vw-cyan) }
 .copy { margin-left:auto; color:var(--muted); padding:7px; position:relative }
 .copy:hover { color:var(--pink) }
-.copy span { position:absolute; right:38px; color:var(--vw-mint) }
+.copy span { white-space:nowrap; background:#242130; padding:2px 6px; position:absolute; right:38px; color:var(--vw-mint) }
 .copy svg { width:17px; height:17px }
 pre { tab-size:4; overflow-x:auto; font-size:clamp(13px,1.07vw,16px); line-height:1.8; padding:24px; scrollbar-color:var(--line) var(--deep) }
 pre.brief { white-space:pre-wrap; overflow-wrap:anywhere }
-.syntax { color:var(--pink) }
-.type { color:var(--vw-cyan) }
-.func,.str { color:var(--vw-mint) }
-.str { color:var(--vw-warning) }
-.num { color:var(--accent) }
 .codefoot { padding:17px 23px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; width:100%; font-weight:400 }
 .codefoot :last-child { margin-left:auto }
-.why { border-top:1px solid var(--line); grid-template-columns:1fr 1fr; align-items:start }
-.why a { margin-top:22px }
 .road { padding-block:76px; background:#1d1a28; border-top:1px solid var(--line) }
 .road ol { list-style:none; padding:0; display:grid; grid-template-columns:repeat(3,1fr); margin-top:38px }
 .road li { padding:32px 32px 0 0; border-top:1px solid #514864; position:relative }
@@ -165,17 +154,16 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 @media(max-width:1090px) {
   .bar nav { gap:20px }
   .bar nav a,.bar .github { font-size:14px }
-  .logo { width:165px }
+  .logo { width:150px }
   .intro { min-height:480px }
   .intro h1 { width:55% }
-  .experiment { gap:36px; grid-template-columns:.9fr 1.15fr }
   .sky { width:60% }
   .sky:after { background:linear-gradient(90deg,var(--bg),#171521a6 22%,transparent 48%) }
   .button { font-size:15px; padding:12px 16px }
   pre { padding:17px; font-size:13px }
   .docs { grid-template-columns:188px minmax(0,1fr); gap:36px }
 }
-@media(max-width:900px) {
+@media(max-width:980px) {
   :root { --pad:5vw }
   .bar { height:72px }
   .menu { display:grid; place-items:center; height:44px; width:44px; margin-right:-9px }
@@ -188,8 +176,6 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
   .intro p { width:55% }
   .actions { gap:9px }
   .intro .button { padding:11px 14px; gap:7px; font-size:14px }
-  .experiment { gap:28px }
-  .explain h2 { font-size:29px }
   .results { font-size:13px }
   .editor pre { font-size:13px }
   .docs { display:block; padding-top:28px }
@@ -212,10 +198,8 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
   .sky { position:relative; width:100%; margin-top:10px; height:auto; overflow:hidden }
   .sky video { width:117%; height:auto; margin-left:-17% }
   .sky::after { background:linear-gradient(var(--bg),transparent 17%,transparent 88%,#17152190) }
-  .experiment,.why,.road ol { grid-template-columns:minmax(0,1fr) }
-  .experiment,.why,.road { padding-block:48px }
-  .explain { padding:0 }
-  .why { gap:42px }
+  .road ol { grid-template-columns:minmax(0,1fr) }
+  .road { padding-block:48px }
   .road li { padding:24px 0 34px 28px; border-left:1px solid #514864; border-top:0 }
   .road li:first-child { padding-top:0 }
   .road li:last-child { padding-bottom:0 }
@@ -556,18 +540,7 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .library { padding-block:54px; border-bottom:1px solid var(--line) }
 .library :is(h2,h3,p) { margin-block:18px; max-width:78ch }
 .library p { color:#d6d1e0 }
-.filters,.swatches { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-block:26px }
-.filters :is(input,select),.tiles button,.library dialog { background:var(--surface); color:var(--vw-paper); border:1px solid var(--line); padding:14px; border-radius:10px; font:inherit; min-width:0 }
-.filters input { flex:1 1 260px }
-.tiles,.scenes { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr)); margin-bottom:24px }
-.tiles button { font-size:13px; overflow-wrap:anywhere; padding:20px 8px; line-height:1.35 }
-.tiles img,.library dialog img { display:block; margin:0 auto 16px }
-.tiles button:hover { border-color:var(--accent); background:var(--vw-night) }
-.library dialog { text-align:center; padding:24px; max-width:94vw }
-.library dialog::backdrop { background:#090812cc }
-.library form { text-align:right }
-.library .actions { justify-content:center }
-.library [hidden] { display:none }
+.swatches { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-block:26px }
 .swatches span { background:var(--vw-night); padding:12px 16px; border-radius:6px }
 .swatches span:nth-child(2) { color:var(--vw-lilac) }
 .swatches span:nth-child(3) { color:var(--vw-pink) }
@@ -575,3 +548,112 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .scenes { grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)) }
 .scenes img { width:100%; display:block; border-radius:10px; margin-bottom:10px }
 @media(max-width:480px) { .results div { flex-wrap:wrap; gap:4px 10px } }
+
+/* Homepage and roadmap */
+.landing .intro { padding-block:clamp(48px,5vw,88px) }
+.landing h1 { font-size:clamp(40px,4.8vw,66px); line-height:1.08 }
+.intro-link { display:flex; align-items:center; gap:8px; width:fit-content; margin-top:22px; font-size:14px; text-decoration:none }
+.speedline,.demo-strip { background:#1d1a28; border-bottom:1px solid var(--line) }
+.speedline .wrap { display:grid; grid-template-columns:1fr 1fr 1.25fr auto; align-items:center; gap:24px; padding-block:26px; color:var(--muted); font-size:14px }
+.speedline strong { display:block; font-size:clamp(25px,2.5vw,34px); color:var(--vw-cyan); line-height:1.2; letter-spacing:-.035em }
+.speedline div:nth-child(2) strong { color:var(--accent) }
+.speedline a,.paths a,.milestones a { font-weight:700; text-decoration:none }
+.home-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.08fr); align-items:center; gap:clamp(34px,6vw,96px); padding-block:clamp(58px,6.5vw,100px) }
+.home-row h2 { font-size:clamp(28px,3vw,41px) }
+.home-row p { margin-block:16px; line-height:1.75 }
+.home-row .text-link { margin-top:24px }
+.blood-reasons { border-top:1px solid var(--line); align-items:start }
+.blood-reasons .editor { margin-top:22px }
+.scaffold dl { margin:0; padding:4px 24px 14px; border-top:1px solid var(--line) }
+.scaffold dl div,.paths a { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-block:15px }
+.scaffold dl div+div,.paths a { border-top:1px solid var(--line) }
+.scaffold dt { display:flex; margin:0; align-items:center; gap:12px; font-size:15px }
+.scaffold dd { font-size:14px; text-align:right; overflow-wrap:anywhere }
+.demo-strip { border-top:1px solid var(--line) }
+.journal-example { padding:10px 28px; background:var(--bg); border:1px solid var(--line); border-radius:15px }
+.journal-example .results div:last-child { border:0 }
+.paths a { justify-content:flex-start; padding-block:19px }
+.paths img { width:32px; height:32px }
+.paths a:last-child { border-bottom:1px solid var(--line) }
+.paths small { display:block; color:var(--muted); font-size:14px; font-weight:400 }
+.paths svg { margin-left:auto }
+.milestones { padding-left:28px; border-left:1px solid #514864; list-style:none }
+.milestones li { position:relative; margin-block:32px }
+.milestones li::before { content:""; position:absolute; background:var(--vw-mint); width:10px; height:10px; top:8px; left:-34px; transform:rotate(45deg) }
+.milestones p { margin-block:10px }
+
+/* Icon search */
+.offline { padding-top:42px }
+.icon-intro { display:flex; align-items:center; justify-content:space-between; gap:48px; padding-top:clamp(32px,5vw,74px) }
+.icon-intro h1 { margin-block:16px }
+.icon-intro p { color:#d6d1e0; max-width:62ch }
+.icon-sampler { display:grid; grid-template-columns:repeat(4,1fr); gap:16px 30px; padding:18px 42px; background:radial-gradient(ellipse,#35254f77,transparent 70%); transform:rotate(8deg) }
+.icon-sampler img:nth-child(4n+2),.icon-sampler img:nth-child(4n+4) { transform:translateY(-9px) }
+.library [hidden] { display:none }
+.library :is(input,select),.search-field,.tiles button,.library dialog { background:var(--surface); color:var(--vw-paper); border:1px solid #494158; padding:14px; border-radius:10px; font:inherit; min-width:0 }
+.filters { display:flex; flex-wrap:wrap; gap:12px }
+.search-field { display:flex; align-items:center; gap:12px; flex:1 1 290px; color:var(--accent); background:var(--deep); border-color:var(--accent); padding:0 18px }
+.search-field input { flex:1; padding-inline:0; background:transparent; border:none; outline:none }
+.search-field input::placeholder { color:var(--muted) }
+.search-field:focus-within { outline:2px solid var(--vw-cyan) }
+.search-field kbd { border:1px solid var(--line); color:var(--muted); border-radius:4px; padding:0 8px }
+.topics,.icon-summary,.pager,.snippet,.moving { display:flex; gap:10px; align-items:center }
+.topics { flex-wrap:wrap; margin-top:16px }
+.topics button { padding:5px 12px; border-radius:20px; border:1px solid var(--line); color:#d6d1e0; font-size:14px }
+.topics button:hover,.tiles button:hover { border-color:var(--accent); background:var(--vw-night) }
+.icon-summary { padding:26px 0 14px; justify-content:space-between; font-size:14px; color:var(--muted) }
+.reset { text-decoration:underline; color:var(--accent) }
+.tiles,.scenes { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr)); margin-bottom:24px }
+.tiles button { font-size:13px; overflow-wrap:anywhere; padding:21px 8px 17px; line-height:1.4; border-color:var(--line); color:#dcd5ee }
+.tiles img { display:block; margin:0 auto 16px }
+.pager { justify-content:center; gap:16px; flex-wrap:wrap; padding-top:10px }
+.pager input { width:5em; padding:7px }
+.library button:disabled { opacity:.45; cursor:default }
+.library dialog { text-align:center; padding:30px; width:min(580px,94vw); overflow-wrap:anywhere }
+.library dialog::backdrop { background:#090812cf }
+.library form button { position:absolute; right:10px; top:8px; width:44px; height:44px; font-size:28px; line-height:1; color:var(--muted) }
+.specimen { padding:16px; background:radial-gradient(ellipse,#392951,transparent 68%) }
+.library dialog h3 { margin:4px 0 8px }
+.moving { justify-content:center; margin-block:16px; cursor:pointer }
+.moving input { accent-color:var(--accent); width:18px; height:18px }
+.details,.library .setup { color:var(--muted); font-size:14px }
+.snippet { background:var(--deep); border-radius:10px; padding:12px }
+.snippet pre { white-space:pre-wrap; overflow-wrap:anywhere; font-size:13px; padding:0; text-align:left; flex:1 }
+.snippet .button,.library dialog .button { padding:10px 14px; font-size:14px }
+.library .actions { justify-content:center; margin-top:16px }
+.notice { min-height:1.5em; color:var(--vw-mint); font-size:14px; margin-top:10px }
+.notice textarea { display:block; width:100% }
+.install { max-width:840px; margin-inline:auto }
+.install details { padding-block:18px; border-top:1px solid var(--line) }
+.install summary { color:var(--accent); cursor:pointer; font-size:18px; font-weight:bold }
+.install .editor { margin-block:18px }
+.scenes { grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)) }
+@media(max-width:980px) {
+  .speedline .wrap { grid-template-columns:1fr 1fr }
+  .scaffold dl div { align-items:start; flex-direction:column; gap:4px }
+  .icon-sampler { padding:12px; gap:14px }
+  .filters select { flex:1 1 auto }
+}
+@media(max-width:750px) {
+  .landing .intro { padding:36px 0 0 }
+  .landing h1 { font-size:clamp(35px,7.4vw,46px) }
+  .home-row { grid-template-columns:100%; padding-block:44px; gap:30px }
+  .speedline .wrap { font-size:13px; gap:16px }
+  .journal-example { padding-inline:16px }
+  .results div { flex-wrap:wrap; gap:4px 10px }
+  .icon-sampler,.search-field kbd { display:none }
+  .icon-intro .button,.pager .button { padding:10px; font-size:14px }
+  .library { padding-block:32px }
+  .filters { gap:8px }
+  .filters select { width:46%; padding:10px 6px; font-size:14px }
+  .search-field { flex-basis:100%; padding-inline:12px }
+  .topics { gap:6px }
+  .topics button { padding:5px 9px; font-size:13px }
+  .tiles { grid-template-columns:repeat(auto-fill,minmax(100px,1fr)); gap:8px }
+  .tiles button { font-size:12px }
+  .library dialog { padding:18px }
+  .snippet { flex-direction:column }
+  .pager { gap:8px; font-size:13px }
+  .pager input { width:4em; padding:6px }
+  .scaffold dl { padding-inline:17px }
+}

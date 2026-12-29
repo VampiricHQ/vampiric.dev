@@ -1,0 +1,41 @@
+<section class="library picker" id="icons" aria-label="Icon search" data-pulse="@pulse" data-lift="@lift">
+  <div class="filters">
+    <label class="search-field">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 7 7"/></svg>
+      <input type="search" aria-label="Search icons" placeholder="Search by name or keyword" autocomplete="off">
+      <kbd>/</kbd>
+    </label>
+    <select aria-label="Icon family">
+      <option value="">All families</option>
+      <option value="Vampiric">Vampiric originals</option>
+      <option>Signature</option><option>Workbench</option><option>Nocturne</option>
+      <option>Framework</option><option>Lucide</option><option>Tabler</option><option>Material</option>
+    </select>
+    <select aria-label="Sort icons"><option value="best">Best match</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option></select>
+  </div>
+  <div class="topics">
+    <button>Vampire</button><button>Code</button><button>Arrows</button><button>Files</button><button>Weather</button><button>Social</button><button>Shopping</button><button>Brand</button>
+  </div>
+  <div class="icon-summary"><output aria-live="polite">Loading icons…</output><button type="button" class="reset" hidden>Clear filters</button></div>
+  <div class="tiles"></div>
+  <div class="pager" hidden>
+    <button class="button previous">← Previous</button>
+    <label>Page <input aria-label="Page" type="number" min="1" value="1"> of <span></span></label>
+    <button class="button next-page">Next →</button>
+  </div>
+  <dialog aria-labelledby="icon-name">
+    <form method="dialog"><button aria-label="Close preview">×</button></form>
+    <div class="specimen"><img alt="" width="88" height="88"></div>
+    <h3 id="icon-name"></h3>
+    <div class="details"></div>
+    <label class="moving"><input type="checkbox"> Animate icon</label>
+    <div class="snippet"><pre><code data-lang="html"></code></pre><button class="button primary markup">Copy HTML</button></div>
+    <p class="setup">Add the <a href="/icons/#install">icon stylesheet</a> once to use this HTML.</p>
+    <div class="actions">
+      <a class="button download" download>Download SVG</a>
+      <button class="button raw">Copy SVG</button>
+      <button class="button share">Copy link</button>
+    </div>
+    <div class="notice" role="status"></div>
+  </dialog>
+</section>

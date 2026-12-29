@@ -1,0 +1,12 @@
+/*! Vampiric Icons · see NOTICES.txt for sources and licenses */
+.vi {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  vertical-align: -.125em;
+  background: center / contain no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vi.vi-motion { animation: vi-pulse 2.4s ease-in-out infinite }
+  @keyframes vi-pulse { 50% { transform: var(--vi-transform, scale(.9)) } }
+}

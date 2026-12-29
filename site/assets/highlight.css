@@ -1,0 +1,10 @@
+/* Dracula tokens. The standalone demo and benchmark report use the same fallbacks. */
+:where(code) { color:var(--vw-cyan, #8be9fd) }
+pre code { color:var(--vw-paper, #f8f8f2) }
+.hl-keyword, .hl-operator { color:var(--vw-pink, #ff79c6) }
+.hl-call { color:var(--vw-mint, #50fa7b) }
+.hl-string { color:var(--vw-warning, #f1fa8c) }
+.hl-type, .hl-path { color:var(--vw-cyan, #8be9fd) }
+.hl-value, .hl-variable { color:var(--vw-lilac, #bd93f9) }
+.hl-argument { color:#ffb86c }
+.hl-comment { color:#9caad5; font-style:italic }

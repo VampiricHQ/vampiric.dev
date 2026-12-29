@@ -1,22 +1,27 @@
-<p class="lede">Test a small blog called Night Journal. A draft should stay private even when a reader knows its exact address.</p>
-<p>This example runs in memory. It checks the post list and the direct link without starting a web server. You can run the example with Blood or <a href="/demo/">try the interactive demo</a> without installing anything.</p>
-<h2 id="install">Run the example</h2>
-<p>Install <a href="@blood">Blood 0.0.24</a> for your platform and make sure <code>blood</code> is on your path. These commands use the tagged compiler we tested.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code>git clone https://github.com/maplepreneur/vampiric-web.git
-cd vampiric-web/examples/visibility
+<p class="lede">Vampiric helps you build web apps in Blood. Start with Night Journal, a sample blog where you can write a draft and see what readers can open.</p>
+<a class="button primary" href="/demo/">@icon(play) Try the browser demo</a>
+<p>Choose <strong>Publish locally</strong>, then <strong>Return to draft</strong>. The post disappears from the list. Even someone with the direct link should see “Post not found”. Everything stays in this tab.</p>
+<h2 id="install">Get the source</h2>
+<p>To run the examples locally, you’ll need Git, <a href="@blood">Blood 0.0.24</a> and Clang 16 or newer. We tested these commands on Linux x86-64. Use fictional data while the framework is experimental.</p>
+<p>Open a terminal in a folder where you keep projects. Check your tools, then download the framework once.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">blood --version
+clang --version
+git clone https://github.com/maplepreneur/vampiric-web.git
+cd vampiric-web</code></pre></div>
+<p>From the <code>vampiric-web</code> folder, you can <a href="/docs/journal/#server">run the sample blog</a>, <a href="/docs/conventions/#create">create your own app</a> or try the small test below.</p>
+<h2>Test what a reader can see</h2>
+<p>This example simulates two addresses in memory. The post list is <code>/posts</code>. The direct link to the story is <code>/posts/42</code>. You can check both without starting a server.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">cd examples/visibility
 blood check
 blood test
 blood run</code></pre></div>
-<h2>Check the output</h2>
-<p>The three tests cover a hidden draft, a published post and an unknown ID. A 200 means the page loaded. A 404 means the reader sees “Not found”. Empty brackets mean the list has no posts.</p>
-<div class="editor"><pre><code>Draft   /posts []   /posts/42 404
+<p>All three tests should pass. The last command prints what happens as the author publishes “First snow” and returns it to drafts.</p>
+<div class="editor"><pre><code data-lang="output">Draft   /posts []   /posts/42 404
 Published   /posts [First snow]   /posts/42 200
 Draft   /posts []   /posts/42 404</code></pre></div>
-<h2 id="agent">Try a task with a coding agent</h2>
-<p>Start with a fresh copy of the <a href="#install">example above</a>. In <a href="@repo/blob/main/examples/visibility/main.blood">main.blood</a>, remove <code>&amp;&amp; visible(published)</code> from <code>detail_status</code> and save. Run <code>blood test</code>. A reader can now open a draft by its URL.</p>
+<p>Empty brackets mean the list is empty. A <code>404</code> means the reader sees “Not found”. A <code>200</code> means the post opens.</p>
+<h2 id="agent">Fix a bug with a coding agent</h2>
+<p>Use the <a href="#install">local example above</a>. In <a href="@repo/blob/main/examples/visibility/main.blood">main.blood</a>, remove <code>&amp;&amp; visible(published)</code> from <code>detail_status</code>. Save and run <code>blood test</code>. One test now fails with <code>200 != 404</code>. The direct link exposes a draft.</p>
 <p>Open your coding agent in <code>examples/visibility</code> and give it this task.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Agent task @taskcopy</div><pre class="brief"><code>A draft is hidden from /posts but still opens at /posts/42. Fix the direct link so drafts behave like missing posts. Keep published posts readable. Run blood test before and after the change. Leave the tests intact and show me which rule both routes use.</code></pre></div>
-<h2>Review the fix</h2>
-<p>Look for a call to <code>visible(published)</code> in both functions. A second copy of the rule might pass today’s tests and drift out of sync when you add scheduled posts. You should be able to change the rule in one place.</p>
-<p>Run <code>blood test</code> and <code>blood run</code> yourself. All three tests should pass and the direct link should go from 404 to 200 and back to 404. You can also <a href="/docs/journal/">try the same bug in the browser</a>.</p>
-<p class="note">Blood is early pre-alpha. Use local, fictional data. The example simulates the routes and never starts a server.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Agent task @taskcopy</div><pre class="brief"><code data-lang="text">A draft is hidden from /posts but still opens at /posts/42. Make drafts behave like missing posts on the direct link. Keep published posts readable. Run blood test before and after the fix. Leave the tests intact and show me how both pages decide what to display.</code></pre></div>
+<p>Review the change. Both <code>index_title</code> and <code>detail_status</code> should call <code>visible(published)</code>. Run <code>blood test</code> again and check that all three tests pass.</p>

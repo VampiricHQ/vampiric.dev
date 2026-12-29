@@ -1,4 +1,4 @@
-"""Write Vampiric Web's vector artwork. Install Dank Mono locally before rasterizing."""
+"""Write Vampiric’s vector artwork. Install Dank Mono locally before rasterizing."""
 from pathlib import Path
 import subprocess
 
@@ -32,16 +32,16 @@ def png(name,width,target=None):
 
 def lockup(dark=True):
     fg,accent,signal=(paper,violet,pink) if dark else (night,'#6634A3','#A21A65')
-    return at(4,0,128,symbol(accent,signal))+text(156,86,'Vampiric',68,fg,700)+text(496,86,'Web',68,accent,400,'italic')
+    return at(4,0,128,symbol(accent,signal))+text(156,86,'Vampiric',68,fg,700)
 
 for variant,wing,signal in [('mark',violet,pink),('ink',night,night),('paper',paper,paper)]:
-    write('logo/'+variant,128,128,'Vampiric Web',symbol(wing,signal))
+    write('logo/'+variant,128,128,'Vampiric',symbol(wing,signal))
     png('logo/'+variant,1024)
 for dark in (True,False):
     name='logo/wordmark-on-'+('dark' if dark else 'light')
-    write(name,666,128,'Vampiric Web',lockup(dark))
-    png(name,1332)
-write('logo/avatar',160,160,'Vampiric Web',rect(0,0,160,160,night,32)+at(16,12,128,symbol()))
+    write(name,496,128,'Vampiric',lockup(dark))
+    png(name,992)
+write('logo/avatar',160,160,'Vampiric',rect(0,0,160,160,night,32)+at(16,12,128,symbol()))
 png('logo/avatar',1024)
 # One colour per shape. A smaller cut dispenses with the inner teeth.
 tiny='<path fill="#BD93F9" d="M1 3Q4 1 6 3L8 7 10 3Q12 1 15 3L14 7Q12 4 11 6L8 12 5 6Q4 4 2 7Z"/><circle cx="8" cy="14" r="1.5" fill="#FF79C6"/>'
@@ -75,8 +75,8 @@ for sign,c in [(-1,blue),(1,pink)]:
 hero+=f'<circle cx="1115" cy="214" r="85" fill="{night}" stroke="{panel}" stroke-width="3"/>'
 hero+=at(1053,147,124,symbol())
 hero+='<g transform="translate(69 80)">'+lockup()+'</g>'
-hero+=text(84,275,'The agentic-first web framework',36)+text(86,330,'An open-source experiment in Blood.',24,blue)
-write('previews/project',1280,420,'Vampiric Web · The agentic-first web framework',hero)
+hero+=text(84,275,'Build web apps with Blood.',36)+text(86,330,'Open source and built for coding agents.',24,blue)
+write('previews/project',1280,420,'Vampiric · Build web apps with Blood.',hero)
 png('previews/project',1920)
 board=rect(0,0,1200,880,night)
 board+='<g transform="translate(53 39)">'+lockup()+'</g>'
@@ -93,5 +93,5 @@ for i,(label,c) in enumerate([('Night',night),('Lilac',violet),('Pink',pink),('C
 for i,key in enumerate(icons):
     x=60+i*137
     board+=f'<g transform="translate({x} 746) scale(1.85)">'+stroke(key,violet)+'</g>'+text(x,825,key,18)
-write('previews/identity',1200,880,'Vampiric Web identity and developer tools',board)
+write('previews/identity',1200,880,'Vampiric identity and developer tools',board)
 png('previews/identity',1800)

@@ -11,10 +11,10 @@ document.addEventListener('keydown', e => {
 document.querySelectorAll('[data-state]').forEach(btn => btn.addEventListener('click', () => {
   const published = btn.dataset.state === 'published'
   document.querySelectorAll('[data-state]').forEach(item => item.setAttribute('aria-pressed',String(btn === item)))
-  document.getElementById('list').textContent = published ? '200 · First snow' : '200 · Empty list'
+  document.getElementById('list').textContent = published ? 'First snow' : 'No published posts'
   const detail = document.getElementById('detail')
   detail.classList.toggle('missing-status',!published)
-  detail.textContent = published ? '200 · Post body' : '404 · Not found'
+  detail.textContent = published ? '200 · Post opens' : '404 · Not found'
 }))
 document.querySelectorAll('.copy').forEach(btn => {
   btn.addEventListener('click', async () => {

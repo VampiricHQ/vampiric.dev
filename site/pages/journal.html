@@ -1,12 +1,26 @@
-<p class="lede">Night Journal is a sample blog. Edit “First snow” as its author, then check the blog and the direct link as a reader. Nothing is published to the internet.</p>
-<a class="button primary" href="/demo/">@icon(play) Open Night Journal</a>
-<h2>Follow a post</h2>
+<p class="lede">Night Journal lets you try both sides of a blog. Write a post in the editor, then open the same post as a reader.</p>
+<a class="button primary" href="/demo/">@icon(play) Open the browser demo</a>
+<h2>Try it without installing anything</h2>
 <ol>
-<li>Open <code>/posts</code>. The list is empty. Open <code>/posts/42</code>. The page is missing.</li>
-<li>Choose <strong>Publish locally</strong>. The reader now sees the post. Open the list, then follow the title back to the story.</li>
-<li>Choose <strong>Return to draft</strong>. The title disappears and the direct link goes back to 404.</li>
+<li>“First snow” starts as a draft. In the reader view, choose <code>/posts</code> for the empty list or <code>/posts/42</code> for the direct link. The link returns <strong>404 Not Found</strong>.</li>
+<li>Choose <strong>Publish locally</strong>. Open the list, then select the title to read the post.</li>
+<li>Choose <strong>Return to draft</strong>. The title disappears and the direct link stops working.</li>
 </ol>
-<h2>Break the rule</h2>
-<p>Clear <strong>Apply the list’s visibility rule to direct links</strong> and choose <strong>Run checks</strong>. The draft is absent from the list but readable by ID. The failing check tells you which response changed. Restore the rule and run the checks again.</p>
-<h2>Where Blood fits</h2>
-<p>The browser uses JavaScript to simulate the interaction. The <a href="@repo/tree/main/examples/visibility">Blood example</a> independently models the same decision. To try a real server that saves posts in SQLite, <a href="@repo#build-the-framework">build the framework locally</a>.</p>
+<p>To see how a draft can leak, uncheck <strong>Hide drafts on direct links</strong> and choose <strong>Run checks</strong>. The list is still empty, but the link opens the draft. Check the box and run the checks again. All four should pass.</p>
+<p>The demo runs in JavaScript. Reloading clears your changes. The <a href="/docs/#agent">coding agent exercise</a> recreates this bug in Blood.</p>
+<h2 id="server">Run the blog on your computer</h2>
+<p>For a blog that saves posts, <a href="/docs/#install">get the source and tools</a>. Open a terminal in <code>vampiric-web</code>. These commands compile the blog, set up a temporary SQLite database and start a local server with editing enabled.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">cd framework
+blood build journal.main -o ./journal-app
+cd journal
+db=$(mktemp -d)/journal.sqlite3
+../journal-app db migrate --database "$db"
+../journal-app server --database "$db" --port 0 --editor</code></pre></div>
+<p>Leave the terminal open. The server chooses a free port and prints it beside <code>"port"</code>. If it prints <code>43210</code>, open <code>http://127.0.0.1:43210/editor/posts/new</code>. Replace <code>43210</code> with your port.</p>
+<ol>
+<li>Enter a title and body, then choose <strong>Save as draft</strong>.</li>
+<li>Choose <strong>Publish saved draft</strong>, then <strong>All posts</strong>. Open your story from the list.</li>
+<li>To check persistence, press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal and run the command below in the same tab. Open <code>/posts</code> on the new port.</li>
+</ol>
+<div class="editor"><div class="filebar">@icon(terminal) Restart the blog @copy</div><pre><code data-lang="shell">../journal-app server --database "$db" --port 0 --editor</code></pre></div>
+<p>Use fictional posts. The editor is for local testing. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the server.</p>

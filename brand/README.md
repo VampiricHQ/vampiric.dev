@@ -1,18 +1,18 @@
-# Vampiric Web brand guide
+# Vampiric brand guide
 
 ![The winged V, its light and dark variants, six colours and eight developer icons](previews/identity.png)
 
 [Download the two-page reference](guide.pdf) · [Edit the usage sheet](previews/usage.svg) · [CSS tokens](tokens.css)
 
-Use **Vampiric Web** on first mention and *Vampiric* after that.
+Use **Vampiric** for the framework, **Blood** for its language and `vamp` for its command-line tool. Keep the repository name `vampiric-web` in source links and terminal commands.
 
 ## Positioning
 
-**The agentic-first web framework.**
+**The full-stack web framework for Blood.**
 
-We’re building Vampiric in [Blood](https://blood-lang.org/) to be great for coding agents, fast for clients and easy for builders to maintain.
+Vampiric turns a data model into forms, database migrations and tests. Its Rails-style layout helps people and coding agents find the files to change. Blood compiles the application to a native server.
 
-Pair the headline with a real task. A coding agent fixes a draft that leaks through a direct link. A reader gets a complete HTML page. The next builder can find the one rule that controls both routes. Use [Night Journal](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/#agent) to show what people can try now. Describe the framework as an open-source experiment and treat speed and maintainability as goals until we have measurements.
+Introduce a real task before implementation details. Use [Night Journal](https://vampiric-web.voxel-north-technologies-inc.workers.dev/demo/) to show a blog changing from draft to published. Describe the current release as experimental. Tie server numbers to their local HTTP test and leave claims about coding-agent productivity for matched trials.
 
 Keep *The lifeblood of your next app* as a secondary tagline for a sign-off or a campaign.
 
@@ -22,8 +22,8 @@ Two bat wings fold into a V. The gap between the fangs and the pink drop keeps t
 
 | Surface | Asset | Minimum width |
 | --- | --- | --- |
-| Dark header | [Wordmark SVG](logo/wordmark-on-dark.svg) · [PNG](logo/wordmark-on-dark.png) | 210 px |
-| Light header | [Wordmark SVG](logo/wordmark-on-light.svg) · [PNG](logo/wordmark-on-light.png) | 210 px |
+| Dark header | [Wordmark SVG](logo/wordmark-on-dark.svg) · [PNG](logo/wordmark-on-dark.png) | 150 px |
+| Light header | [Wordmark SVG](logo/wordmark-on-light.svg) · [PNG](logo/wordmark-on-light.png) | 150 px |
 | Navigation or sticker | [Primary](logo/mark.svg) · [Ink](logo/ink.svg) · [Paper](logo/paper.svg) | 32 px |
 | Repository or profile | [Avatar](logo/avatar.png) · [Editable SVG](logo/avatar.svg) | 48 px |
 | Browser tab | [Small cut](logo/favicon.svg) · [16 px](logo/icon-16.png) · [32 px](logo/icon-32.png) | 16 px |
@@ -53,7 +53,7 @@ The colours come from the [Dracula palette](https://draculatheme.com/contribute)
 
 ## Type and voice
 
-Use [Dank Mono](https://philpl.gumroad.com/l/dank-mono) for headings, prose, forms, code and labels. Use bold at 32/36 for the title, regular at 16/24 for a paragraph, and 13/20 for a short label. Italic marks the *Web* in the wordmark. Use sentence case for controls.
+Use [Dank Mono](https://philpl.gumroad.com/l/dank-mono) for headings, prose, forms, code and labels. Use bold at 32/36 for the title, regular at 16/24 for a paragraph, and 13/20 for a short label. Use sentence case for controls.
 
 The SVG wordmarks reference a local installation. Use the PNG exports where the font cannot be guaranteed. The demo falls back to the system monospace font. No font files are distributed.
 
@@ -65,21 +65,21 @@ Use the [eight SVGs](icons/) at 24 px. Each has a 24-unit view box, rounded join
 
 ## Rebuild
 
-Run `python3 tools/art.py` from the repository root with Python 3, `rsvg-convert` and Dank Mono installed. Editable geometry, SVG files and PNG exports are included. This project’s vector artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
+Run `python3 tools/art.py` from the repository root with Python 3, `rsvg-convert` and Dank Mono installed. Editable geometry, SVG files and PNG exports are included. The original Vampiric artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
 
 ## Icon library and motion
 
-[Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/brand.html)
+[Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The library adds 24 original Blood and Vampiric symbols to the eight developer icons. The other 2,212 shapes are adapted from lucide-static 1.96.0 with the project's 1.75-unit stroke, lilac linework and pink details. Keep the [Lucide and Feather notices](library/LUCIDE.txt) with those assets. The checked-in JSON pairs search tags with SVG nodes from that release. Names that overlap our own take a lucide- prefix.
+The 176 originals include 24 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons. Adapted designs include 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons. Alternate names for identical imported drawings are kept as search terms. Keep the [Lucide and Feather](library/LUCIDE.txt), [Tabler](library/TABLER.txt), [Pictogrammers](library/MDI.txt) and [Apache](library/APACHE-2.0.txt) notices supplied in the downloads.
 
-Run `python3 site/build.py` to produce the gallery at `/brand/` and the portable kit at `/assets/vampiric.zip`. Search by name or keyword, choose an icon and download either version. Use a static icon for a list or toolbar. Preview motion on selection. The animated files lift or pulse over 2.4 seconds and stay still when reduced motion is requested.
+Run `python3 site/build.py` to generate [the icon browser](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/), the installable CSS and npm package, and the offline ZIP. See [installation instructions](library/README.md). Use still icons in lists and toolbars. The animated files lift or pulse over 2.4 seconds and respect reduced motion.
 
 ```html
 <a href="/docs/journal/"><img src="/assets/still/night-journal.svg" width="24" height="24" alt=""> Night Journal</a>
 ```
 
-Twilight opens the homepage and Midnight opens the gallery. Both use silent 12-second loops derived from the [Omarchy theme](https://github.com/maplepreneur/omarchy-vampiric-theme/tree/main/backgrounds/loops) under its [MIT license](library/SCENES.txt). Keep the scene separate from the copy, offer a pause button, and show the first frame when reduced motion or data saving is on.
+Twilight opens the homepage and Midnight opens the brand guide. Both use silent 12-second loops derived from the [Omarchy theme](https://github.com/maplepreneur/omarchy-vampiric-theme/tree/main/backgrounds/loops) under its [MIT license](library/SCENES.txt). Keep the scene separate from the copy, offer a pause button, and show the first frame when reduced motion or data saving is on.
 
 ## Writing a first visit
 

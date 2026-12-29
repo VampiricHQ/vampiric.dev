@@ -1,69 +1,133 @@
-"""Build standalone SVGs and a portable kit from checked-in geometry."""
+"""Build the public icon catalog, static CSS, npm tarball and offline picker."""
+from gzip import GzipFile
 from html import escape
+from io import BytesIO
 from pathlib import Path
-from zipfile import ZipFile, ZIP_DEFLATED
+from tarfile import TarFile, TarInfo
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
+import re
 
-brand = Path(__file__).resolve().parents[1] / 'brand'
+site = Path(__file__).resolve().parent
+brand = site.parent / 'brand'
 source = brand / 'library'
+VERSION = '1.0.0'
+PACKAGE = f'vampiric-icons-{VERSION}.tgz'
+
+
+def motion_group(name, transform):
+    # Inline SVG styles apply to the entire document, including unrelated icons.
+    return (f'<style>@media(prefers-reduced-motion:no-preference){{.vi-svg-{name}{{'
+            f'transform-origin:12px 12px;animation:vi-svg-{name} 2.4s ease-in-out infinite}}'
+            f'@keyframes vi-svg-{name}{{50%{{transform:{transform};color:#8BE9FD}}}}}}</style>'
+            f'<g class="vi-svg-{name}">')
+
+
+PULSE = motion_group('pulse', 'scale(.9)')
+LIFT = motion_group('lift', 'translateY(-1px)')
+
+
+def outline(nodes):
+    parts = []
+    for i, (tag, attrs) in enumerate(nodes):
+        props = ' '.join(f'{k}="{escape(str(v))}"' for k, v in attrs.items())
+        if i and i == len(nodes) - 1 and 'stroke' not in attrs:
+            props += ' stroke="#FF79C6"'
+        parts.append(f'<{tag} {props}/>')
+    return ''.join(parts)
 
 
 def shapes():
-    for line in (source / 'signatures.txt').read_text().splitlines():
-        name, base, accent = line.split('|')
-        yield name, 'Signature', 'vampire blood night', f'<path d="{base}"/><path stroke="#FF79C6" d="{accent}"/>'
+    for filename, family in [('signatures', 'Signature'), ('workbench', 'Workbench'), ('nocturne', 'Nocturne')]:
+        for line in (source / f'{filename}.txt').read_text().splitlines():
+            name, *tags, base, accent = line.split('|')
+            keywords = ' '.join(tags) or 'vampire blood night'
+            yield name, family, keywords, f'<path d="{base}"/><path stroke="#FF79C6" d="{accent}"/>'
     for file in sorted((brand / 'icons').glob('*.svg')):
         yield file.stem, 'Framework', 'developer', file.read_text().split('</title>')[1].split('</svg>')[0]
+    originals = {p.stem for p in (brand / 'icons').glob('*.svg')}
+    originals.update(line.split('|')[0] for line in (source / 'signatures.txt').read_text().splitlines())
     for name, (tags, nodes) in json.loads((source / 'lucide.json').read_text()).items():
-        parts = []
-        for tag, attrs in nodes:
-            props = ' '.join(f'{k}="{escape(str(v))}"' for k, v in attrs.items())
-            accent = ' stroke="#FF79C6"' if parts and len(parts) == len(nodes)-1 else ''
-            parts.append(f'<{tag} {props}{accent}/>')
-        yield name, 'Lucide', tags, ''.join(parts)
+        # Preserve every public name from the first gallery.
+        yield ('lucide-' if name in originals else '') + name, 'Lucide', tags, outline(nodes)
+    with (source / 'tabler.jsonl').open() as rows:
+        for line in rows:
+            name, tags, nodes = json.loads(line)
+            yield 'tabler-' + name, 'Tabler', tags, outline(nodes)
+    with (source / 'mdi.jsonl').open() as rows:
+        for line in rows:
+            name, tags, path = json.loads(line)
+            yield 'mdi-' + name, 'Material', tags, f'<path stroke="none" fill="currentColor" d="{path}"/>'
 
 
-def build(out):
+def notices():
+    intro = '''Vampiric Icons
+Originals (Signature, Workbench, Nocturne and Framework) — MIT
+Lucide 1.96.0 including Feather, Tabler Icons 3.64.0 (tabler-),
+and Material Design Icons 7.4.47 (mdi-) adapted for the Vampiric
+palette, line weights and motion. Original licenses follow.\n'''
+    return intro + '\n\n'.join(p.read_text() for p in [
+        site.parent / 'LICENSE', source / 'LUCIDE.txt', source / 'TABLER.txt',
+        source / 'MDI.txt', source / 'APACHE-2.0.txt'])
+
+
+def offline_picker(picker, data):
+    css = '\n'.join(f.read_text() for f in [
+        brand / 'tokens.css', site / 'assets/site.css', site / 'assets/highlight.css'])
+    js = '\n'.join((site / 'assets' / name).read_text() for name in ['highlight.js', 'library.js'])
+    return ('<!doctype html><html lang="en"><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<title>Vampiric Icons</title><style>' + css + '</style><main class="wrap offline">'
+            '<h1>Vampiric Icons</h1><p>Open an SVG or copy its HTML. See README.md for setup.</p>'
+            + picker.replace('/assets/', '') + '</main><script type="application/json" id="offline-data">'
+            + data.replace('<', r'\u003c') + '</script><script>' + js + '</script></html>')
+
+
+def build(out, picker):
     catalog = []
-    with ZipFile(out / 'vampiric.zip', 'w', ZIP_DEFLATED) as kit:
-        for path in [source / 'LUCIDE.txt', brand.parent / 'LICENSE', brand / 'tokens.css']:
-            kit.write(path, path.name)
-        for folder in ['still', 'motion']:
-            (out / folder).mkdir()
-        used = set()
+    used = set()
+    css = [(source / 'vampiric.css').read_text()]
+    picker = picker.replace('@pulse', escape(PULSE)).replace('@lift', escape(LIFT))
+    (out / 'still').mkdir()
+    (out / 'motion').mkdir()
+    with ZipFile(out / 'vampiric.zip', 'w') as kit, \
+            GzipFile(out / PACKAGE, 'wb', mtime=0, compresslevel=6) as gzip, \
+            TarFile(fileobj=gzip, mode='w') as npm:
+        # Fixed timestamps make the downloadable artifacts reproducible.
+        def add(path, text, *, web=True, package=True):
+            data = text.encode()
+            kit.writestr(ZipInfo(path), data, compress_type=ZIP_DEFLATED)
+            if web:
+                (out / path).write_bytes(data)
+            if package:
+                info = TarInfo('package/' + path)
+                info.size = len(data)
+                npm.addfile(info, BytesIO(data))
+
+        add('package.json', json.dumps(dict(name='vampiric-icons', version=VERSION,
+            style='vampiric.css', license='SEE LICENSE IN NOTICES.txt')), web=False)
+        add('NOTICES.txt', notices())
+        add('README.md', (source / 'README.md').read_text(), web=False)
+        add('tokens.css', (brand / 'tokens.css').read_text(), web=False)
         for name, family, tags, drawing in shapes():
-            if name in used:
-                name = 'lucide-' + name
+            if name in used or not re.fullmatch('[a-z0-9-]+', name) or name == 'motion':
+                raise ValueError(f'Invalid or duplicate icon name: {name}')
             used.add(name)
-            catalog.append([name, family, tags])
-            for folder in ['still', 'motion']:
-                style = ''
-                if folder == 'motion':
-                    effect = 'translateY(-1px)' if family == 'Signature' else 'scale(.9)'
-                    style = ('<style>@media(prefers-reduced-motion:no-preference){svg>g{'
-                             'transform-origin:12px 12px;animation:vamp 2.4s ease-in-out infinite}'
-                             '@keyframes vamp{50%{transform:' + effect + ';color:#8BE9FD}}}</style>')
-                svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" '
-                       f'color="#BD93F9" fill="none" stroke="currentColor" stroke-width="1.75" '
-                       f'stroke-linecap="round" stroke-linejoin="round"><title>{name}</title>{style}<g>{drawing}</g></svg>')
-                path = f'{folder}/{name}.svg'
-                (out / path).write_text(svg)
-                kit.writestr(path, svg)
-        data = json.dumps(catalog)
-        # Keep the picker usable from file:// without a server or fetch.
-        assets = brand.parent / 'site' / 'assets'
-        page = (assets.parent / 'pages/brand.html').read_text()
-        picker = page[page.index('<section class="wrap library"'):].split('</section>')[0]
-        picker = picker.replace('download either version', 'open either file in a new tab')
-        picker = picker.replace(' download>', ' target="_blank" rel="noopener">')
-        script = (assets / 'library.js').read_text().replace('/assets/', '')
-        script = script.replace("fetch('catalog.json').then(response => response.json())",
-                                'Promise.resolve(' + data + ')')
-        kit.writestr('index.html', '<!doctype html><html lang="en"><meta charset="utf-8">'
-                     '<meta name="viewport" content="width=device-width, initial-scale=1">'
-                     '<title>Vampiric Web icons</title><style>' + (brand / 'tokens.css').read_text()
-                     + (assets / 'site.css').read_text() + '</style>' + picker
-                     + '</section><script>' + script + '</script></html>')
-        kit.writestr('catalog.json', data)
-        (out / 'catalog.json').write_text(data)
-    return len(catalog)
+            catalog.append((name, family, tags))
+            svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" '
+                   'color="#BD93F9" fill="none" stroke="currentColor" stroke-width="1.75" '
+                   'stroke-linecap="round" stroke-linejoin="round">'
+                   f'<title>{name}</title><g>{drawing}</g></svg>')
+            lift = ';--vi-transform:translateY(-4%)' if family == 'Signature' else ''
+            css.append(f'.vi-{name}{{background-image:url(still/{name}.svg){lift}}}')
+            add(f'still/{name}.svg', svg)
+            # Keep old motion URLs. The gallery assembles the two larger families
+            # on demand to stay within the hosting plan's static file budget.
+            group = LIFT if family == 'Signature' else PULSE
+            add(f'motion/{name}.svg', svg.replace('<g>', group, 1),
+                web=family not in {'Tabler', 'Material'}, package=False)
+        data = json.dumps(catalog, separators=(',', ':'))
+        add('vampiric.css', '\n'.join(css))
+        add('catalog.json', data)
+        add('index.html', offline_picker(picker, data), web=False, package=False)
+    return len(catalog), picker

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vampiric Web · Night Journal</title>
+<title>Vampiric · Night Journal</title>
 <style>
-/* Vampiric Web • Dracula palette • Dank Mono is resolved locally. */
+/* Vampiric • Dracula palette • Dank Mono is resolved locally. */
 :root {
   --vw-night: #282A36;
   --vw-panel: #44475A;
@@ -48,8 +48,10 @@ summary,button,label:has(input[type=checkbox]) { cursor:pointer }
 details { border-radius:var(--round); background:var(--ink); margin:14px 0; padding:13px 16px }
 summary { font:13px/1.6 var(--mono); overflow-wrap:anywhere }
 summary::marker { color:var(--wine) }
-summary b { color:var(--wine) }
+details code b { color:var(--vw-mint) }
+details code i { color:var(--vw-cyan); font-style:normal }
 details[open] summary { margin-bottom:12px }
+details p { margin-bottom:10px; overflow-wrap:anywhere }
 .files { border-top:1px solid var(--line); padding-top:10px; display:grid; grid-template-columns:auto 1fr; gap:7px 16px; font-size:12px }
 .files code { overflow-wrap:anywhere }
 .layout { display:grid; grid-template-columns:1fr 1.04fr; gap:12px; margin:14px 0 12px }
@@ -128,24 +130,27 @@ input[aria-invalid=true] { border-color:var(--vw-pink) }
 <main>
 <header>
   <h1><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="50" height="50" aria-hidden="true">
-<title>Vampiric Web</title>
+<title>Vampiric</title>
 <path fill="#BD93F9" d="M4 26Q27 7 48 23L64 52 80 23Q101 7 124 26L110 56Q105 40 90 42L81 77 74 65 64 84 54 65 47 77 38 42Q23 40 18 56Z"/>
 <path fill="#FF79C6" d="M64 91C61 97 54 104 54 109a10 10 0 0 0 20 0C74 104 67 97 64 91Z"/>
 </svg>
-Vampiric <i>Web</i></h1>
-  <div class="line"><span class="label">Interactive mockup</span><button type="button" id="reset" class="light">Reset</button></div>
+Vampiric</h1>
+  <div class="line"><span class="label">Night Journal · Browser demo</span><button type="button" id="reset" class="light">Reset</button></div>
 </header>
-<p class="lead">Can a reader open a draft by guessing its URL?</p>
-<p class="muted">Publish the post, then return it to drafts. Turn off the shared rule to see which test catches the mistake.</p>
+<p class="lead">Can a reader open a draft with a direct link?</p>
+<p class="muted">“First snow” is a draft on your sample blog. Choose <strong>Publish locally</strong> to read it, then <strong>Return to draft</strong> to hide it. Changes stay in this tab.</p>
 <details>
- <summary><b>vamp</b> generate scaffold Post title:str body:str published:bool=false</summary>
+ <summary>How would I build this in Blood?</summary>
+ <p>In a new Vampiric app, this command creates the starter files for posts.</p>
+ <p><code data-lang="shell"><b>vamp</b> generate scaffold Post title:<i>str</i> body:<i>str</i> published:<i>bool</i></code></p>
+ <p>The starter keeps every post private. To match this demo, define when readers can see a post in the model and test both addresses.</p>
  <div class="files">
-  <code>db/migrate/001_create_posts.blood</code><span>Start new records as drafts.</span>
-  <code>app/models/post.blood</code><span>Add the journal’s rule for which posts readers can see.</span>
-  <code>app/controllers/posts.blood</code><span>Use that query for both the list and the detail page.</span>
+  <code>db/migrate/001_create_posts.blood</code><span>Create the table that stores posts.</span>
+  <code>app/models/post.blood</code><span>Define which posts readers can see.</span>
+  <code>app/controllers/posts.blood</code><span>Ask the model for the list or a single post.</span>
   <code>app/views/posts.blood</code><span>Render the form, the list and the post.</span>
-  <code>config/routes.blood</code><span>Connect both reader URLs to their handlers.</span>
-  <code>test/posts_tests.blood</code><span>Check the reader responses for each publishing state.</span>
+  <code>config/routes/posts.blood</code><span>Connect each address to the code that handles it.</span>
+  <code>test/posts_tests.blood</code><span>Check what readers see on both pages.</span>
  </div>
 </details>
 <div class="layout">
@@ -174,12 +179,12 @@ Vampiric <i>Web</i></h1>
 </div>
 <section class="rules" aria-label="Visibility tests">
  <div class="line">
-  <label><input type="checkbox" id="protect" checked> Apply the list’s visibility rule to direct links</label>
+  <label><input type="checkbox" id="protect" checked> Hide drafts on direct links</label>
   <button type="button" id="run">Run checks</button>
  </div>
  <div id="checks" role="status"></div>
 </section>
-<footer>This browser demo uses fictional data and a proposed command. Changes stay in this tab and disappear on reload.</footer>
+<footer>This JavaScript demo works offline. Publishing only changes the preview. Reloading the page clears your edits.</footer>
 </main>
 <script>
 'use strict'
@@ -235,10 +240,10 @@ function checks(){
     line.append(create('span',test.pass?'PASS':'FAIL',test.pass?'ok':'bad'),create('code',test.text))
     rows.append(line)
   })
-  el('checks').replaceChildren(create('b',passed+' of '+tests.length+' checks passed. '),document.createTextNode(passed===tests.length?'Both routes respect the same rule.':'A draft is visible to anyone with the link.'),rows)
+  el('checks').replaceChildren(create('b',passed+' of '+tests.length+' checks passed. '),document.createTextNode(passed===tests.length?'Both pages hide drafts and show published posts.':'A draft is visible to anyone with the link.'),rows)
 }
 function hint(){
-  el('checks').textContent=el('protect').checked?'Try both addresses. The checks exercise a draft and a published post.':'The detail page now fetches post 42 by ID alone. Try it with a draft.'
+  el('checks').textContent=el('protect').checked?'Try the list (/posts) and the direct link (/posts/42). Uncheck the box and run the checks to see how a draft can leak.':'The direct link now opens drafts. Run the checks to see which test catches this.'
 }
 function save(published){
   const title=el('title').value.trim()

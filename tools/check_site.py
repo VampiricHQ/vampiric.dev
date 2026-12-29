@@ -1,0 +1,73 @@
+"""Verify a complete _site build with Python's standard library."""
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urljoin, urlsplit
+from xml.etree import ElementTree
+from zipfile import ZipFile
+import json
+import re
+import tarfile
+
+root = Path(__file__).resolve().parents[1] / '_site'
+assets = root / 'assets'
+
+
+class Links(HTMLParser):
+    def __init__(self, page):
+        super().__init__()
+        self.ids = set()
+        self.links = []
+        self.feed(page.read_text())
+
+    def handle_starttag(self, tag, attrs):
+        for key, value in attrs:
+            if key == 'id':
+                self.ids.add(value)
+            if key in {'href', 'src', 'poster', 'data-scene'} and value:
+                self.links.append(value)
+
+
+def check_pages():
+    pages = {file: Links(file) for file in root.rglob('*.html')}
+    for page, html in pages.items():
+        for link in html.links:
+            url = urlsplit(urljoin('/' + str(page.relative_to(root)), link))
+            if url.scheme or url.netloc:
+                continue
+            target = root / url.path.lstrip('/')
+            if target.is_dir():
+                target /= 'index.html'
+            assert target.is_file(), (page, link)
+            if url.fragment and target in pages:
+                assert url.fragment in pages[target].ids, (page, link)
+    print(f'Checked internal links on {len(pages)} pages')
+
+
+def check_icons():
+    rows = json.loads((assets / 'catalog.json').read_text())
+    names = {name for name, family, tags in rows}
+    assert len(rows) == len(names) and {'bat', 'night-journal', 'vamp-cli', 'mdi-bat', 'tabler-bat'} <= names
+    css = (assets / 'vampiric.css').read_text()
+    references = re.findall(r'\.vi-([\w-]+)\{background-image:url\((.*?)\)', css)
+    assert dict(references) == {name: f'still/{name}.svg' for name in names}
+    with ZipFile(assets / 'vampiric.zip') as kit, tarfile.open(next(assets.glob('vampiric-icons-*.tgz'))) as npm:
+        members = {item.name for item in npm}
+        for file in ['catalog.json', 'vampiric.css', 'NOTICES.txt']:
+            assert kit.read(file) == (assets / file).read_bytes() == npm.extractfile('package/' + file).read()
+        assert b'id="offline-data"' in kit.read('index.html')
+        for name, family, _ in rows:
+            still, motion = f'still/{name}.svg', f'motion/{name}.svg'
+            assert 'package/' + still in members, name
+            assert kit.read(still) == (assets / still).read_bytes(), name
+            if family not in ('Material', 'Tabler'):
+                assert kit.read(motion) == (assets / motion).read_bytes(), name
+            for file in [still, motion]:
+                data = kit.read(file)
+                assert ElementTree.fromstring(data).get('viewBox') == '0 0 24 24', file
+                assert (b'prefers-reduced-motion' in data) == (file == motion), file
+    print(f'Checked {len(rows):,} icons, static and animated SVGs, CSS, ZIP and npm package')
+
+
+if __name__ == '__main__':
+    check_pages()
+    check_icons()

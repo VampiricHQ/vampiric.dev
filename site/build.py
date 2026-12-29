@@ -2,13 +2,14 @@
 from html import escape
 from pathlib import Path
 from shutil import copyfile, rmtree
+import json
 import re
-import library
 import sys
 
 site = Path(__file__).resolve().parent
 sys.path.insert(0, str(site))
-from bench_data import build_bench_sections
+import library
+from bench_data import build_bench_sections, load_data, grouped
 root = site.parent
 out = root / '_site'
 repo = 'https://github.com/maplepreneur/vampiric-web'
@@ -16,13 +17,13 @@ release = 'https://github.com/anomalyco/blood/releases/tag/v0.0.24'
 pages = [
     ('', 'Getting started', 'Run the three tests with Blood 0.0.24 and check that a draft stays private.'),
     ('journal', 'Night Journal', 'Follow a post from draft to published and back again in the interactive browser demo.'),
-    ('conventions', 'Proposed layout', 'Explore how a scaffold could connect a model, typed HTML views, routes and a migration.'),
-    ('contributing', 'Contributing', 'Help shape Vampiric Web by trying the example and reporting where the workflow gets in the way.'),
+    ('conventions', 'Create an app', 'Generate a blog with a post editor, a SQLite database and tests.'),
+    ('contributing', 'Contributing', 'Help shape Vampiric by trying the example and reporting where the workflow gets in the way.'),
 ]
 if out.exists():
     rmtree(out)
 (out/'assets').mkdir(parents=True)
-for f in [*sorted((site/'assets').glob('*')), site/'art/castle.png', site/'art/headline.png',
+for f in [*sorted((site/'assets').glob('*')), site/'art/castle.png',
           root/'brand/logo/favicon.svg', root/'brand/logo/wordmark-on-dark.png', root/'brand/tokens.css']:
     copyfile(f, out/'assets'/f.name)
 
@@ -46,11 +47,14 @@ def icon(name):
         shape = (root/'brand/icons'/f'{name}.svg').read_text().split('</title>')[1].split('</svg>')[0]
     return f'<svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{shape}</svg>'
 
+highlight_assets = """<link rel="stylesheet" href="/assets/highlight.css">
+<script defer src="/assets/highlight.js"></script>"""
+
 def page(title, desc, main, current=''):
     def nav(label, href):
         aria = ' aria-current="page"' if current==label else ''
         return f'<a href="{href}"{aria}>{label}</a>'
-    logo='<a class="logo" href="/"><img src="/assets/wordmark-on-dark.png" width="666" height="128" alt="Vampiric Web"></a>'
+    logo='<a class="logo" href="/"><img src="/assets/wordmark-on-dark.png" width="496" height="128" alt="Vampiric"></a>'
     return f"""<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -59,12 +63,13 @@ def page(title, desc, main, current=''):
 <meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/tokens.css"><link rel="stylesheet" href="/assets/site.css">
+{highlight_assets}
 <script defer src="/assets/site.js"></script>
 </head><body>
 <a class="skip" href="#content">Skip to content</a>
 <header><div class="wrap bar">{logo}
 <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">{icon('menu')}</button>
-<nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Roadmap','/#roadmap')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
+<nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Icons','/icons/')}{nav('Roadmap','/roadmap/')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
 <main id="content">{main}</main>
 <footer><div class="wrap">{logo}<a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a></div></footer>
 </body></html>"""
@@ -79,29 +84,36 @@ def scene(name):
 
 def fill(content):
     content = re.sub(r'@scene\((twilight|midnight)\)', lambda m: scene(m[1]), content)
+    content = re.sub(r'@glyph\(([a-z-]+)\)', lambda m:
+                     f'<img width="24" height="24" alt="" src="/assets/still/{m[1]}.svg">', content)
     content = content.replace('@taskcopy', copybutton('Copy agent task'))
     return re.sub(r'@icon\(([a-z]+)\)',lambda m:icon(m[1]),content).replace('@copy',copybutton()).replace('@repo',repo).replace('@blood',release)
 
-source = (root/'examples/visibility/main.blood').read_text()
-sample = source[source.index('fn visible'):source.index('pub fn main')].strip()
-def highlight(line):
-    bits = re.split(r'(".*?"|\b(?:fn|if|else|true|false|bool|str|i32|visible|detail_status|index_title|\d+)\b)',line)
-    def token(word):
-        if word.startswith('"'): return 'str'
-        if word in ['fn','if','else']: return 'syntax'
-        if word.isnumeric(): return 'num'
-        if word in ['visible','detail_status','index_title']: return 'func'
-        return 'type'
-    return ''.join(escape(w) if i%2==0 else f'<span class="{token(w)}">{escape(w)}</span>' for i,w in enumerate(bits))
+count, picker = library.build(out / 'assets', (site/'pages/picker.html').read_text())
+for notice in ['LUCIDE.txt', 'SCENES.txt']:
+    copyfile(root/'brand/library'/notice, out/'assets'/notice)
 
-home=fill((site/'pages/home.html').read_text()).replace('@sample','\n'.join(highlight(line) for line in sample.splitlines()))
-write('index.html',page('Vampiric Web — Build web apps with Blood','An open-source experiment in Blood. Give a coding agent a bug, run the tests and review the fix. Our goals are fast pages and code builders can maintain.',home,'Overview'))
+def fragment(name):
+    content = (site/'pages'/f'{name}.html').read_text()
+    return fill(content).replace('@count', f'{count:,}').replace('@picker', picker)
 
-count = library.build(out / 'assets')
-copyfile(root/'brand/library/LUCIDE.txt', out/'assets/LUCIDE.txt')
-copyfile(root/'brand/library/SCENES.txt', out/'assets/SCENES.txt')
-brand = fill((site/'pages/brand.html').read_text()).replace('@count', f'{count:,}')
-write('brand/index.html', page('Brand and icons · Vampiric Web', 'Find icons, download the kit and explore the visual identity.', brand))
+sampler = ''.join(f'<img src="/assets/still/{name}.svg" width="36" height="36" alt="">'
+                  for name in ['blood-moon', 'night-keep', 'vamp-cli', 'chalice', 'gothic-window',
+                               'vamp-agent', 'bat', 'blood-code', 'night-journal', 'vampire-cape',
+                               'night-owl', 'vial', 'blood-pulse', 'fangs', 'coffin', 'blood-rose'])
+icons = fragment('icons').replace('@sampler', sampler).replace('@package', library.PACKAGE)
+icons = icons.replace('@origin', 'https://vampiric-web.voxel-north-technologies-inc.workers.dev')
+write('icons/index.html', page('Vampiric Icons', f'Search {count:,} icons. Copy HTML, download SVGs or install with npm.', icons, 'Icons'))
+write('brand/index.html', page('Brand guide · Vampiric', 'Find icons, download the kit and explore the visual identity.', fragment('brand')))
+write('roadmap/index.html', page('Roadmap · Vampiric', 'See what you can build today, which tests passed and what remains experimental.', fragment('roadmap'), 'Roadmap'))
+
+cells, _ = load_data(root)
+extensions = json.loads((site/'ecosystem/catalog.json').read_text())
+home = fragment('home').replace('@extensions', str(len(extensions)))
+for target in ['html', 'json']:
+    home = home.replace(f'@{target}-rate', grouped(cells[target, 'vampiric', 200]['rps']))
+write('index.html', page('Vampiric — The full-stack web framework for Blood',
+      'Generate forms, database migrations and tests in Blood. Try a blog in your browser, compare HTTP benchmarks and explore the ecosystem.', home))
 
 for i,(slug,title,description) in enumerate(pages):
     links=''
@@ -113,11 +125,11 @@ for i,(slug,title,description) in enumerate(pages):
     main=f"""<div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">{links}</nav><a class="source" href="https://github.com/maplepreneur/vampiric.dev/tree/main/site/pages">Edit on GitHub {icon('external')}</a></aside>
 <article><div class="status">Experimental release</div><h1>{title}</h1>{content}
 <a class="next" href="/docs/{nxt+"/" if nxt else ""}">{name} {icon('arrow')}</a></article></div>"""
-    write('docs/'+(slug+'/' if slug else '')+'index.html',page(title+' · Vampiric Web docs',description,main,'Docs'))
+    write('docs/'+(slug+'/' if slug else '')+'index.html',page(title+' · Vampiric docs',description,main,'Docs'))
 demo = (root/'demo/index.html').read_text()
 demo=demo.replace('<main>', '<main><a href="/docs/journal/" style="color:#8be9fd;display:inline-block;margin:8px 0 22px">← Back to the guide</a>').replace('</head>', '<link rel="icon" href="/assets/favicon.svg"></head>')
-write('demo/index.html',demo)
-write('404.html',page('Page missing · Vampiric Web','This page is missing.', '<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>'))
+write('demo/index.html', demo.replace('</head>', highlight_assets + '</head>'))
+write('404.html',page('Page missing · Vampiric','This page is missing.', '<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>'))
 
 # Render the language comparison directly from the repository's Markdown table.
 rows = []
@@ -129,16 +141,18 @@ for line in (root / 'WHY-BLOOD.md').read_text().splitlines():
 assert len(rows)==8
 effect = (root/'examples/effects/main.blood').read_text().split('pub fn main')[0].split('\n\n',1)[1].strip()
 why=fill((site/'pages/why.html').read_text()).replace('@effect',escape(effect)).replace('@languages','<div class="languages">'+''.join(rows)+'</div>')
-write('why-blood/index.html',page('Why Blood? · Vampiric Web','Why typed effects, generated HTTP services and incremental testing matter for a web framework.',why,'Why Blood?'))
+write('why-blood/index.html',page('Why Blood? · Vampiric','Why typed effects, generated HTTP services and incremental testing matter for a web framework.',why,'Why Blood?'))
 bench_blocks = build_bench_sections(root)
 bench_src = (site/'pages/benchmarks.html').read_text()
 for key, val in bench_blocks.items():
     bench_src = bench_src.replace(key, val)
 assert '@bench_' not in bench_src
-write('benchmarks/index.html',page('Benchmarks · Vampiric Web','Measured HTTP throughput for Vampiric, Express, Phoenix, Rails, Axum, Next.js and Go, with latency, method and honest scope boundaries.',fill(bench_src),'Benchmarks'))
+write('benchmarks/index.html',page('Benchmarks · Vampiric','Measured HTTP throughput for Vampiric, Express, Phoenix, Rails, Axum, Next.js and Go, with latency, method and honest scope boundaries.',fill(bench_src),'Benchmarks'))
 bench_report = (root/'benchmarks/http/report/index.html').read_text().replace(
     'href="../results/raw/"', 'href="/assets/http-samples-2026-12-27.zip"')
-write('benchmarks/report/index.html',bench_report)
+# Keep the original saved benchmark report untouched.
+bench_report = bench_report.replace('Vampiric Web', 'Vampiric')
+write('benchmarks/report/index.html', bench_report.replace('</head>', highlight_assets + '</head>'))
 (out/'benchmarks/results').mkdir(parents=True, exist_ok=True)
 copyfile(root/'benchmarks/http/results/summary.csv', out/'benchmarks/results/summary.csv')
 copyfile(root/'benchmarks/http/results/latest.json', out/'benchmarks/results/latest.json')

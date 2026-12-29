@@ -1,0 +1,40 @@
+<div class="wrap icon-index">
+  <section class="icon-intro">
+    <div>
+      <div class="eyebrow">Open source · @count icons</div>
+      <h1>Vampiric <em>Icons</em></h1>
+      <p>Choose an icon to copy its HTML or download an SVG. Every icon has a still and an animated version.</p>
+      <div class="actions">
+        <a class="button primary" href="#install">@icon(terminal) Install icons</a>
+        <a class="button" href="/assets/vampiric.zip" download>Download ZIP @icon(arrow)</a>
+      </div>
+    </div>
+    <div class="icon-sampler" aria-hidden="true">
+      @sampler
+    </div>
+  </section>
+  @picker
+  <section class="library install" id="install">
+    <div class="eyebrow">Quick start</div>
+    <h2>Use Vampiric Icons on your site</h2>
+    <p>Add this stylesheet to your page’s <code>&lt;head&gt;</code>. Your browser fetches the SVGs you use. No JavaScript or account needed.</p>
+    <div class="editor"><div class="filebar">HTML · once per page @copy</div><pre class="brief"><code data-lang="html">&lt;link rel="stylesheet" href="@origin/assets/vampiric.css"&gt;</code></pre></div>
+    <p>Choose an icon above and select <strong>Copy HTML</strong>. Paste it beside a label. Change <code>font-size</code> to resize the icon or add <code>vi-motion</code> to animate it.</p>
+    <div class="editor"><div class="filebar"><img src="/assets/still/bat.svg" width="24" height="24" alt=""> Night mode @copy</div><pre class="brief"><code data-lang="html">&lt;span class="vi vi-bat" aria-hidden="true"&gt;&lt;/span&gt; Night mode</code></pre></div>
+    <p>For an icon-only button, give the button an accessible name. Motion respects your visitors’ reduced-motion setting.</p>
+    <details><summary>Install with npm</summary>
+      <p>Install our versioned package directly from this site. Import the CSS in your app’s entry file if your bundler handles CSS imports.</p>
+      <div class="editor"><div class="filebar">Terminal @copy</div><pre class="brief"><code data-lang="shell">npm install @origin/assets/@package</code></pre></div>
+      <div class="editor"><div class="filebar">JavaScript @copy</div><pre class="brief"><code data-lang="js">import 'vampiric-icons/vampiric.css'</code></pre></div>
+      <p>To bundle just one image, import its file instead, such as <code>vampiric-icons/still/bat.svg</code>.</p>
+    </details>
+    <details><summary>Host the files yourself</summary>
+      <p>Extract the <a href="/assets/vampiric.zip" download>complete ZIP</a>. Copy <code>vampiric.css</code>, <code>still/</code> and <code>NOTICES.txt</code> to your site’s <code>/icons/</code> folder. Change the stylesheet URL above to <code>/icons/vampiric.css</code>. Keep just the images you use if you prefer.</p>
+      <p>Open the included <code>index.html</code> for offline search. Individual files from <code>still/</code> and <code>motion/</code> also work as ordinary images without the stylesheet.</p>
+    </details>
+    <details><summary>Credits and licenses</summary>
+      <p>Signature, Nocturne, Workbench and Framework are Vampiric originals. The other families adapt Lucide, Tabler Icons and Material Design Icons. Keep the <a href="/assets/NOTICES.txt">license notices</a> with redistributed assets. For our logo, colours and wallpapers, see the <a href="/brand/">brand guide</a>.</p>
+    </details>
+  </section>
+</div>
+<script defer src="/assets/library.js"></script>

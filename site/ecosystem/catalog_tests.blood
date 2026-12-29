@@ -119,7 +119,7 @@ test "building on the original pages preserves their layout and publishes every 
         assert list.contains("href=\"/ecosystem/events/\"") && list.contains("href=\"/ecosystem/today/\"")
         assert list.contains("href=\"/ecosystem/\" aria-current=\"page\">Ecosystem</a>")
         let detail = std.sys.Fs.read_text("/site/ecosystem/events/index.html")?
-        assert detail.contains("<title>News &amp; events · Vampiric Web</title>")
+        assert detail.contains("<title>News &amp; events · Vampiric</title>")
         assert detail.contains("content=\"Read &quot;today&quot; &amp; &lt;next&gt;.\"")
         assert detail.contains("<footer>Original footer</footer>") && !detail.contains("<h1>Home</h1>")
         assert std.sys.Fs.exists("/site/ecosystem/today/index.html")?

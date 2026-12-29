@@ -1,34 +1,18 @@
 <section class="hero">
   @scene(midnight)
   <div class="wrap intro">
-    <div class="status">Vampiric Web · Brand guide</div>
+    <div class="status">Vampiric · Brand guide</div>
     <h1>Icons after <em>dark.</em></h1>
     <p>Find a symbol for a command, a page or a midnight release. All @count icons come with still and animated SVGs.</p>
-    <div class="actions"><a class="button primary" href="#icons">Browse icons</a><a class="button" href="/assets/vampiric.zip" download>Get the ZIP</a></div>
+    <div class="actions"><a class="button primary" href="/icons/">Browse icons</a><a class="button" href="/assets/vampiric.zip" download>Get the ZIP</a></div>
   </div>
 </section>
-<section class="wrap library" id="icons">
-  <div class="eyebrow">Icon library</div>
-  <h2>Find an icon</h2>
-  <p>Search by name or use. Choose an icon to preview its motion and download either version.</p>
-  <div class="filters">
-    <input type="search" aria-label="Search icons" placeholder="Try bat, code or settings">
-    <select aria-label="Icon family"><option value="">All families</option><option>Signature</option><option>Framework</option><option>Lucide</option></select>
-    <output aria-live="polite"></output>
-  </div>
-  <div class="tiles"></div>
-  <button class="button more" hidden>Show more</button>
-  <dialog aria-labelledby="icon-name">
-    <form method="dialog"><button class="button">Close</button></form>
-    <img alt="" width="110" height="110">
-    <h3 id="icon-name"></h3><p></p>
-    <div class="actions"><a class="button primary" download>Still SVG</a><a class="button" download>Motion SVG</a></div>
-  </dialog>
-</section>
+<div class="wrap">@picker</div>
 <section class="wrap library">
   <div class="eyebrow">Visual identity</div>
   <h2>Using the kit</h2>
-  <p>Keep one drop’s width clear around the winged V. Use the mark at 32 px or larger and the wordmark at 210 px or larger. Use Dank Mono for headings and text, with a system monospace fallback.</p>
+  <p><a href="/icons/#install">Install the icons on your site</a> with a stylesheet, npm or individual SVGs.</p>
+  <p>Keep one drop’s width clear around the winged V. Use the mark at 32 px or larger and the wordmark at 150 px or larger. Use Dank Mono for headings and text, with a system monospace fallback.</p>
   <div class="swatches"><span>Night #282A36</span><span>Lilac #BD93F9</span><span>Pink #FF79C6</span><span>Cyan #8BE9FD</span></div>
   <p>Use lilac for outlines, pink for the detail that matters and cyan for focus. Pair icons with clear labels. Use the still version for dense toolbars and reserve motion for a single point of attention.</p>
   <p><a href="/assets/field-guide.pdf">Download the illustrated guide</a> · <a href="https://github.com/maplepreneur/vampiric.dev/tree/main/brand">Logo files and guidelines</a></p>
@@ -38,6 +22,6 @@
     <a href="/assets/twilight.mp4" download><img loading="lazy" src="/assets/twilight.png" alt="">Twilight · MP4</a>
     <a href="/assets/midnight.mp4" download><img loading="lazy" src="/assets/midnight.png" alt="">Midnight · MP4</a>
   </div>
-  <p>Interface icons adapted from <a href="/assets/LUCIDE.txt">Lucide and Feather</a>. Castle scenes from the <a href="/assets/SCENES.txt">Vampiric Omarchy theme</a>.</p>
+  <p>Interface icons adapted from <a href="/assets/NOTICES.txt">Lucide, Feather, Tabler and Material Design Icons</a>. Castle scenes from the <a href="/assets/SCENES.txt">Vampiric Omarchy theme</a>.</p>
 </section>
 <script defer src="/assets/library.js"></script>

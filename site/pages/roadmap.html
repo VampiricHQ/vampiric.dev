@@ -1,0 +1,24 @@
+<div class="wrap reading roadmap">
+  <div class="eyebrow">@glyph(night-keep) Project status</div>
+  <h1>The Vampiric <em>roadmap</em></h1>
+  <p class="lede">Can you build a real app in Blood, hand it to someone else and still make changes confidently? The first phase tested that question with a working blog.</p>
+  <p>The <a href="@repo/blob/main/ROADMAP.md#verified-work">first 94 engineering tasks</a> passed their checks on Linux x86-64 with Blood 0.0.24. That covers the development tools and example apps. Production hosting and support for other platforms remain open.</p>
+  <h2>What you can run today</h2>
+  <ol class="milestones">
+    <li><h3>Build a local app</h3><p>The <code>vamp</code> command creates a project, generates forms and sets up a database. Start from a source checkout while the first package release is pending.</p><a href="/docs/conventions/">Create your first app @icon(arrow)</a></li>
+    <li><h3>Publish and save a post</h3><p>Night Journal stores drafts in SQLite, renders HTML on the server and keeps posts across restarts. The browser demo lets you explore the same publishing choices without installing anything.</p><a href="/docs/journal/#server">Run Night Journal @icon(arrow)</a></li>
+    <li><h3>Extend the app</h3><p>Preview an extension before adding it. The directory has guides for sign-in, permissions, data filters, email and more.</p><a href="/ecosystem/">Browse the ecosystem @icon(arrow)</a></li>
+    <li><h3>Check changes and measure speed</h3><p>Tests caught a deliberate one-second error in scheduled publishing. Separate server measurements compare identical responses across seven frameworks.</p><a href="/benchmarks/#maintenance">Read the maintenance test @icon(arrow)</a> · <a href="/benchmarks/">See server results</a></li>
+  </ol>
+  <h2>What still needs evidence</h2>
+  <dl>
+    <dt>Does the workflow help coding agents?</dt><dd>We have tasks and a scoring system. A fair comparison still needs the same models, budgets and tests run against each implementation. <a href="/benchmarks/#ai">How scoring works</a></dd>
+    <dt>How fast is a complete app?</dt><dd>The headline numbers cover small, fixed responses. A blog also reads data, checks permissions and renders a page. The server benchmark can’t predict that entire experience.</dd>
+    <dt>When can I use it in production?</dt><dd>There’s no announced date. Blood is in pre-alpha and the framework is a local experiment. Review the <a href="@repo/blob/main/roadmap/PROGRESS.md">verified limits</a> before choosing it for a project.</dd>
+  </dl>
+  <h2>Ideas under consideration</h2>
+  <p>Native mobile and desktop clients and builds for other processors are <a href="@repo/blob/main/IDEAS.md">exploratory ideas</a> without a delivery schedule. The current focus is the web.</p>
+  <h2>Help decide what comes next</h2>
+  <p>Try building a feature you need. Share the command you ran, what happened and what you expected. That gives us a practical test for the next change.</p>
+  <div class="actions"><a class="button primary" href="/docs/contributing/">How to contribute</a><a class="button" href="@repo/blob/main/ROADMAP.md">Engineering checklist @icon(external)</a></div>
+</div>

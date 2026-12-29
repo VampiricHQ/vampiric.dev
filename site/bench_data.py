@@ -188,17 +188,17 @@ def build_bench_sections(root: Path):
   <div class="blab-grid-bg" aria-hidden="true"></div>
   <div class="blab-hero-inner">
     <div class="blab-eyebrow"><span class="blab-live-dot" aria-hidden="true"></span> Benchmark lab · Measured on Blood 0.0.24 · {escape(str(cfg['oha_version']))}</div>
-    <h1 id="blab-title">Native speed, <span class="blab-grad-text">measured in the open.</span></h1>
-    <p class="blab-lede">How quickly can each server answer the same request? Seven servers returned identical responses, either 27 bytes of JSON or 128 bytes of HTML. This measures server speed without database queries or connection encryption. A full app has more work to do.</p>
+    <h1 id="blab-title">How fast is <span class="blab-grad-text">Vampiric?</span></h1>
+    <p class="blab-lede">We compared seven web servers on the same computer. Each returned the same small response, either 27 bytes of JSON or 128 bytes of HTML. This measures server speed without database queries or connection encryption. A full app has more work to do.</p>
     <div class="blab-hero-actions">
-      <a class="button primary" href="#performance">Explore the sweep @icon(arrow)</a>
+      <a class="button primary" href="#performance">Compare servers @icon(arrow)</a>
       <a class="button" href="/benchmarks/report/">Open the full report @icon(external)</a>
     </div>
     <div class="blab-kpis">
       <div class="blab-kpi" style="--d:0ms">
-        <span class="blab-kpi-label">Vampiric peak median</span>
+        <span class="blab-kpi-label">Best Vampiric result</span>
         <strong>{grouped(peak_rps)}</strong>
-        <span class="blab-kpi-sub">req/s · <code>/{peak_pair[0]}</code> at c={peak_pair[1]}</span>
+        <span class="blab-kpi-sub">req/s · <code>/{peak_pair[0]}</code> · {peak_pair[1]} clients</span>
       </div>
       <div class="blab-kpi" style="--d:90ms">
         <span class="blab-kpi-label">Vampiric vs Express</span>
@@ -211,12 +211,12 @@ def build_bench_sections(root: Path):
         <span class="blab-kpi-sub">median ratio · led {stats['phoenix']['wins']}/10 points</span>
       </div>
       <div class="blab-kpi is-clean" style="--d:270ms">
-        <span class="blab-kpi-label">Verified clean requests</span>
+        <span class="blab-kpi-label">Requests measured</span>
         <strong>{grouped(total_reqs)}</strong>
         <span class="blab-kpi-sub"><b>{total_errors} errors</b> across {total_samples} timed runs</span>
       </div>
     </div>
-    <p class="blab-hero-note">Recorded {escape(str(meta['generated_at']))} · {escape(str(host['cpu']))} · median of {rounds} fresh-process rounds per point.</p>
+    <p class="blab-hero-note">Recorded {escape(str(meta['generated_at']))} · {escape(str(host['cpu']))} · median of {rounds} runs per test, each with a fresh server.</p>
   </div>
 </section>'''
 
@@ -285,7 +285,7 @@ def build_bench_sections(root: Path):
         '</fieldset>'
     )
     c_labels = ''.join(
-        f'<input class="blab-sr" type="radio" name="blab-c" id="blab-c-{c}"{" checked" if c == 10 else ""}>'
+        f'<input class="blab-sr" type="radio" name="blab-c" id="blab-c-{c}"{" checked" if c == high_c else ""}>'
         f'<label for="blab-c-{c}">{c}</label>'
         for c in CONCURRENCIES
     )
@@ -303,7 +303,7 @@ def build_bench_sections(root: Path):
 
     charts = (
         '<div class="blab-charts-wrap">'
-        '<div class="blab-charts-head"><h3>Throughput across the concurrency sweep</h3><span>Higher line = more requests/s</span></div>'
+        '<div class="blab-charts-head"><h3>What happens as more clients connect?</h3><span>Higher line = more requests/s</span></div>'
         + legend_html()
         + '<div class="blab-svg-grid">'
         f'<div class="blab-svg-card"><h4>JSON · <code>/json</code></h4>{line_chart_svg(cells, "json")}</div>'
@@ -349,8 +349,8 @@ def build_bench_sections(root: Path):
         )
     latency = f'''
 <div class="blab-subsection">
-  <div class="blab-charts-head"><h3>Tail latency at c={high_c}</h3><span>Median milliseconds · lower is better</span></div>
-  <p class="blab-lat-note">Across all ten points, Vampiric’s median p95 ranges from <strong>{min(vamp_p95s):.2f} ms</strong> to <strong>{max(vamp_p95s):.2f} ms</strong> (mean {avg_p95:.2f} ms), with p99 at c={high_c} of {cells[('json', 'vampiric', high_c)]['p99']:.2f} ms (JSON) and {cells[('html', 'vampiric', high_c)]['p99']:.2f} ms (HTML).</p>
+  <div class="blab-charts-head"><h3>Response times with {high_c} clients</h3><span>Median milliseconds · lower is better</span></div>
+  <p class="blab-lat-note">The p95 column shows how long it took 95% of requests to finish. Across the ten tests, Vampiric’s p95 ranges from <strong>{min(vamp_p95s):.2f} ms</strong> to <strong>{max(vamp_p95s):.2f} ms</strong> (mean {avg_p95:.2f} ms), with p99 at {high_c} clients of {cells[('json', 'vampiric', high_c)]['p99']:.2f} ms (JSON) and {cells[('html', 'vampiric', high_c)]['p99']:.2f} ms (HTML).</p>
   <div class="blab-tablewrap"><table class="blab-table lat">
     <thead><tr><th rowspan="2" scope="col">Framework</th><th colspan="3" scope="colgroup">JSON · /json</th><th colspan="3" scope="colgroup">HTML · /html</th></tr>
     <tr><th scope="col">p50</th><th scope="col">p95</th><th scope="col">p99</th><th scope="col">p50</th><th scope="col">p95</th><th scope="col">p99</th></tr></thead>
@@ -383,13 +383,13 @@ def build_bench_sections(root: Path):
 <section class="blab-section" id="method" aria-labelledby="blab-method-title">
   <div class="blab-section-head">
     <div class="eyebrow">Method &amp; boundaries</div>
-    <h2 id="blab-method-title">Reproducible by construction. Honest about scope.</h2>
+    <h2 id="blab-method-title">How we ran the comparison</h2>
   </div>
   <div class="blab-method-grid">
-    <div class="blab-method-card"><h3>Contract before clock</h3><p>Before timing, the Blood harness checks <code>GET /json</code> (27 bytes, <code>application/json</code>), <code>GET /html</code> (128 bytes, <code>text/html; charset=utf-8</code>) and 404 on <code>/missing</code> over real HTTP/1.1. Vampiric’s startup event must report <code>"reactors":6</code>, never worker offload.</p></div>
+    <div class="blab-method-card"><h3>Check the responses</h3><p>Before timing, the Blood harness checks <code>GET /json</code> (27 bytes, <code>application/json</code>), <code>GET /html</code> (128 bytes, <code>text/html; charset=utf-8</code>) and 404 on <code>/missing</code> over real HTTP/1.1. Vampiric’s startup event must report <code>"reactors":6</code>, never worker offload.</p></div>
     <div class="blab-method-card"><h3>{rounds} fresh rounds × {duration_s} s</h3><p>Each round starts a new server process, measures boot separately, warms for {warmup_s} s at c={cfg['warmup_concurrency']}, then measures c={', '.join(str(c) for c in CONCURRENCIES)} with <code>oha</code> ({cfg['worker_threads']} worker threads, keep-alive, rotated framework order).</p></div>
     <div class="blab-method-card"><h3>Same CPU budget</h3><p>Servers pinned with <code>taskset</code> to logical CPUs <code>{escape(str(cfg['server_cpus']))}</code> (4 fast physical cores + SMT). <code>oha</code> runs on <code>{escape(str(cfg['loadgen_cpus']))}</code>. Harness cgroup CPU weight {escape(str(host['cpu_weight']))} (default 100).</p></div>
-    <div class="blab-method-card"><h3>Explicit limits</h3><p>Exploratory shared-host run (load averaged {avg_load:.1f}, peaked {peak_load:.1f}). No database, auth, assets, cookies, TLS or WAN latency. Express and Go send constant bodies; Axum and Vampiric encode typed JSON per request; Phoenix and Rails render templates. Not a database or language ranking.</p></div>
+    <div class="blab-method-card"><h3>What the numbers exclude</h3><p>Exploratory shared-host run (load averaged {avg_load:.1f}, peaked {peak_load:.1f}). No database, auth, assets, cookies, TLS or WAN latency. Express and Go send constant bodies; Axum and Vampiric encode typed JSON per request; Phoenix and Rails render templates. Not a database or language ranking.</p></div>
   </div>
   <p class="blab-links"><a href="/benchmarks/results/summary.csv">Summary CSV</a> · <a href="/benchmarks/results/latest.json">Run data (JSON)</a> · <a href="/benchmarks/report/">Full report</a> · <a href="/assets/http-samples-2026-12-27.zip">Raw samples (ZIP)</a> · <a href="https://github.com/maplepreneur/vampiric.dev/tree/main/benchmarks/http">Benchmark source on GitHub</a></p>
 </section>'''

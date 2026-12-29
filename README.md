@@ -1,7 +1,8 @@
 # vampiric.dev
 
-Website, offline demo and benchmark experiments for [Vampiric Web](https://github.com/maplepreneur/vampiric-web). The framework and the `vamp` CLI live in that repository.
+Website, offline demo and benchmark experiments for [Vampiric](https://github.com/maplepreneur/vampiric-web). The framework and the `vamp` CLI live in that repository.
 
+- [Browse and install Vampiric Icons](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/) or [review the roadmap](https://vampiric-web.voxel-north-technologies-inc.workers.dev/roadmap/).
 - [Explore the benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).
 - [Reproduce the HTTP sweep](benchmarks/http/README.md) with the seven server implementations and the Blood harness.
 - [Build and deploy the site](site/README.md) or [open the offline demo](demo/README.md).
