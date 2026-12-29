@@ -11,10 +11,11 @@ vamp --version</code></pre></div>
 <h2>Create Notebook</h2>
 <p>Move up two folders to create <code>notebook</code> beside <code>vampiric-web</code>. Choose a new folder name if <code>notebook</code> already exists. The tool copies the framework into your app.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">cd ../..
-vamp new notebook --local "$WEB"
+vamp new notebook --full-stack --local "$WEB"
 cd notebook</code></pre></div>
+<p>The full-stack starter includes a Blood WebAssembly package in <code>clients/browser</code> and compiled Tailwind CSS with daisyUI. Run <code>vamp doctor --browser</code> before building the module. Use <code>--no-wasm</code> to skip it, <code>--api</code> for a JSON service or <a href="/docs/static/">start with a static site</a>.</p>
 <h2>Add posts</h2>
-<p>A scaffold is a set of starter files for one kind of record. Give each post two text fields (<code>str</code>) and a yes-or-no field (<code>bool</code>). Then create the database and run the generated tests.</p>
+<p>A scaffold is a set of starter files for one kind of record. Give each post two text fields (<code data-lang="blood">str</code>) and a yes-or-no field (<code data-lang="blood">bool</code>). Then create the database and run the generated tests.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Add a post editor @copy</div><pre><code data-lang="shell">vamp generate scaffold Post title:str body:str published:bool
 vamp db prepare
 vamp test test/posts_tests.blood</code></pre></div>
@@ -22,7 +23,7 @@ vamp test test/posts_tests.blood</code></pre></div>
 <div class="editor"><div class="filebar">@icon(terminal) Inspect and run @copy</div><pre><code data-lang="shell">vamp context Post
 vamp server --editor --port 0</code></pre></div>
 <p>Open <code>http://127.0.0.1:43210/editor/posts/new</code>, replacing <code>43210</code> with the port printed by the server. Fill in the title and body, choose <strong>Save Post</strong>, then <strong>Back to posts</strong>. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the terminal when you’re done.</p>
-<p class="note"><strong>Why is the list empty?</strong> A new app keeps every record private, even if you check <strong>published</strong>. You decide which posts readers can see in <code>visible_posts_scope</code>. To try a working publish button, run <a href="/docs/journal/#server">Night Journal</a>.</p>
+<p class="note"><strong>Why is the list empty?</strong> A new app keeps every record private, even if you check <strong>published</strong>. You decide which posts readers can see in <code data-lang="blood">visible_posts_scope</code>. To try a working publish button, run <a href="/docs/journal/#server">Night Journal</a>.</p>
 <h2>Find the file to change</h2>
 <dl>
 <dt>app/models/post.blood</dt><dd>Check the title and body. Set the rule for who can read a post.</dd>

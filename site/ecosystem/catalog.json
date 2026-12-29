@@ -126,6 +126,42 @@
     "allow_ffi": true
   },
   {
+    "name": "mysql",
+    "title": "MySQL",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Run prepared queries and transactions against MySQL through Blood’s sql.Db interface.",
+    "use_case": "Read from an existing order database over a private socket or a verified TLS connection. Generated apps still start on SQLite. Review the schema and SQL dialect before changing databases.",
+    "steps": [
+      "Install MariaDB Connector/C 3.x and review its native access. Configure a private socket for local development or a host, port and trusted CA for TLS.",
+      "Edit extension_mysql in app/services/vamp_mysql.blood. Set the database and account on the server and read the password from a secret provider.",
+      "Provide vamp_mysql.Native and vamp_mysql.Open(config) for the worker that owns the sql.Db connection. Bind values and keep transaction boundaries explicit."
+    ],
+    "check": "Use an isolated MySQL database. Insert a title containing an apostrophe through a bound parameter, read it back and verify that a rolled back change stays invisible.",
+    "caps": ["Clock"],
+    "allow_ffi": true
+  },
+  {
+    "name": "mongodb",
+    "title": "MongoDB",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Insert, replace, read and delete keyed documents in a dedicated MongoDB collection.",
+    "use_case": "Store a catalog projection by string ID and fetch it in a worker. Keep orders and transactions on the app’s SQL connection.",
+    "steps": [
+      "Install the 64-bit MongoDB C Driver 2.x development libraries. Configure the URI, timeouts and TLS on the server. Keep the URI out of client input and logs.",
+      "Provide vamp_mongodb.Native. Call vamp_mongodb.initialize once before the workers start and vamp_mongodb.shutdown once after they stop.",
+      "Set the database and collection in extension_mongodb. Construct validated application values, authorize the ID, then call put, get or delete. A put replaces the whole record."
+    ],
+    "check": "In a temporary database, replace a card by ID twice, verify that a second key stays absent, then delete the card and check that the lookup returns None.",
+    "caps": [],
+    "allow_ffi": true
+  },
+  {
     "name": "stripe",
     "title": "Stripe",
     "category": "Integrations",
@@ -144,6 +180,24 @@
     "allow_ffi": false
   },
   {
+    "name": "s3",
+    "title": "S3 object storage",
+    "category": "Integrations",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Sign binary uploads, downloads and deletes for an S3-compatible HTTPS endpoint.",
+    "use_case": "Store a private attachment under a unique server-generated key. Refuse to overwrite an earlier upload and keep the authorization check in the app.",
+    "steps": [
+      "Review the S3Storage provider in app/services/vamp_s3.blood. Supply a trusted endpoint, private bucket, signing region and credentials from the server.",
+      "Start with http.Client.Stub. Check conditional creates, maximum body size, failed reads and the purge worker before changing the active provider.",
+      "Measure write lock times in an isolated environment. Attachment staging currently keeps a database write transaction open during upload."
+    ],
+    "check": "Round-trip binary bytes through the stub. Confirm the conditional header, reject a duplicate key and verify the delete. Blood TLS and cryptography are pre-alpha. No live bucket has been tested.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false
+  },
+  {
     "name": "resend",
     "title": "Resend",
     "category": "Integrations",
@@ -158,6 +212,24 @@
       "Reuse the key on retries. Verify the original webhook payload and record each delivery event once."
     ],
     "check": "Use fictional addresses and the HTTP stub. Simulate a timeout and check that both attempts send the same key. A live transport and real credentials can send real mail.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false
+  },
+  {
+    "name": "mcp",
+    "title": "MCP server",
+    "category": "Integrations",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Expose selected Blood functions as typed Model Context Protocol tools over HTTP.",
+    "use_case": "Let an assistant check a service’s public status without granting access to logs or administrative actions.",
+    "steps": [
+      "Open app/services/vamp_mcp.blood. Register each tool with its description, typed inputs and a matching handler.",
+      "Mount extension_mcp at /mcp. Verify the caller in your app and pass the authorization decision on every request. The starter denies access by default.",
+      "Set the exact trusted browser origin if needed. Keep each handler scoped to the caller and return only client-safe text."
+    ],
+    "check": "Verify that an unauthorized request returns 403. List tools as an authorized caller, call site_status, then try an unknown name and an unexpected argument.",
     "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
     "allow_ffi": false
   },
@@ -212,6 +284,24 @@
       "Use the existing layout for navigation. Raw markup appears as text and images keep only their labels."
     ],
     "check": "Render a guide with a table, a permitted link and an HTML tag. Inspect the output to confirm the table survives and the tag is displayed as text.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "seo",
+    "title": "SEO and social previews",
+    "category": "Publishing",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Render canonical links, social cards, XML sitemaps and robots.txt from one public HTTPS origin.",
+    "use_case": "Publish an article with a title, description and preview image. Use the same Blood helpers for a static export and a live journal.",
+    "steps": [
+      "Set your public HTTPS origin in app/views/vamp_seo.blood. Use a configured value independent of request headers.",
+      "Pass a vamp_seo.Page to extension_seo_head. Place the typed HTML fragment in the document head once.",
+      "Send only published, indexable paths to extension_sitemap. Write or serve the XML and the output of extension_robots at /sitemap.xml and /robots.txt."
+    ],
+    "check": "Try a title with an ampersand. Check that it displays correctly, the canonical and social URLs match, the sitemap excludes a draft and robots.txt points to the sitemap.",
     "caps": [],
     "allow_ffi": false
   },

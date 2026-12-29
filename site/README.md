@@ -2,31 +2,31 @@
 
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
-The [Blood builder](ecosystem/main.blood) generates the Ecosystem directory and one guide per entry in [catalog.json](ecosystem/catalog.json). Follow the [extension contribution guide](ecosystem/README.md) to list a package.
-
-From the repository root, build the directory offline with Blood 0.0.24.
+The complete website is a Vampiric static application. The build uses Blood 0.0.24 and the `vamp` CLI. It works offline with the included assets. From this checkout beside [vampiric-web](https://github.com/maplepreneur/vampiric-web), run
 
 ```sh
-(cd site/ecosystem && blood run)
+(cd ../vampiric-web/framework && mkdir -p tmp/bin && blood build vamp.main -o tmp/bin/vamp)
+export PATH="$PWD/../vampiric-web/framework/tmp/bin:$PATH"
+cd site/ecosystem
+blood check --frozen
+blood lint
+blood test --engine native
+vamp build --release
 ```
 
-Open `/ecosystem/` in the static output. A clean checkout uses the [standalone layout](ecosystem/layout.html). If the other site pages already exist in `_site/`, the Blood builder reuses their layout and adds Ecosystem to the main navigation.
+The CLI compiles [the export entry](ecosystem/config/static.blood). The [Blood views](ecosystem/app/views/) share navigation, layout and metadata across the site. The exporter writes into a staging directory, then Vampiric validates the tree and publishes `site/ecosystem/dist/`. Keep the ownership receipt in `tmp/` with the output. Move an edited or untracked `dist/` aside before rebuilding. The separate `blood run` entry is a quick preview of the directory in `_site/`, useful when contributing a single extension.
 
-## Other pages
+## Edit a page
 
-Edit the other fragments in `site/pages/`. The original layout and page list are in [build.py](build.py). This separate legacy renderer uses Python 3.10+ and replaces `_site/`. For a combined build, run that renderer first and the Blood builder last. The language comparison is built from [WHY-BLOOD.md](../WHY-BLOOD.md). The example source, brand assets and journal demo come from snapshots of the framework repository in this checkout.
+Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/views/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/views/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html). To add an extension, follow the [contribution guide](ecosystem/README.md). Directory entries and guides are rendered from [catalog.json](ecosystem/catalog.json).
 
-Serve the resulting `_site/` directory from the root of a local static web server (the site uses root-relative `/assets/...` URLs). Check the mobile menu, both post states, copy buttons, documentation links and demo. The benchmarks page renders its KPIs, interactive bar groups, SVG curves and tables from `benchmarks/http/results/summary.csv` and `latest.json` via `bench_data.py`, and copies the standalone report and CSV/JSON evidence under `_site/benchmarks/`. Its charts animate with CSS (radio-driven endpoint and concurrency switches need no scripts) and respect `prefers-reduced-motion`. The model leaderboard deliberately contains no results until matched live-model runs exist.
+The dated benchmark sections in [the report](../benchmarks/http/report/sections.html) preserve the published charts and tables. The build verifies the two data files by digest before publishing. Refresh the report, sections, homepage figures and digests together after a new measurement. The [icon release](../brand/library/releases/) includes the offline picker and npm tarball. The Blood exporter checks paths and CRCs and extracts the public subset. The historical Python renderer and asset preparation tools are outside the website build.
 
-## Icon library and code examples
+## Code examples
 
-Run `python3 tools/check_site.py` after both build steps to check internal links, CSS references, archive contents and SVG structure.
+For Blood examples, put HTML-escaped source inside `<code data-lang="blood">…</code>`. Use the same marker for an inline expression or wrap it in `<pre>` for a full listing. The final Blood build adds [Blood Highlight](https://github.com/maplepreneur/blood_highlight) spans to the static HTML, so colours work with JavaScript disabled. Rebuild the site after changing the highlighter. The site ships a [vendored copy](ecosystem/vendor/) for offline builds.
 
-The Python build reads the checked-in drawings in [brand/library](../brand/library/) without npm or a network connection. It builds the searchable picker on `/icons/` and `/brand/`, the stylesheet, the npm tarball and the ZIP including offline search. Keep the npm archive URL versioned and bump `VERSION` in [library.py](library.py) when changing published package contents. The standalone animated SVG downloads for Tabler and Material are generated on selection in the browser and prebuilt in the ZIP.
-
-For a deliberate upstream refresh, unpack `@tabler/icons@3.64.0` and `@mdi/svg@7.4.47` into separate folders. Run `python3 tools/import_icons.py PATH_TO_TABLER_PACKAGE PATH_TO_MDI_PACKAGE` from the root. Keep both licenses alongside the datasets. The JSONL files contain the name, search terms and geometry of each glyph.
-
-For new code blocks set `data-lang` on the code element. The shared Dracula highlighter supports `blood`, `shell`, `html`, `js`, `css`, and `output`. Use `text` for prose. Copy buttons read the original text.
+Use `data-lang="shell"`, `html`, `js`, `css`, or `output` for the other examples. These use the browser highlighter, including the live icon picker. Set `data-lang="text"` for prose. Copy buttons read the original text.
 
 ## Deploy
 
@@ -34,18 +34,17 @@ The preview uses the static-assets Worker named `vampiric-web`. The production d
 
 ```sh
 cf whoami
-python3 site/build.py
-(cd site/ecosystem && blood run)
+(cd site/ecosystem && vamp build --release)
 stage=$(mktemp -d)/vampiric-web
 mkdir "$stage"
-cp -R _site "$stage/"
+cp -R site/ecosystem/dist "$stage/_site"
 cd "$stage"
 cf deploy _site --dry-run
 cat .cloudflare/output/v1/workers/default/worker.config.json
 cf deploy _site
 ```
 
-This is a manual upload. A Git push by itself does not deploy the preview.
+The staged directory contains only public files. The existing optional checker can be run from a scratch checkout with that directory as `_site/` and `tools/check_site.py` alongside. This is a manual upload. A Git push by itself does not deploy the preview.
 
 ## Artwork
 

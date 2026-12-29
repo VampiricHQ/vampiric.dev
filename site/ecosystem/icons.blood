@@ -1,0 +1,91 @@
+namespace ecosystem
+
+priv const ICON_RELEASES: str = "../../brand/library/releases"
+priv const ICON_PACKAGE: str = "vampiric-icons-1.0.0.tgz"
+
+priv struct IconSet {
+    count: str
+    picker: str
+    package_name: str
+}
+
+priv fn icon_group(name: str, transform: str) -> str {
+    let motion = "vi-svg-$name"
+    let css = "@media(prefers-reduced-motion:no-preference){.$motion{transform-origin:12px 12px;animation:$motion 2.4s ease-in-out infinite}@keyframes $motion{50%{transform:$transform;color:#8BE9FD}}}"
+    escape("<style>$css</style><g class=\"$motion\">")
+}
+
+priv fn icon_count(count: u64) -> str {
+    if count < 1000 { return "$count" }
+    let thousands = count / 1000
+    let units = count % 1000
+    let padding = if units < 10 { "00" } else if units < 100 { "0" } else { "" }
+    "$thousands,$padding$units"
+}
+
+// Only flat, lower-case SVG names from the two public families may become file paths.
+priv fn web_icon(path: str) -> bool {
+    if path == "NOTICES.txt" || path == "catalog.json" || path == "vampiric.css" { return true }
+    let pair = path.split_once("/") ?? return false
+    if pair.before != "still" && pair.before != "motion" { return false }
+    let name = pair.after
+    if name.len() <= 4 || !name.ends_with(".svg") { return false }
+    for index in 0..name.len() - 4 {
+        let byte = name.byte(index)
+        if !std.text.is_ascii_lower(byte) && !std.text.is_ascii_digit(byte) && byte != '-' { return false }
+    }
+    // Keep existing direct motion links. The two larger families animate in the picker.
+    pair.before == "still" || (!name.starts_with("tabler-") && !name.starts_with("mdi-"))
+}
+
+// Read the pinned release's contiguous local ZIP records. This deliberately accepts
+// only ordinary DEFLATE entries with known sizes, no flags, descriptors or ZIP64.
+priv fn publish_icons(bytes: [u8], assets: str) -> u64 needs { std.sys.Fs }
+    fails { std.sys.IoError, std.Malformed } {
+    let at = 0u64
+    let count = 0u64
+    let written: std.Set<str> = std.Set.new()
+    while at + 30 <= bytes.len() {
+        let magic = std.bytes.load_u32_le(bytes, at)
+        if magic == 0x02014b50 {
+            if count == 0 || !written.contains("catalog.json") || !written.contains("NOTICES.txt") ||
+               !written.contains("vampiric.css") { fail std.Malformed { at } }
+            return count
+        }
+        if magic != 0x04034b50 || std.bytes.load_u16_le(bytes, at + 6) != 0 ||
+           std.bytes.load_u16_le(bytes, at + 8) != 8 { fail std.Malformed { at } }
+        let crc = std.bytes.load_u32_le(bytes, at + 14)
+        let packed = std.bytes.load_u32_le(bytes, at + 18).to_u64()
+        let size = std.bytes.load_u32_le(bytes, at + 22).to_u64()
+        let name_end = at + 30 + std.bytes.load_u16_le(bytes, at + 26).to_u64()
+        let start = name_end + std.bytes.load_u16_le(bytes, at + 28).to_u64()
+        let end = start + packed
+        if end > bytes.len() || size > 2097152 { fail std.Malformed { at } }
+        let path = std.bytes.to_str(bytes[at + 30..name_end])?
+        if web_icon(path) {
+            if !written.insert(path.clone()) { fail std.Malformed { at } }
+            let content = std.compress.deflate.inflate_raw(bytes[start..end], size) ?? fail std.Malformed { at }
+            if content.len() != size || std.hash.crc32(content.view_of()) != crc { fail std.Malformed { at } }
+            std.sys.Fs.write("$assets/$path", content)?
+            if path.starts_with("still/") { count += 1 }
+        }
+        at = end
+    }
+    fail std.Malformed { at }
+}
+
+priv fn build_icons(assets: str) -> IconSet needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let picker = std.sys.Fs.read_text("../pages/picker.html")?
+        .replace("@pulse", icon_group("pulse", "scale(.9)"))
+        .replace("@lift", icon_group("lift", "translateY(-1px)"))
+    std.sys.Fs.make_dir_all("$assets/still")?
+    std.sys.Fs.make_dir_all("$assets/motion")?
+    let archive = std.sys.Fs.read("$ICON_RELEASES/vampiric.zip")?
+    let count = publish_icons(archive.view_of(), assets)?
+    std.sys.Fs.write("$assets/vampiric.zip", archive)?
+    std.sys.Fs.write("$assets/$ICON_PACKAGE", std.sys.Fs.read("$ICON_RELEASES/$ICON_PACKAGE")?)?
+    for notice in ["LUCIDE.txt", "SCENES.txt"] {
+        std.sys.Fs.write("$assets/$notice", std.sys.Fs.read("../../brand/library/$notice")?)?
+    }
+    IconSet { count: icon_count(count), picker, package_name: ICON_PACKAGE }
+}

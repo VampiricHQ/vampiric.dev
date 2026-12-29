@@ -1,0 +1,26 @@
+<article class="wrap reading doctrine">
+  <div class="eyebrow">@glyph(blood-source) What we believe</div>
+  <h1>The Vampiric <em>Doctrine</em></h1>
+  <p class="lede">A developer should be able to publish a page on Monday, add sign-in on Friday and still recognize the project a year later.</p>
+  <p>That is the promise we want Vampiric to keep. When two good ideas pull us in different directions, these are the principles we use to choose. Some describe what works today. Others give us a way to judge the next release.</p>
+  <h2 id="start">Start with a page.</h2>
+  <p>A visitor who opens an article deserves the article in the first response. We can render it at build time and put the files on a CDN. When a subscriber later needs a private reading list, the same project should have a natural place for a route, a model and a permission check. The public pages can keep their views.</p>
+  <p><a href="/docs/static/">This website is our first example.</a> We build it with Vampiric and publish the resulting files to Cloudflare.</p>
+  <h2 id="conventions">Make the second project feel familiar.</h2>
+  <p>In a new codebase, try to answer one question. Who can read a draft? Start in <code>app/models/post.blood</code>. Check the controller that calls it and the test that proves a private post stays private. Rails taught us how much time a team saves when everyone knows where to look.</p>
+  <p>A generator should leave ordinary, editable files. Change the code, review the diff and keep going. If we have to explain a hidden convention every time someone joins, we should change the convention.</p>
+  <h2 id="blood">Use Blood all the way through.</h2>
+  <p>Write the view, the rule, the test and the command-line tool in Blood. Compile a small browser behavior to WebAssembly when it helps. A title field can offer immediate feedback. The server must still check every submission. Tailwind CSS and daisyUI handle presentation independently.</p>
+  <p>A team with an existing client can ask Vampiric for a JSON API. That boundary keeps the client free to change without adding another set of generators to the framework.</p>
+  <h2 id="feedback">Keep the time between edits short.</h2>
+  <p>We like the immediacy of Vite and the care Rust puts into explaining a compiler error. When a view refers to a renamed field, point at the use, explain the type mismatch and show the smallest check that will confirm the fix. Good feedback saves a trip through the browser.</p>
+  <h2 id="agents">Give people and agents the same evidence.</h2>
+  <p>Start with a route and ask <code>vamp context</code> which files matter. Preview a generator with <code>--dry-run --json</code>. Run <code>vamp test</code> to prove the change. A teammate should be able to reproduce every step an agent took, with secrets kept out of prompts and logs.</p>
+  <h2 id="extensions">Have one good answer for common work.</h2>
+  <p>Testing belongs in <code>vamp test</code>. A payment provider belongs in an <a href="/ecosystem/stripe/">optional extension</a>. The difference is who needs it, what access it requires and how often it changes. We would rather improve one tested integration than fill a directory with near-identical choices.</p>
+  <h2 id="measure">Make speed a claim anyone can check.</h2>
+  <p>Publish the workload, versions and limitations with every result. Time a small edit as well as a clean build. Count failures alongside requests. A fast response that exposes a private draft is a failed request.</p>
+  <p>Read our <a href="/benchmarks/">measurements and corrections</a>, then <a href="/docs/contributing/">bring us a case we missed</a>.</p>
+  <h2 id="sources">Ideas we borrowed</h2>
+  <p>We owe a debt to the <a href="https://rubyonrails.org/doctrine">Rails Doctrine</a>, the <a href="https://nuxt.com/modules">Nuxt module ecosystem</a>, <a href="https://vite.dev/guide/why">Vite’s approach to feedback</a> and <a href="https://doc.rust-lang.org/book/ch09-00-error-handling.html">Rust’s treatment of errors</a>. We adapt those ideas to the affordances of <a href="/why-blood/">Blood</a>.</p>
+</article>

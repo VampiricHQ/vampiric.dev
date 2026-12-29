@@ -11,13 +11,13 @@ priv fn add_navigation(html: str) -> str {
     "${docs.before}>Docs</a>$NAV${docs.after}"
 }
 
-priv fn update_navigation(path: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn finish_pages(path: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     for entry in std.sys.Fs.list(path)? {
         let file = "$path/${entry.name}"
-        if entry.kind == .Dir && entry.name != "ecosystem" { update_navigation(file)? }
+        if entry.kind == .Dir && entry.name != "ecosystem" { finish_pages(file)? }
         if entry.kind == .File && file.ends_with(".html") {
             let page = std.sys.Fs.read_text(file)?
-            let updated = add_navigation(page)
+            let updated = highlight_blood(add_navigation(page))?
             if page != updated { std.sys.write_text(file, updated)? }
         }
     }
@@ -44,14 +44,15 @@ priv fn site_layout(home: str) -> Option<Layout> {
     })
 }
 
-priv fn page(layout: Layout, title: str, summary: str, body: str) -> str {
+priv fn page(layout: Layout, title: str, summary: str, body: str) -> str fails { std.Malformed } {
     let name = "${escape(title)} · Vampiric"
     let description = escape(summary)
     let html = "${layout.start}<title>$name</title>\n"
     html.push("<meta name=\"description\" content=\"$description\"><meta name=\"theme-color\" content=\"#171521\">\n")
     html.push("<meta property=\"og:title\" content=\"$name\"><meta property=\"og:description\" content=\"$description\">\n")
+    html.push("<meta name=\"generator\" content=\"Vampiric\">\n")
     html.push("<link rel=\"icon\"${layout.menu}<main id=\"content\">$body</main>${layout.end}")
-    html
+    highlight_blood(html)?
 }
 
 priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -64,19 +65,19 @@ priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     }
 }
 
-priv fn build(path: str, items: Vec<Extension>) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn build(path: str, items: Vec<Extension>, prepared: bool = false) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let complete = std.sys.Fs.exists("$path/index.html")?
-    if complete { update_navigation(path)? }
+    if complete && !prepared { finish_pages(path)? }
     let source = if complete { "$path/index.html" } else { "layout.html" }
     let layout = site_layout(std.sys.Fs.read_text(source)?) ?? return false
     let target = "$path/ecosystem"
     std.sys.Fs.make_dir_all(target)?
-    let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))
+    let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))?
     std.sys.write_text("$target/index.html", guidebook)?
     for item in items {
         let child = "$target/${item.name}"
         std.sys.Fs.make_dir_all(child)?
-        std.sys.write_text("$child/index.html", page(layout, item.title, item.summary, guide(item, items)))?
+        std.sys.write_text("$child/index.html", page(layout, item.title, item.summary, guide(item, items))?)?
     }
     true
 }

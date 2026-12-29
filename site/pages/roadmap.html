@@ -16,8 +16,15 @@
     <dt>How fast is a complete app?</dt><dd>The headline numbers cover small, fixed responses. A blog also reads data, checks permissions and renders a page. The server benchmark can’t predict that entire experience.</dd>
     <dt>When can I use it in production?</dt><dd>There’s no announced date. Blood is in pre-alpha and the framework is a local experiment. Review the <a href="@repo/blob/main/roadmap/PROGRESS.md">verified limits</a> before choosing it for a project.</dd>
   </dl>
-  <h2>Ideas under consideration</h2>
-  <p>Native mobile and desktop clients and builds for other processors are <a href="@repo/blob/main/IDEAS.md">exploratory ideas</a> without a delivery schedule. The current focus is the web.</p>
+  <h2>One story, three screens</h2>
+  <p>Publish a story on a laptop. Watch it appear on a phone, turn off the network, then reconnect after an edit. Four <a href="@repo/blob/main/roadmap/12-connected-apps.md">long-term experiments</a> will test how far a single Blood project can take that workflow.</p>
+  <dl>
+    <dt>Live subscriptions</dt><dd>Inspired by <a href="https://guide.meteor.com/data-loading.html">Meteor</a>, a server would publish a named collection. Each reader would receive only the records and fields they can see, including removals when access changes.</dd>
+    <dt>WebAssembly in the browser</dt><dd>The full-stack design uses Blood compiled to WebAssembly by default. We want subscriptions to recover missed updates while ordinary HTML and forms still work without the module. Other clients can use API mode.</dd>
+    <dt>SQLite while offline</dt><dd>Can a small local copy of public data stay useful offline and catch up safely? The experiment needs to handle two people editing the same story, interrupted writes and sign-out.</dd>
+    <dt>iOS and Android from one repository</dt><dd>Share Blood types and display rules with the web app. Each mobile target still needs an installed launch, a live update and a reconnect test on its own platform.</dd>
+  </dl>
+  <p>These experiments have no release date. Desktop clients and builds for other processors remain <a href="@repo/blob/main/IDEAS.md">ideas under consideration</a>.</p>
   <h2>Help decide what comes next</h2>
   <p>Try building a feature you need. Share the command you ran, what happened and what you expected. That gives us a practical test for the next change.</p>
   <div class="actions"><a class="button primary" href="/docs/contributing/">How to contribute</a><a class="button" href="@repo/blob/main/ROADMAP.md">Engineering checklist @icon(external)</a></div>

@@ -21,7 +21,7 @@ Published   /posts [First snow]   /posts/42 200
 Draft   /posts []   /posts/42 404</code></pre></div>
 <p>Empty brackets mean the list is empty. A <code>404</code> means the reader sees “Not found”. A <code>200</code> means the post opens.</p>
 <h2 id="agent">Fix a bug with a coding agent</h2>
-<p>Use the <a href="#install">local example above</a>. In <a href="@repo/blob/main/examples/visibility/main.blood">main.blood</a>, remove <code>&amp;&amp; visible(published)</code> from <code>detail_status</code>. Save and run <code>blood test</code>. One test now fails with <code>200 != 404</code>. The direct link exposes a draft.</p>
+<p>Use the <a href="#install">local example above</a>. In <a href="@repo/blob/main/examples/visibility/main.blood">main.blood</a>, remove <code data-lang="blood">&amp;&amp; visible(published)</code> from <code data-lang="blood">detail_status</code>. Save and run <code>blood test</code>. One test now fails with <code>200 != 404</code>. The direct link exposes a draft.</p>
 <p>Open your coding agent in <code>examples/visibility</code> and give it this task.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Agent task @taskcopy</div><pre class="brief"><code data-lang="text">A draft is hidden from /posts but still opens at /posts/42. Make drafts behave like missing posts on the direct link. Keep published posts readable. Run blood test before and after the fix. Leave the tests intact and show me how both pages decide what to display.</code></pre></div>
-<p>Review the change. Both <code>index_title</code> and <code>detail_status</code> should call <code>visible(published)</code>. Run <code>blood test</code> again and check that all three tests pass.</p>
+<p>Review the change. Both <code data-lang="blood">index_title</code> and <code data-lang="blood">detail_status</code> should call <code data-lang="blood">visible(published)</code>. Run <code>blood test</code> again and check that all three tests pass.</p>

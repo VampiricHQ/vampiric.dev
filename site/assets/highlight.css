@@ -8,3 +8,13 @@ pre code { color:var(--vw-paper, #f8f8f2) }
 .hl-value, .hl-variable { color:var(--vw-lilac, #bd93f9) }
 .hl-argument { color:#ffb86c }
 .hl-comment { color:#9caad5; font-style:italic }
+
+/* Blood Highlight emits these spans at build time. */
+code[data-lang="blood"] :is(.bh-keyword, .bh-operator) { color:var(--vw-pink, #ff79c6) }
+code[data-lang="blood"] :is(.bh-effect, .bh-type, .bh-sql) { color:var(--vw-cyan, #8be9fd) }
+code[data-lang="blood"] .bh-function { color:var(--vw-mint, #50fa7b) }
+code[data-lang="blood"] .bh-string { color:var(--vw-warning, #f1fa8c) }
+code[data-lang="blood"] :is(.bh-number, .bh-constant, .bh-annotation) { color:var(--vw-lilac, #bd93f9) }
+code[data-lang="blood"] .bh-interpolation { color:#ffb86c }
+code[data-lang="blood"] .bh-punctuation { color:#cbd2ed }
+code[data-lang="blood"] .bh-comment { color:#9caad5; font-style:italic }

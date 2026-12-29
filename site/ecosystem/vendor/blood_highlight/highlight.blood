@@ -1,0 +1,208 @@
+namespace blood_highlight
+
+// Scan ASCII delimiters by byte. UTF-8 text always passes through intact.
+priv fn at(s: [u8], i: u64) -> u8 { if i < s.len() { s[i] } else { 0 } }
+priv fn name_start(c: u8) -> bool { c == '_' || std.text.is_ascii_alpha(c) || c >= 128 }
+priv fn name_end(s: [u8], start: u64) -> u64 {
+    let i = start
+    while i < s.len() && (name_start(s[i]) || std.text.is_ascii_digit(s[i])) { i += 1 }
+    i
+}
+
+priv fn classify(word: str, called: bool, declaration: bool) -> str {
+    match word {
+        "needs" | "fails" | "fail" | "provide" | "service" | "layer" | "resume" | "try" | "catch" |
+        "defer" | "errdefer" | "from" | "requires" | "ensures" | "handle" => "effect",
+        "pub" | "priv" | "fn" | "struct" | "enum" | "trait" | "impl" | "type" | "namespace" |
+        "const" | "mut" | "move" | "view" | "linear" | "match" | "let" | "in" | "for" | "is" |
+        "if" | "else" | "loop" | "while" | "continue" | "return" | "break" | "as" | "where" |
+        "extern" | "default" | "assert" | "test" | "unsafe" | "union" | "self" => "keyword",
+        "u8" | "u16" | "u32" | "u64" | "i8" | "i16" | "i32" | "i64" |
+        "f32" | "f64" | "bool" | "str" | "buf" => "type",
+        "true" | "false" | "None" => "constant",
+        _ => {
+            if declaration { return "function" }
+            if std.text.is_ascii_upper(word.byte(0)) { return "type" }
+            if called { "function" } else { "" }
+        },
+    }
+}
+
+priv fn sql_keyword(word: str) -> bool {
+    match word {
+        "SELECT" | "FROM" | "WHERE" | "ORDER" | "GROUP" | "BY" | "LIMIT" | "OFFSET" |
+        "INSERT" | "INTO" | "VALUES" | "RETURNING" | "UPDATE" | "SET" | "DELETE" |
+        "CREATE" | "TABLE" | "INDEX" | "JOIN" | "ON" | "AS" | "AND" | "OR" |
+        "NOT" | "IN" | "IS" | "NULL" | "ASC" | "DESC" | "BETWEEN" | "LIKE" => true,
+        _ => false,
+    }
+}
+
+// Only our fixed vocabulary can contribute markup. All source is text.
+priv fn emit(mut out: std.bytes.Bytes, kind: str, s: [u8]) {
+    if s.is_empty() { return }
+    if !kind.is_empty() { out.push_str("<span class=\"bh-$kind\">") }
+    let start = 0u64
+    for i in 0u64..s.len() {
+        let c = s[i]
+        if c == '&' || c == '<' || c == '>' {
+            out.push_bytes(s[start..i])
+            out.push_str(if c == '&' { "&amp;" } else if c == '<' { "&lt;" } else { "&gt;" })
+            start = i + 1
+        }
+    }
+    out.push_bytes(s[start..])
+    if !kind.is_empty() { out.push_str("</span>") }
+}
+
+priv fn number_end(s: [u8], start: u64) -> u64 {
+    let i = start + 1
+    if s[start] == '0' && (at(s, i) == 'x' || at(s, i) == 'o' || at(s, i) == 'b') {
+        return name_end(s, i)
+    }
+    while i < s.len() && (std.text.is_ascii_digit(s[i]) || s[i] == '_') { i += 1 }
+    if at(s, i) == '.' && std.text.is_ascii_digit(at(s, i + 1)) {
+        i += 1
+        while i < s.len() && (std.text.is_ascii_digit(s[i]) || s[i] == '_') { i += 1 }
+    }
+    if at(s, i) == 'E' || at(s, i) == 'e' {
+        i += 1
+        if at(s, i) == '+' || at(s, i) == '-' { i += 1 }
+    }
+    name_end(s, i)
+}
+
+// A raw literal ends only at a quote followed by the same number of hashes.
+priv fn raw_end(s: [u8], r: u64) -> u64 {
+    let i = r + 1
+    while at(s, i) == '#' { i += 1 }
+    if at(s, i) != '"' { return r }
+    let hashes = i - r - 1
+    i += 1
+    while i < s.len() {
+        let c = s[i]
+        i += 1
+        if c != '"' { continue }
+        let after = i
+        while i - after < hashes && at(s, i) == '#' { i += 1 }
+        if i - after == hashes { break }
+    }
+    i
+}
+
+priv fn quoted(mut out: std.bytes.Bytes, s: [u8], pos: u64, sql: bool, interpolate: bool, depth: u64) -> u64 {
+    let i = pos + 1
+    let start = pos
+    while i < s.len() {
+        let c = s[i]
+        if c == s[pos] { i += 1; break }
+        if c == '\\' || (c == '$' && at(s, i + 1) == '$') {
+            i += 1
+            if i < s.len() { i += 1 }
+            continue
+        }
+        if interpolate && c == '$' && name_start(at(s, i + 1)) {
+            emit(mut out, "string", s[start..i])
+            let end = name_end(s, i + 1)
+            emit(mut out, "interpolation", s[i..end])
+            start = end
+            i = end
+            continue
+        }
+        if interpolate && c == '$' && at(s, i + 1) == '{' && depth < 24 {
+            emit(mut out, "string", s[start..i])
+            emit(mut out, "interpolation", s[i..i+2])
+            i = scan(mut out, s, i + 2, depth + 1)
+            if at(s, i) == '}' {
+                emit(mut out, "interpolation", s[i..i+1])
+                i += 1
+            }
+            start = i
+            continue
+        }
+        if sql && name_start(c) {
+            let end = name_end(s, i)
+            if sql_keyword(std.bytes.to_str(s[i..end]) ?? "") {
+                emit(mut out, "string", s[start..i])
+                emit(mut out, "sql", s[i..end])
+                start = end
+            }
+            i = end
+            continue
+        }
+        i += 1
+    }
+    emit(mut out, "string", s[start..i])
+    i
+}
+
+priv fn scan(mut out: std.bytes.Bytes, s: [u8], start: u64, depth: u64) -> u64 {
+    let i = start
+    let braces = 0u64
+    let declaration = false
+    while i < s.len() {
+        let c = s[i]
+        let next = at(s, i + 1)
+        if c == '}' && depth > 0 {
+            if braces == 0 { break }
+            braces -= 1
+        }
+        if c == '{' { braces += 1 }
+        let first = i
+        if c == ' ' || c == '\n' || c == '\t' || c == '\r' {
+            out.push_byte(c)
+            i += 1
+            continue
+        }
+        let named = declaration
+        declaration = false
+        if c == '/' && next == '/' {
+            while i < s.len() && s[i] != '\n' { i += 1 }
+            emit(mut out, "comment", s[first..i])
+        } else if c == '@' && name_start(next) {
+            i = name_end(s, i + 1)
+            emit(mut out, "annotation", s[first..i])
+        } else if c == 'r' && next == '#' && name_start(at(s, i + 2)) {
+            i = name_end(s, i + 2)
+            emit(mut out, "", s[first..i])
+        } else if (c == 'r' || (c == 'b' && next == 'r')) && raw_end(s, if c == 'b' { i+1 } else { i }) > i + 1 {
+            i = raw_end(s, if c == 'b' { i+1 } else { i })
+            emit(mut out, "string", s[first..i])
+        } else if c == '"' || c == '\'' {
+            i = quoted(mut out, s, i, false, c == '"', depth)
+        } else if std.text.is_ascii_digit(c) {
+            i = number_end(s, i)
+            emit(mut out, "number", s[first..i])
+        } else if name_start(c) {
+            i = name_end(s, i)
+            let word = std.bytes.to_str(s[first..i]) ?? ""
+            if at(s, i) == '"' && (word == "sql" || word == "b" || word == "html") {
+                emit(mut out, "annotation", s[first..i])
+                i = quoted(mut out, s, i, word == "sql", word != "b", depth)
+                continue
+            }
+            let after = i
+            while at(s, after) == ' ' || at(s, after) == '\t' { after += 1 }
+            emit(mut out, classify(word, at(s, after) == '(', named && at(s, after) != '.'), s[first..i])
+            declaration = word == "fn"
+        } else {
+            i += 1
+            let delim = c == '(' || c == ')' || c == '{' || c == '}' || c == '[' || c == ']' ||
+                        c == ',' || c == ':' || c == ';' || (c == '.' && next != '.')
+            if !delim && ((c == '-' && next == '>') || (c == '=' && next == '>') ||
+                (c == next && (c == '.' || c == '?' || c == '&' || c == '|')) || next == '=') {
+                i += 1
+                if c == '.' && at(s, i) == '=' { i += 1 }
+            }
+            emit(mut out, if delim { "punctuation" } else { "operator" }, s[first..i])
+        }
+    }
+    i
+}
+
+/// Return an escaped HTML fragment for the inside of a code element.
+pub fn render(source: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(source.len())
+    let _ = scan(mut out, source, 0, 0)
+    std.bytes.Bytes.into_str(move out) ?? ""
+}

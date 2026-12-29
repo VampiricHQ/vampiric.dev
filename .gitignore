@@ -6,6 +6,8 @@ __pycache__/
 *.ttf
 *.woff*
 /_site/
+/site/ecosystem/dist/
+/site/ecosystem/tmp/
 /.cloudflare/
 
 /framework/journal-app

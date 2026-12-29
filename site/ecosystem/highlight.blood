@@ -1,0 +1,31 @@
+namespace ecosystem
+
+// Both renderers emit escaped text. Decode their entities exactly once before
+// tokenizing. A literal "&lt;" in the original snippet must stay four characters.
+priv fn code_source(encoded: str) -> str {
+    encoded.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+        .replace("&#x27;", "'").replace("&#39;", "'").replace("&amp;", "&")
+}
+
+// Only a bare marker in a trusted template opts in. Rendered blocks have a
+// class as well, so rebuilding the ecosystem cannot nest or re-escape spans.
+priv fn highlight_blood(html: str) -> str fails { std.Malformed } {
+    let marker = r#"<code data-lang="blood">"#
+    if !html.contains(marker) { return html.clone() }
+    let blocks = html.split(marker)
+    let output = blocks[0].clone()
+    let offset = blocks[0].len()
+    for i in 1u64..blocks.len() {
+        offset += marker.len()
+        let snippet = blocks[i].split_once("</code>") ?? fail std.Malformed { at: offset + blocks[i].len() }
+        if (try snippet.before.split_once("<")) is .Ok(tag) {
+            fail std.Malformed { at: offset + tag.before.len() }
+        }
+        output.push(r#"<code data-lang="blood" class="language-blood">"#)
+        output.push(blood_highlight.render(code_source(snippet.before)))
+        output.push("</code>")
+        output.push(snippet.after)
+        offset += blocks[i].len()
+    }
+    output
+}

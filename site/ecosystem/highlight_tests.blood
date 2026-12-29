@@ -1,0 +1,37 @@
+namespace ecosystem
+
+test "the final pass highlights blocks and expressions once and leaves other examples intact" {
+    let untouched = r#"<code data-lang="shell">blood test</code><code>vamp add</code>"#
+    let fn_code = r#"<pre><code data-lang="blood">fn ready() -&gt; bool needs { std.sys.Fs } { true }</code></pre>"#
+    let expression = r#"<code data-lang="blood">&amp;&amp; visible(published)</code>"#
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/site/docs")?
+        let file = "/site/docs/index.html"
+        std.sys.write_text(file, "$fn_code$untouched$expression")?
+        finish_pages("/site")?
+        let first = std.sys.Fs.read_text(file)?
+        assert first.count("class=\"language-blood\"") == 2
+        assert first.contains("bh-keyword") && first.contains("bh-effect")
+        assert first.contains(blood_highlight.render("&& visible(published)"))
+        assert first.contains(untouched)
+        finish_pages("/site")?
+        assert std.sys.Fs.read_text(file)? == first
+    }
+}
+
+test "quoting in both renderers preserves source text and cannot inject markup" {
+    let source = r#"let x = "<b>café &lt; '&' </code>" "#
+    assert code_source(escape(source)) == source
+    assert code_source(escape(source).replace("&#39;", "&#x27;")) == source
+    let raw = "<code data-lang=\"blood\">${escape(source)}</code>"
+    let content = highlight_blood(raw)?
+    assert content.contains(blood_highlight.render(source))
+    assert content.count("</code>") == 1 && !content.contains("<b>")
+    assert content.contains("&amp;lt;")
+}
+
+test "incomplete or non-text Blood blocks stop the build" {
+    let start = r#"<code data-lang="blood">"#
+    assert (try highlight_blood("$start<span>wrong</span></code>")) is .Err
+    assert (try highlight_blood("$start fn unfinished")) is .Err
+}

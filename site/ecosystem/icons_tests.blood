@@ -1,0 +1,23 @@
+namespace ecosystem
+
+test "icon publishing accepts only the website subset of the release" {
+    for path in ["still/bat.svg", "still/mdi-home.svg", "still/tabler-2fa.svg",
+                 "motion/bat.svg", "vampiric.css", "NOTICES.txt", "catalog.json"] {
+        assert web_icon(path)
+    }
+    for path in ["../index.html", "still/../../oops.svg", "still/bad\\name.svg", "still/.svg",
+                 "motion/mdi-home.svg", "motion/tabler-2fa.svg", "package.json", "index.html"] {
+        assert !web_icon(path)
+    }
+    assert icon_count(15274) == "15,274" && icon_count(1007) == "1,007"
+    let group = icon_group("pulse", "scale(.9)")
+    assert group.contains("&lt;style&gt;") && !group.contains("\"") && group.contains("vi-svg-pulse")
+}
+
+test "incomplete releases cannot publish a partial icon count" {
+    provide { std.sys.MemFs } {
+        let short: Option<u64> = try publish_icons(b"PK", "/assets")
+        let bad: Option<u64> = try publish_icons(b"not a release, over thirty bytes long", "/assets")
+        assert short is .None && bad is .None
+    }
+}

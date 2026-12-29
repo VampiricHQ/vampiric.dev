@@ -1,0 +1,69 @@
+namespace ecosystem
+
+priv struct Guide { file: str, title: str, summary: str }
+
+priv fn docs_path(file: str) -> str {
+    if file == "start" { "/docs/" } else { "/docs/$file/" }
+}
+
+priv fn write_guides(out: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let guides: Vec<Guide> = [
+        .{ file: "start", title: "Getting started", summary: "Run the three tests with Blood 0.0.24 and check that a draft stays private." },
+        .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
+        .{ file: "conventions", title: "Create an app", summary: "Generate a blog with a post editor, a SQLite database and tests." },
+        .{ file: "static", title: "Build a static site", summary: "Create pages in Blood, publish dist to Cloudflare and add a server when you need one." },
+        .{ file: "contributing", title: "Contributing", summary: "Help shape Vampiric by trying the example and reporting where the workflow gets in the way." },
+    ]
+    let external = symbol("external")?
+    for i in 0..guides.len() {
+        let current = guides[i]
+        let next = guides[(i + 1) % guides.len()]
+        let links = ""
+        for guide in guides {
+            links.push(nav(guide.title, docs_path(guide.file), current.file == guide.file))
+        }
+        let body = """
+            <div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">$links</nav><a class="source" href="$SOURCE/blob/main/site/pages/${current.file}.html">Edit on GitHub $external</a></aside>
+            <article><div class="status">Experimental release</div><h1>${current.title}</h1>${fragment(current.file)?}
+            <a class="next" href="${docs_path(next.file)}">${next.title} $ARROW</a></article></div>
+            """
+        let path = "$out${docs_path(current.file)}"
+        std.sys.Fs.make_dir_all(path)?
+        std.sys.write_text("${path}index.html", layout(.{ title: "${current.title} · Vampiric docs", description: current.summary.clone() }, body, "Docs")?)?
+    }
+}
+
+priv fn why_blood() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let languages = "<div class=\"languages\">"
+    let external = symbol("external")?
+    let rows = 0u64
+    for line in std.sys.Fs.read_text("../../WHY-BLOOD.md")?.lines() {
+        if !line.starts_with("| [") { continue }
+        let parts = line.split("|")
+        if parts.len() != 5 { fail std.Malformed { at: rows } }
+        let label = parts[1].trim().strip_prefix("[") ?? fail std.Malformed { at: rows }
+        let link = label.split_once("](") ?? fail std.Malformed { at: rows }
+        let url = link.after.strip_suffix(")") ?? fail std.Malformed { at: rows }
+        if !url.starts_with("https://") { fail std.Malformed { at: rows } }
+        languages.push("<section><h3><a href=\"${escape(url)}\">${escape(link.before)} $external</a></h3><p>${escape(parts[2].trim())}</p><p><strong>In Blood</strong> ${escape(parts[3].trim())}</p></section>")
+        rows += 1
+    }
+    if rows == 0 { fail std.Malformed { at: 0 } }
+    languages.push("</div>")
+    let source = std.sys.Fs.read_text("../../examples/effects/main.blood")?
+    let header = source.split_once("\n\n") ?? fail std.Malformed { at: 0 }
+    let before = header.after.split_once("pub fn main") ?? fail std.Malformed { at: 0 }
+    fragment("why")?.replace("@effect", escape(before.before.trim())).replace("@languages", languages)
+}
+
+priv fn gallery(icons: IconSet) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let images = ""
+    for name in ["blood-moon", "night-keep", "vamp-cli", "chalice", "gothic-window",
+                 "vamp-agent", "bat", "blood-code", "night-journal", "vampire-cape",
+                 "night-owl", "vial", "blood-pulse", "fangs", "coffin", "blood-rose"] {
+        images.push("<img src=\"/assets/still/$name.svg\" width=\"36\" height=\"36\" alt=\"\">")
+    }
+    fragment("icons")?.replace("@sampler", images).replace("@count", icons.count)
+        .replace("@package", icons.package_name).replace("@picker", icons.picker)
+        .replace("@origin", "https://vampiric-web.voxel-north-technologies-inc.workers.dev")
+}

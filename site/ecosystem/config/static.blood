@@ -1,0 +1,6 @@
+namespace ecosystem.site
+
+// vamp:static directory
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.SystemFs } { ecosystem.export_site()? }
+}

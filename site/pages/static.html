@@ -1,0 +1,17 @@
+<p class="lede">Build two pages from typed Blood views. Deploy the resulting files to any static host. You can keep the views if you decide to add a database and a server later.</p>
+<h2>Generate a site</h2>
+<p>First <a href="/docs/conventions/#create">build the CLI</a>. Set <code>VAMP_WEB</code> to the absolute path to the framework’s <code>web</code> package. In a terminal, <code>vamp new coast</code> lets you choose the static site and HTML options. These flags make the same choices in a script.</p>
+<div class="editor"><div class="filebar">@icon(terminal) From the framework folder @copy</div><pre><code data-lang="shell">export VAMP_WEB="$PWD/web"
+cd ../..
+vamp new coast --static
+cd coast
+vamp test
+vamp build</code></pre></div>
+<h2>Edit the pages</h2>
+<p>Open <code>app/views/pages.blood</code>. Each item in <code data-lang="blood">site_pages()</code> supplies a URL and content to <code data-lang="blood">render_site_page</code>. The static exporter and the server use the same view. Edit the CSS in <code>public/assets/vamp.css</code> for an immediate styling change. Keep changes in the source recipe under <code>app/assets</code> if you recompile Tailwind. The starter already ships compiled Tailwind and daisyUI styles.</p>
+<p>Static pages work as HTML and CSS by default. Use <code>--wasm</code> when creating the site to include the example Blood browser module. Run <code>vamp doctor --browser</code> to check your toolchain. A host must connect that module to browser events for interactive behavior.</p>
+<h2>Deploy to Cloudflare</h2>
+<p>Run <code>vamp build --release</code>. Upload just <code>dist/</code> to a static host such as <a href="https://developers.cloudflare.com/pages/get-started/direct-upload/">Cloudflare Pages</a>. Visit <code>/</code> and <code>/about/</code> and check the stylesheet. Keep source files, secrets and local data out of the upload. Change a source file and rebuild to update the site.</p>
+<h2>Move to full stack</h2>
+<p>Remove <code>config/static.blood</code> from the project when you want <code>vamp build</code> to produce a server executable. Run <code>vamp db prepare</code> and <code>vamp server</code>. Your pages and routes are already there. Then <a href="/docs/conventions/#create">add a resource</a> and deploy the executable on a server.</p>
+<p>For a larger example, see <a href="https://github.com/maplepreneur/vampiric.dev/tree/main/site/ecosystem">this site’s Blood exporter</a>. It builds the extension directory, documentation, icons and benchmark pages in one pass. <a href="/doctrine/">Read the principles behind these defaults.</a></p>
