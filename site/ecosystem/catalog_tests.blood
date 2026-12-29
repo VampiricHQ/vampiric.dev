@@ -13,6 +13,8 @@ test "one catalog entry produces a directory link and a matching package guide" 
         let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
         assert validate(items).is_empty()
         let list = directory(items)
+        assert list.contains("vamp add postgres") && list.contains("sql.pg")
+        assert !list.contains("/ecosystem/postgres/")
         for item in items {
             assert list.contains("href=\"/ecosystem/${item.name}/\"")
             let page = guide(item, items)
