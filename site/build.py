@@ -69,9 +69,9 @@ def page(title, desc, main, current=''):
 <a class="skip" href="#content">Skip to content</a>
 <header><div class="wrap bar">{logo}
 <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">{icon('menu')}</button>
-<nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Icons','/icons/')}{nav('Roadmap','/roadmap/')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
+<nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Icons','/icons/')}{nav('Roadmap','/roadmap/')}{nav('About','/about/')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
 <main id="content">{main}</main>
-<footer><div class="wrap">{logo}<a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a></div></footer>
+<footer><div class="wrap">{logo}<a href="/about/">About</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a></div></footer>
 </body></html>"""
 
 def copybutton(label='Copy code'):
@@ -105,6 +105,7 @@ icons = fragment('icons').replace('@sampler', sampler).replace('@package', libra
 icons = icons.replace('@origin', 'https://vampiric-web.voxel-north-technologies-inc.workers.dev')
 write('icons/index.html', page('Vampiric Icons', f'Search {count:,} icons. Copy HTML, download SVGs or install with npm.', icons, 'Icons'))
 write('brand/index.html', page('Brand guide · Vampiric', 'Find icons, download the kit and explore the visual identity.', fragment('brand')))
+write('about/index.html', page('About · Vampiric', 'Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur.', fragment('about'), 'About'))
 write('roadmap/index.html', page('Roadmap · Vampiric', 'See what you can build today, which tests passed and what remains experimental.', fragment('roadmap'), 'Roadmap'))
 
 cells, _ = load_data(root)

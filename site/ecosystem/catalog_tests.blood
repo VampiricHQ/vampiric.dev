@@ -157,3 +157,18 @@ test "standalone layout publishes the directory and guides without a homepage or
         }
     }
 }
+
+test "the LLM guide shows the hosted service and a provider switch only for the CLI starter" {
+    let item = sample()
+    item.name = "llm"
+    item.owner = "maplepreneur"
+    item.cli = true
+    let page = guide(item, [item.clone()])
+    assert page.contains("Draft a support reply")
+    assert page.contains("extension_hosted_chat([") && page.contains("reply.content")
+    assert page.contains(r#"<code data-lang="blood">priv fn draft_reply(ticket: str) -&gt; str"#)
+    assert page.contains(".OpenAI") && page.contains(".Anthropic") && page.contains("vamp_llm.chat_using")
+    assert page.contains("vamp_llm/blob/v1.2.3/adapter_tests.blood")
+    item.cli = false
+    assert !guide(item, [item.clone()]).contains("extension_hosted_chat")
+}

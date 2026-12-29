@@ -163,19 +163,19 @@
   },
   {
     "name": "llm",
-    "title": "Ollama chat",
+    "title": "LLM chat",
     "category": "Integrations",
     "owner": "maplepreneur",
     "cli": true,
-    "version": "v0.0.1",
-    "summary": "Send a typed text conversation to a loopback Ollama daemon and receive one complete reply.",
-    "use_case": "Draft a short event summary from fictional public notes for an editor to review.",
+    "version": "v0.0.2",
+    "summary": "Draft replies, summarize notes or add chat to your app. Send messages to your chosen model provider and get one text reply back.",
+    "use_case": "Add a Draft reply button to a support ticket. When a customer writes “The sign-in page is blank,” your app can suggest “Which browser are you using?” The support agent can edit the draft before sending it.",
     "steps": [
-      "Choose a locally installed model in server configuration. Disable cloud features on the daemon and verify its settings.",
-      "Supply a system instruction and the conversation history for each request. Keep private member data out of prompts.",
-      "Read the returned text as a draft. Let the editor review it before publishing."
+      "In app/services/vamp_llm.blood, replace the example endpoint and model with your provider’s full HTTPS URL and model ID. Choose OpenAI for Chat Completions or a compatible API, or Anthropic for Messages.",
+      "Declare the name VAMP_SECRET_LLM in config/credentials.json and put its value in your server’s secret store. The provider receives every message you include.",
+      "Provide the HTTP client and server secrets, then call draft_reply with the ticket text. Put the reply in an editable field. Your app decides what to save and when to send it."
     ],
-    "check": "Use a stub client to verify the requested model, message order and response handling. A loopback URL alone cannot guarantee local processing.",
+    "check": "Use an HTTP stub with a fictional ticket and a dummy key. Check that one click makes one request, fills in the draft and sends nothing to the customer. A provider timeout should leave the original ticket intact.",
     "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
     "allow_ffi": false
   },

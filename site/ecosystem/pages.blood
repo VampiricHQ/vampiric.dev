@@ -8,10 +8,32 @@ priv fn escape(value: str) -> str {
     value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
 }
 
-priv fn terminal(label: str, code: str) -> str {
+priv fn example(label: str, code: str, language: str) -> str {
     let html = "<div class=\"editor\"><div class=\"filebar\"><span class=\"dots\" aria-hidden=\"true\"><i></i><i></i><i></i></span>$label"
-    html.push(r#"<button class="copy" aria-label="Copy commands" title="Copy commands"><svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite"></span></button></div>"#)
-    html.push("<pre tabindex=\"0\"><code>${escape(code)}</code></pre></div>")
+    html.push(r#"<button class="copy" aria-label="Copy code" title="Copy code"><svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite"></span></button></div>"#)
+    html.push("<pre tabindex=\"0\"><code data-lang=\"$language\">${escape(code)}</code></pre></div>")
+    html
+}
+
+priv fn terminal(label: str, code: str) -> str {
+    example(label, code, "shell")
+}
+
+priv fn draft_example(repo: str, item: Extension) -> str {
+    let code = r#"priv fn draft_reply(ticket: str) -> str
+    needs { http.Client, vamp_web.Secrets }
+    fails { vamp_llm.ChatError } {
+    let reply = extension_hosted_chat([
+        .{ role: .System, content: "Draft a short reply. Ask for any missing details." },
+        .{ role: .User, content: ticket.clone() },
+    ])?
+    reply.content
+}"#
+    let html = "<h2>Draft a support reply</h2><p>Add this function below the generated service in <code>app/services/vamp_llm.blood</code>. It takes the ticket text and returns a draft for the agent to review.</p>"
+    html.push(example("Draft reply · Blood", code, "blood"))
+    html.push("<h2>Switch providers</h2><p>The same draft function works with both built-in protocols. In the service, change the protocol, endpoint and model together, then update the server key. The package handles authentication and translates the response into the same message type.</p>")
+    html.push("<ul><li><code data-lang=\"blood\">.OpenAI</code> supports Chat Completions and compatible gateways.</li><li><code data-lang=\"blood\">.Anthropic</code> supports the Messages API.</li><li>For another JSON API, implement <a href=\"https://github.com/maplepreneur/vamp_llm/blob/${item.version}/adapter_tests.blood\">a custom adapter</a> and call <code data-lang=\"blood\">vamp_llm.chat_using</code>.</li><li>For local Ollama, use <code data-lang=\"blood\">extension_chat</code> with an injected HTTP client or call <code data-lang=\"blood\">vamp_llm.loopback_chat</code> for a trusted local daemon. Disable its cloud features to keep prompts local.</li></ul>")
+    html.push("<p>These calls return text in one response. Streaming, tool calls and images are outside this API. Try the <a href=\"https://github.com/maplepreneur/vampiric-web/blob/main/extensions/README.md#try-chat-offline\">offline test</a> or see the <a href=\"$repo#draft-a-support-reply\">standalone package example</a>.</p>")
     html
 }
 
@@ -101,7 +123,9 @@ priv fn guide(item: Extension, items: Vec<Extension>) -> str {
     }
     html.push("<h2>In your app</h2><p class=\"lede\">${escape(item.use_case)}</p><ol>")
     for step in item.steps { html.push("<li>${escape(step)}</li>") }
-    html.push("</ol><h2>Verify the result</h2><p>${escape(item.check)}</p>")
+    html.push("</ol>")
+    if item.name == "llm" && item.cli { html.push(draft_example(repo, item)) }
+    html.push("<h2>Verify the result</h2><p>${escape(item.check)}</p>")
     html.push(terminal("Check your app", "vamp check\nvamp test"))
     html.push("<p>Review and commit <code>package.blood</code> and <code>package.lock</code> together.</p>")
     html.push("<a class=\"next\" href=\"/ecosystem/\">Browse all extensions $ARROW</a></article></div>")
