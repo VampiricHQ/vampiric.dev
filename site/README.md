@@ -49,3 +49,11 @@ The staged directory contains only public files. The existing optional checker c
 ## Artwork
 
 [The castle](art/castle.png) is drawn on a 520 × 320 grid. Regenerate it with `uv run site/art/castle.py`. The [headline](art/headline.svg) uses a local installation of Dank Mono. Run `rsvg-convert -w 2040 site/art/headline.svg -o site/art/headline.png` after editing. The site serves the rendered headline and wordmark. Other text uses Dank Mono where installed and falls back to a system monospace. Keep font binaries out of the repository.
+
+## Refresh the Team page
+
+Add core members as articles in [team.html](pages/team.html), each with a title and an SVG in `site/assets/`. On pushes to `main`, each repository runs the [shared workflow](../.github/workflows/team.yml) and writes only its own `leaderboard.json` to a separate `leaderboard` branch. Land the website workflow first, then the caller in `vampiric-web`. Both repositories need GitHub Actions enabled and the workflow must be able to write that branch. No cross-repository write token is needed. Use **Run workflow** on `main` in either repository to refresh its feed manually.
+
+Once the Team page is deployed, it combines both public feeds on page load. GitHub can cache updates for several minutes. If either feed is unavailable, or JavaScript is disabled, the saved snapshot stays visible. To update that fallback, run `python tools/team.py` from the repository root with both full checkouts on the branches you want to credit. Commit [credits.html](pages/credits.html) and new GitHub avatar PNGs. Builds use these saved files offline. The script downloads missing avatars only. The workflow resolves unfamiliar emails via GitHub commit metadata. If GitHub cannot identify an author, confirm their username in `HANDLES` and rerun the affected workflow. For local refreshes, map unrecognized authors in `HANDLES` and save a PNG manually if GitHub serves another format.
+
+The contributor list uses non-merge commit authors from both repositories, including documentation contributors. Rankings sum Git additions by author date for source files in the website’s `site/` and the framework’s `framework/`. This avoids counting the website twice after it moved. Daily bars share a scale across active days.

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>Count Canada</title>
+  <defs>
+    <linearGradient id="moon" x2="0" y2="1">
+      <stop stop-color="#ffe7ca"/><stop offset="1" stop-color="#ff80b3"/>
+    </linearGradient>
+    <path id="star" d="M0-12 3-3 10 0 3 3 0 12-3 3-10 0-3-3Z"/>
+  </defs>
+  <circle cx="128" cy="122" r="108" fill="none" stroke="#a788e1" stroke-width="2"/>
+  <circle cx="128" cy="122" r="98" fill="url(#moon)"/>
+  <g fill="#fff3d7">
+    <use href="#star" x="22" y="74"/><use href="#star" x="232" y="99"/>
+    <use href="#star" x="157" y="17"/>
+  </g>
+  <g stroke="#171324" stroke-width="7" stroke-linejoin="round">
+    <path fill="#423365" d="M128 246Q85 241 46 209L65 192 20 136Q128 177 236 136L191 192 210 209Q171 241 128 246Z"/>
+    <path fill="#d63b67" d="M20 136 128 216 236 136Q128 169 20 136Z"/>
+    <path fill="#514074" d="M62 116Q38 90 50 36Q80 44 98 75Q128 66 158 75Q176 44 206 36Q218 90 194 116C217 211 39 211 62 116Z"/>
+  </g>
+  <path fill="#ff88b5" d="M64 97Q55 80 60 54L85 80ZM192 97Q201 80 196 54L171 80Z"/>
+  <path fill="#e6d7ff" d="M128 119C44 42 47 180 128 176C209 180 212 42 128 119Z"/>
+  <path fill="#291e40" d="M108 141Q128 150 148 141Q128 175 108 141Z"/>
+  <path fill="white" d="M112 144 118 158 122 146ZM144 144 138 158 134 146Z"/>
+  <g fill="#211930"><circle cx="96" cy="125" r="10"/><circle cx="160" cy="125" r="10"/><path d="M120 131Q128 127 136 131L128 138Z"/></g>
+  <g fill="white"><circle cx="93" cy="121" r="3"/><circle cx="157" cy="121" r="3"/></g>
+  <path fill="#ff4967" stroke="#ffe4b4" stroke-width="3" stroke-linejoin="round" d="M128 172 135 186 143 182 139 203 152 191 154 198 166 196 162 208 167 211 146 226 149 232 131 229 132 241H124L125 229 107 232 110 226 89 211 94 208 90 196 102 198 104 191 117 203 113 182 121 186Z"/>
+</svg>

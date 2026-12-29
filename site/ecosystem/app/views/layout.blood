@@ -80,6 +80,7 @@ priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
     links.push(nav("Benchmarks", "/benchmarks/", current == "Benchmarks"))
     links.push(nav("Icons", "/icons/", current == "Icons"))
     links.push(nav("Roadmap", "/roadmap/", current == "Roadmap"))
+    links.push(nav("Team", "/team/", current == "Team"))
     links.push(nav("About", "/about/", current == "About"))
     let heading = escape(meta.title)
     let intro = escape(meta.description)

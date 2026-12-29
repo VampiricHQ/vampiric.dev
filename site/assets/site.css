@@ -35,7 +35,7 @@ header { position:relative; z-index:3; border-bottom:1px solid #ffffff12; backgr
 .bar { height:84px; justify-content:space-between }
 .logo, .logo img { width:155px; max-width:100%; height:auto }
 .logo { line-height:1 }
-.bar nav { gap:clamp(16px,2vw,34px) }
+.bar nav { gap:clamp(14px,1.65vw,28px) }
 .bar nav a,footer a { font-size:15px; text-decoration:none; color:#dad5e6 }
 .bar nav a:hover,.bar nav a[aria-current],footer a:hover { color:var(--pink) }
 .github { gap:9px; padding:8px 15px; border:1px solid #524b63; border-radius:8px }
@@ -473,8 +473,8 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 }
 
 /* Ecosystem directory and package guides */
-@media (min-width:901px) and (max-width:1170px) {
-  .bar nav { gap:clamp(12px,1.6vw,18px) }
+@media (min-width:981px) and (max-width:1170px) {
+  .bar nav { gap:clamp(10px,1.2vw,14px) }
   .bar .logo { width:160px }
   .bar .github { padding-inline:10px }
 }
@@ -697,4 +697,31 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 @media(max-width:480px) {
   .founder-links a { font-size:14px; gap:6px }
   .founder-links img { width:19px; height:19px }
+}
+
+/* Team */
+.team { max-width:920px; padding-block:clamp(42px,6vw,80px) 100px }
+.team h1 { margin:14px 0 36px }
+.team p { color:var(--muted); margin:12px 0 18px; max-width:70ch }
+.councillor { display:flex; align-items:center; gap:clamp(24px,5vw,68px); padding:clamp(22px,4vw,48px); background:linear-gradient(120deg,#392850,var(--surface) 62%); border:1px solid #524366; border-radius:18px }
+.councillor + .councillor { margin-top:20px }
+.councillor h2 { margin:8px 0 }
+.councillor a img { vertical-align:middle; margin-right:5px }
+.team section h2 { margin-top:52px }
+.contributors,.contributors a { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+.contributors img { border-radius:50% }
+.team h3 { margin:24px 0 12px; font-size:18px }
+.ranking { padding:0; counter-reset:rank }
+.ranking li { display:flex; align-items:center; gap:16px; padding:14px 0; border-top:1px solid var(--line); font-variant-numeric:tabular-nums }
+.ranking li::before { counter-increment:rank; content:counter(rank); color:var(--pink) }
+.ranking a { overflow-wrap:anywhere }
+.ranking meter { flex:1; min-width:30px; appearance:none; background:var(--line); height:8px; border-radius:8px }
+.ranking meter::-webkit-meter-bar { background:transparent; border:0 }
+.ranking meter::-webkit-meter-optimum-value { background:var(--pink); border-radius:8px }
+.ranking meter::-moz-meter-bar { background:var(--pink); border-radius:8px }
+.team summary { color:var(--accent); cursor:pointer; padding:14px 0 }
+@media(max-width:680px) {
+  .councillor { flex-direction:column }
+  .councillor > img { width:166px; height:auto }
+  .ranking li { gap:8px; font-size:14px }
 }

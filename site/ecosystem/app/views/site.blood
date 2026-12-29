@@ -35,6 +35,8 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
     publish(out, "icons/", layout(.{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?, "Icons")?)?
     let brand = fragment("brand")?.replace("@count", kit.count).replace("@picker", kit.picker)
     publish(out, "brand/", layout(.{ title: "Brand guide · Vampiric", description: "Find icons, download the kit and explore the visual identity." }, brand)?)?
+    let team = fragment("team")?.replace("@credits", fragment("credits")?)
+    publish(out, "team/", layout(.{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team, "Team")?)?
     publish(out, "about/", layout(.{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?, "About")?)?
     publish(out, "roadmap/", layout(.{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?, "Roadmap")?)?
     publish(out, "doctrine/", layout(.{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?)?

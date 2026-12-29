@@ -1,0 +1,68 @@
+name: Update team leaderboard
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: team-leaderboard
+  cancel-in-progress: false
+
+jobs:
+  count:
+    if: github.repository_owner == 'maplepreneur' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+          path: source
+      - uses: actions/checkout@v4
+        with:
+          repository: maplepreneur/vampiric.dev
+          ref: main
+          persist-credentials: false
+          path: website
+          sparse-checkout: tools
+      - run: python3 website/tools/team.py --feed "$GITHUB_REPOSITORY" source > leaderboard.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: team-feed
+          path: leaderboard.json
+          retention-days: 1
+
+  publish:
+    needs: count
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: .github
+      - name: Prepare data branch
+        run: |
+          if git ls-remote --exit-code --heads origin leaderboard; then
+            git fetch --depth=1 origin refs/heads/leaderboard
+            git switch -c leaderboard FETCH_HEAD
+          else
+            git switch --orphan leaderboard
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: team-feed
+      - name: Publish only changed totals
+        run: |
+          git add -- leaderboard.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh team leaderboard'
+            git push origin HEAD:refs/heads/leaderboard
+          fi
