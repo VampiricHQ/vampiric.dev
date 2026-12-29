@@ -5,6 +5,7 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 - [Explore the benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).
 - [Reproduce the HTTP sweep](benchmarks/http/README.md) with the seven server implementations and the Blood harness.
 - [Build and deploy the site](site/README.md) or [open the offline demo](demo/README.md).
+- [Explore the extension catalog](site/ecosystem/catalog.json), [submit an extension](site/ecosystem/README.md) or [use the agent skill](skills/vampiric-extension/SKILL.md).
 - [Review the search experiment](benchmarks/search/README.md).
 
 ## Verify the saved runs

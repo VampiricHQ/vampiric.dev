@@ -1,0 +1,109 @@
+namespace ecosystem
+
+priv const SOURCE: str = "https://github.com/maplepreneur/vampiric.dev"
+priv const SKILL: str = "https://github.com/maplepreneur/vampiric.dev/blob/main/skills/vampiric-extension/SKILL.md"
+priv const ARROW: str = r#"<svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>"#
+
+priv fn escape(value: str) -> str {
+    value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;")
+}
+
+priv fn terminal(label: str, code: str) -> str {
+    let html = "<div class=\"editor\"><div class=\"filebar\"><span class=\"dots\" aria-hidden=\"true\"><i></i><i></i><i></i></span>$label"
+    html.push(r#"<button class="copy" aria-label="Copy commands" title="Copy commands"><svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite"></span></button></div>"#)
+    html.push("<pre tabindex=\"0\"><code>${escape(code)}</code></pre></div>")
+    html
+}
+
+priv fn has_category(items: Vec<Extension>, category: str) -> bool {
+    for item in items { if item.category == category { return true } }
+    false
+}
+
+priv fn links(items: Vec<Extension>, current: str) -> str {
+    let html = "<nav aria-label=\"Extensions\">"
+    for category in categories() {
+        if !has_category(items, category) { continue }
+        html.push("<strong>$category</strong>")
+        for item in items {
+            if item.category != category { continue }
+            let active = if item.name == current { " aria-current=\"page\"" } else { "" }
+            html.push("<a href=\"/ecosystem/${item.name}/\"$active>${escape(item.title)}</a>")
+        }
+    }
+    html.push("</nav>")
+    html
+}
+
+priv fn contribute() -> str {
+    let html = "<section class=\"eco-contribute\" id=\"contribute\"><div><div class=\"eyebrow\">Community</div>"
+    html.push("<h2>List your extension</h2><p>Start with a job the catalog doesn’t cover. If an extension already does most of it, propose the change in that repository.</p>")
+    html.push("<a class=\"text-link\" href=\"$SKILL\">Open the agent skill $ARROW</a></div>")
+    html.push("<ol><li><strong>Publish a tagged Blood package.</strong> Include a license, an install command, a working example, tests and a reason for each capability.</li>")
+    html.push("<li><strong>Add one entry to <a href=\"$SOURCE/edit/main/site/ecosystem/catalog.json\">catalog.json</a>.</strong> Copy an entry, remove its <code>cli</code> field and describe a use case, three steps and one way to verify the result.</li>")
+    html.push("<li><strong>Open a pull request.</strong> Include the tagged source and test results. Reviewers check for overlap, inspect permissions and try the release in a fresh app.</li></ol>")
+    html.push("<a class=\"text-link\" href=\"$SOURCE/blob/main/site/ecosystem/README.md\">Read the review checklist $ARROW</a></section>")
+    html
+}
+
+priv fn directory(items: Vec<Extension>) -> str {
+    let html = "<div class=\"wrap eco\"><div class=\"eco-head\"><div><div class=\"status\">Blood 0.0.24 · Pre-release</div>"
+    html.push("<h1>Ecosystem</h1><p class=\"lede\">Explore ${items.len()} extensions for Vampiric. Choose a package to see its installation steps and a way to test it in your app.</p></div>")
+    let preview = "vamp docs extensions"
+    for item in items {
+        if item.name == "stripe" && item.cli {
+            preview.push("\nvamp docs stripe\nvamp add stripe --dry-run --json")
+        }
+    }
+    html.push(terminal("Preview from your app", preview))
+    html.push("</div><nav class=\"eco-jump\" aria-label=\"Jump to section\">")
+    for category in categories() {
+        if has_category(items, category) { html.push("<a href=\"#${std.text.ascii_lower_str(category)}\">$category</a>") }
+    }
+    html.push("<a href=\"#contribute\">List your extension $ARROW</a></nav>")
+    for category in categories() {
+        if !has_category(items, category) { continue }
+        let id = std.text.ascii_lower_str(category)
+        html.push("<section class=\"eco-group\" aria-labelledby=\"$id\"><h2 id=\"$id\">$category</h2><div class=\"eco-list\">")
+        for item in items {
+            if item.category != category { continue }
+            html.push("<a href=\"/ecosystem/${item.name}/\"><div><h3>${escape(item.title)}</h3><code>vamp_${item.name}</code></div>")
+            html.push("<p>${escape(item.summary)}</p><span>${item.version}</span>$ARROW</a>")
+        }
+        html.push("</div></section>")
+    }
+    html.push(contribute())
+    html.push("</div>")
+    html
+}
+
+priv fn guide(item: Extension, items: Vec<Extension>) -> str {
+    let repo = "https://github.com/${item.owner}/vamp_${item.name}/tree/${item.version}"
+    let html = "<div class=\"wrap docs eco-guide\"><aside><a class=\"text-link\" href=\"/ecosystem/\">← All extensions</a>"
+    html.push(links(items, item.name))
+    html.push("</aside><article><div class=\"eyebrow\">${item.category} · ${item.version}</div><h1>${escape(item.title)}</h1>")
+    html.push("<p class=\"lede\">${escape(item.summary)}</p><a class=\"text-link\" href=\"$repo\">${item.owner}/vamp_${item.name} $ARROW</a>")
+    html.push("<h2>Install</h2><p>Run from a generated app with Blood 0.0.24.")
+    if item.caps.is_empty() { html.push(" This package requests no Blood host capabilities.") }
+    else { html.push(" Requested capabilities include <code>${std.text.join(item.caps, ", ")}</code>.") }
+    if item.allow_ffi {
+        html.push(" Review the <strong>native FFI bindings</strong> before installation.")
+        if item.name == "auth" && item.owner == "maplepreneur" { html.push(" Install Botan 3 first.") }
+    }
+    html.push("</p>")
+    if item.cli {
+        html.push(terminal("Preview changes", "vamp docs ${item.name}\nvamp add ${item.name} --dry-run --json"))
+        html.push("<p>Review the proposed changes before applying them.</p>")
+        html.push(terminal("Install in your app", "vamp add ${item.name}"))
+        html.push("<details><summary>Install only the Blood package</summary><p>This command skips any app setup provided by <code>vamp add</code>.</p>${terminal("Blood CLI", install(item))}</details>")
+    } else {
+        html.push(terminal("Blood CLI", install(item)))
+    }
+    html.push("<h2>In your app</h2><p class=\"lede\">${escape(item.use_case)}</p><ol>")
+    for step in item.steps { html.push("<li>${escape(step)}</li>") }
+    html.push("</ol><h2>Verify the result</h2><p>${escape(item.check)}</p>")
+    html.push(terminal("Check your app", "vamp check\nvamp test"))
+    html.push("<p>Review and commit <code>package.blood</code> and <code>package.lock</code> together.</p>")
+    html.push("<a class=\"next\" href=\"/ecosystem/\">Browse all extensions $ARROW</a></article></div>")
+    html
+}

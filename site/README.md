@@ -2,13 +2,19 @@
 
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
-Edit the fragments in `site/pages/`. The shared navigation, layout and page list are in [build.py](build.py). The language comparison is built from [WHY-BLOOD.md](../WHY-BLOOD.md). The example source, brand assets and journal demo come from snapshots of the framework repository in this checkout.
+The [Blood builder](ecosystem/main.blood) generates the Ecosystem directory and one guide per entry in [catalog.json](ecosystem/catalog.json). Follow the [extension contribution guide](ecosystem/README.md) to list a package.
 
-From the repository root with Python 3.10 or newer, build the static files.
+From the repository root, build the directory offline with Blood 0.0.24.
 
 ```sh
-python3 site/build.py
+(cd site/ecosystem && blood run)
 ```
+
+Open `/ecosystem/` in the static output. A clean checkout uses the [standalone layout](ecosystem/layout.html). If the other site pages already exist in `_site/`, the Blood builder reuses their layout and adds Ecosystem to the main navigation.
+
+## Other pages
+
+Edit the other fragments in `site/pages/`. The original layout and page list are in [build.py](build.py). This separate legacy renderer uses Python 3.10+ and replaces `_site/`. For a combined build, run that renderer first and the Blood builder last. The language comparison is built from [WHY-BLOOD.md](../WHY-BLOOD.md). The example source, brand assets and journal demo come from snapshots of the framework repository in this checkout.
 
 Serve the resulting `_site/` directory from the root of a local static web server (the site uses root-relative `/assets/...` URLs). Check the mobile menu, both post states, copy buttons, documentation links and demo. The benchmarks page renders its KPIs, interactive bar groups, SVG curves and tables from `benchmarks/http/results/summary.csv` and `latest.json` via `bench_data.py`, and copies the standalone report and CSV/JSON evidence under `_site/benchmarks/`. Its charts animate with CSS (radio-driven endpoint and concurrency switches need no scripts) and respect `prefers-reduced-motion`. The model leaderboard deliberately contains no results until matched live-model runs exist.
 
@@ -19,6 +25,7 @@ The preview uses the static-assets Worker named `vampiric-web`. The production d
 ```sh
 cf whoami
 python3 site/build.py
+(cd site/ecosystem && blood run)
 stage=$(mktemp -d)/vampiric-web
 mkdir "$stage"
 cp -R _site "$stage/"

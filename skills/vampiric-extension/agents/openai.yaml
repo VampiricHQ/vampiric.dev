@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vampiric Extensions"
+  short_description: "Build, test and list reusable Blood packages"
+  default_prompt: "Use $vampiric-extension to build or review a Vampiric package and prepare its ecosystem entry."

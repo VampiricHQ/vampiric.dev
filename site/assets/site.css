@@ -488,3 +488,65 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
   .blab-dot { transform:none !important }
   .bbar-fill { transform:none !important }
 }
+
+/* Ecosystem directory and package guides */
+@media (min-width:901px) and (max-width:1170px) {
+  .bar nav { gap:clamp(12px,1.6vw,18px) }
+  .bar .logo { width:160px }
+  .bar .github { padding-inline:10px }
+}
+.eco { padding-block:clamp(44px,6.2vw,88px) 84px; overflow-wrap:anywhere }
+.eco-head,.eco-contribute { display:grid; grid-template-columns:minmax(0,1.14fr) minmax(0,1fr); gap:clamp(36px,7vw,110px); align-items:center }
+.eco-head h1 { margin:16px 0 20px }
+.eco .editor pre,.eco-guide .editor pre { white-space:pre-wrap; overflow-wrap:anywhere }
+.eco-jump { margin-top:46px; border-block:1px solid var(--line); display:flex; align-items:center; flex-wrap:wrap; gap:6px 30px; padding-block:14px }
+.eco-jump a { font-size:15px; color:var(--muted); text-decoration:none; padding-block:6px }
+.eco-jump a:last-child { margin-left:auto; color:var(--pink) }
+.eco-jump a:hover { color:var(--vw-paper); text-decoration:underline }
+.eco-group { --mark:var(--pink); margin-top:clamp(44px,5vw,72px) }
+.eco-group:has(#data) { --mark:var(--vw-cyan) }
+.eco-group:has(#integrations) { --mark:var(--vw-mint) }
+.eco-group:has(#publishing) { --mark:var(--accent) }
+.eco-group h2 { display:flex; align-items:center; gap:14px; font-size:clamp(26px,2.75vw,34px); margin:0 0 23px 3px }
+.eco-group h2::before { content:""; width:11px; height:11px; background:var(--mark); transform:rotate(45deg) }
+.eco-list { border-top:1px solid var(--line) }
+.eco-list a { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,2fr) auto auto; gap:clamp(18px,3vw,48px); align-items:center; padding:24px 15px; border-bottom:1px solid var(--line); text-decoration:none; color:var(--vw-paper) }
+.eco-list h3 { margin-bottom:5px; font-size:clamp(19px,1.8vw,23px) }
+.eco-list code,.eco-list .icon { color:var(--mark) }
+.eco-list span,.eco-list code { font-size:14px }
+.eco-list span,.eco-list p,.eco-contribute p,.eco-contribute li { color:var(--muted) }
+.eco-list p { text-wrap:pretty }
+.eco-list a:is(:hover,:focus-visible) { background:var(--surface) }
+.eco-list a:is(:hover,:focus-visible) h3 { color:var(--mark) }
+.eco-contribute { align-items:start; grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:20px clamp(38px,7vw,112px); margin-top:70px; padding:clamp(24px,4vw,54px); background:var(--surface); border-radius:13px }
+.eco-contribute h2 { margin:15px 0 20px }
+.eco-contribute p { margin-bottom:18px }
+.eco-contribute ol { padding-left:26px }
+.eco-contribute li+li { margin-top:16px }
+.eco-contribute li::marker { color:var(--pink) }
+.eco-contribute>a { grid-column:2 }
+.eco-guide aside { position:static }
+.eco-guide aside .text-link { padding:0; color:var(--accent) }
+.eco-guide aside strong { margin:20px 0 4px 12px; color:var(--pink); font-size:13px; letter-spacing:.09em; text-transform:uppercase }
+.eco-guide aside a { overflow-wrap:anywhere; padding-block:7px }
+.eco-guide summary { cursor:pointer; color:var(--accent); font-size:15px }
+.eco-guide summary:hover { color:var(--pink) }
+.eco-guide summary:focus-visible { outline:3px solid var(--vw-cyan); outline-offset:5px }
+.eco-guide .copy span,.eco .copy span { background:#242130 }
+@media (max-width:900px) {
+  .eco-head { grid-template-columns:minmax(0,1fr); gap:26px }
+  .eco-head .editor { max-width:100% }
+  .eco-guide aside nav { display:none }
+  .eco-jump { gap:4px 22px; margin-top:32px }
+  .eco-jump a:last-child { margin-left:0 }
+  .eco-list a { padding-inline:6px }
+}
+@media (max-width:750px) {
+  .eco-contribute { grid-template-columns:minmax(0,1fr); margin-top:45px; gap:25px }
+  .eco-contribute>a { grid-column:1 }
+  .eco-list a { grid-template-columns:minmax(0,1fr) auto auto; padding:21px 3px; gap:10px 14px }
+  .eco-list p { grid-area:2 / 1 / 3 / -1; font-size:15px }
+  .eco-list span,.eco-list code { font-size:13px }
+  .eco-list .icon { width:17px }
+  .eco-group h2 { margin-bottom:15px }
+}

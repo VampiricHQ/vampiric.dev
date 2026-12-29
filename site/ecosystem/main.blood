@@ -1,0 +1,104 @@
+namespace ecosystem
+
+priv const OUT: str = "../../_site"
+priv const NAV: str = "<a href=\"/ecosystem/\">Ecosystem</a>"
+
+/// Reuse an existing full site's header when those pages are present.
+priv fn add_navigation(html: str) -> str {
+    let linked = html.replace("href=\"$SOURCE/tree/main/site/ecosystem\"", "href=\"/ecosystem/\"")
+    if linked.contains(NAV) || !linked.contains("<nav id=\"menu-links\"") { return linked }
+    let docs = linked.split_once(">Docs</a>") ?? return linked
+    "${docs.before}>Docs</a>$NAV${docs.after}"
+}
+
+priv fn update_navigation(path: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    for entry in std.sys.Fs.list(path)? {
+        let file = "$path/${entry.name}"
+        if entry.kind == .Dir && entry.name != "ecosystem" { update_navigation(file)? }
+        if entry.kind == .File && file.ends_with(".html") {
+            let page = std.sys.Fs.read_text(file)?
+            let updated = add_navigation(page)
+            if page != updated { std.sys.write_text(file, updated)? }
+        }
+    }
+}
+
+/// The homepage has the shared header, scripts and footer with no active menu entry.
+/// Take those pieces once, before inserting any contributor-supplied data.
+priv struct Layout {
+    start: str
+    menu: str
+    end: str
+}
+
+priv fn site_layout(home: str) -> Option<Layout> {
+    let head = home.split_once("<title>") ?? return .None
+    let links = head.after.split_once("<link rel=\"icon\"") ?? return .None
+    let main = links.after.split_once("<main id=\"content\">") ?? return .None
+    let footer = main.after.split_once("</main>") ?? return .None
+    if !main.before.contains(NAV) { return .None }
+    .Some(Layout {
+        start: head.before.clone(),
+        menu: main.before.replace(NAV, "<a href=\"/ecosystem/\" aria-current=\"page\">Ecosystem</a>"),
+        end: footer.after.clone(),
+    })
+}
+
+priv fn page(layout: Layout, title: str, summary: str, body: str) -> str {
+    let name = "${escape(title)} · Vampiric Web"
+    let description = escape(summary)
+    let html = "${layout.start}<title>$name</title>\n"
+    html.push("<meta name=\"description\" content=\"$description\"><meta name=\"theme-color\" content=\"#171521\">\n")
+    html.push("<meta property=\"og:title\" content=\"$name\"><meta property=\"og:description\" content=\"$description\">\n")
+    html.push("<link rel=\"icon\"${layout.menu}<main id=\"content\">$body</main>${layout.end}")
+    html
+}
+
+priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("$path/assets")?
+    for file in ["../assets/site.css", "../assets/site.js", "../../brand/tokens.css",
+                 "../../brand/logo/favicon.svg", "../../brand/logo/wordmark-on-dark.png"] {
+        let name = file.rsplit_once("/") ?? continue
+        std.sys.Fs.write("$path/assets/${name.after}", std.sys.Fs.read(file)?)?
+    }
+}
+
+priv fn build(path: str, items: Vec<Extension>) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let complete = std.sys.Fs.exists("$path/index.html")?
+    if complete { update_navigation(path)? }
+    let source = if complete { "$path/index.html" } else { "layout.html" }
+    let layout = site_layout(std.sys.Fs.read_text(source)?) ?? return false
+    let target = "$path/ecosystem"
+    std.sys.Fs.make_dir_all(target)?
+    let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))
+    std.sys.write_text("$target/index.html", guidebook)?
+    for item in items {
+        let child = "$target/${item.name}"
+        std.sys.Fs.make_dir_all(child)?
+        std.sys.write_text("$child/index.html", page(layout, item.title, item.summary, guide(item, items)))?
+    }
+    true
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let source = std.sys.Fs.read_text("catalog.json")?
+    let items = match (try decode_catalog(source)) {
+        .Ok(rows) => rows,
+        .Err(error) => {
+            std.sys.Stdio.eprintln("catalog.json — ${error.format_in(source)}")
+            return 1
+        }
+    }
+    let problem = validate(items)
+    if !problem.is_empty() {
+        std.sys.Stdio.eprintln("catalog.json — $problem")
+        return 1
+    }
+    copy_assets(OUT)?
+    if !build(OUT, items)? {
+        std.sys.Stdio.eprintln("Expected the shared navigation and main element in the site layout.")
+        return 1
+    }
+    std.sys.Stdio.write_out("Built _site/ecosystem/ and ${items.len()} extension guides.\n")?
+    0
+}

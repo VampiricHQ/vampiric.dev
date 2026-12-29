@@ -1,0 +1,254 @@
+[
+  {
+    "name": "auth",
+    "title": "Authentication & MFA",
+    "category": "Access",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.2",
+    "summary": "Check sign-ins, challenge a second factor and verify single-use backup codes.",
+    "use_case": "Require a second factor before a staff member can manage an organization.",
+    "steps": [
+      "Install Botan 3 on development and build hosts. Review the native bindings before granting FFI access.",
+      "Connect the identity provider to the session controller. Keep sign-in pending until the required factor succeeds.",
+      "Have the account store consume each backup code once. Keep enrollment, storage and resets with your provider."
+    ],
+    "check": "Sign in with a test account. Confirm a password alone cannot open the dashboard when MFA is required, then verify a used backup code fails on the next sign-in.",
+    "caps": [],
+    "allow_ffi": true
+  },
+  {
+    "name": "permissions",
+    "title": "Permissions",
+    "category": "Access",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Define CanCanCan-style rules for actions, tenants and record owners. Explicit denials win.",
+    "use_case": "Allow members to update their own bookings while managers can review the entire organization.",
+    "steps": [
+      "Resolve the current actor and organization from the request session.",
+      "Define read and update rules in an application policy. Start with access denied and add only the grants each role needs.",
+      "Apply the same scope before a collection query and an individual lookup. Recheck permission immediately before each write."
+    ],
+    "check": "Exercise a guest, the owner, a manager and a member of another organization. Confirm the list and detail routes expose the same records to each actor.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "admin",
+    "title": "Admin",
+    "category": "Access",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Register resources and render Active Admin-style lists, detail pages and edit forms.",
+    "use_case": "Give support staff a way to update a member’s display name without exposing billing details.",
+    "steps": [
+      "Register the member resource and list the fields each screen may display.",
+      "Scope the controller query to records the current staff member may access. Pass only the permitted values to the view.",
+      "Select writable fields separately. Validate the session, form token and update policy before saving."
+    ],
+    "check": "Render both read-only and editable views. Submit an undeclared field and verify the stored billing data stays unchanged.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "filters",
+    "title": "Search filters",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Turn Ransack-style search parameters into typed text, boolean and integer values.",
+    "use_case": "Let organizers find published events by name and minimum capacity.",
+    "steps": [
+      "Declare the public field names and the one predicate allowed for each field.",
+      "Pass the controller’s decoded query pairs to vamp_filters.parse so duplicate names remain visible.",
+      "Apply the typed values as bound parameters within the organization’s query. Carry the same filters into pagination links."
+    ],
+    "check": "Try a title, a capacity and both filters together. Verify an unknown field or a duplicate key rejects the request before any query runs.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "pagination",
+    "title": "Pagination",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Page through short lists by number or follow a cursor through a changing feed.",
+    "use_case": "Browse a busy booking history while new reservations arrive.",
+    "steps": [
+      "Give each list its own query parameter and set a maximum page size.",
+      "Scope the query by organization, then order rows by creation time and ID so ties have a stable order.",
+      "Bind the last row’s cursor when loading the next page and render navigation with the current search parameters."
+    ],
+    "check": "Create several bookings with the same timestamp. Insert a newer booking between requests and verify a forward cursor never repeats an existing row.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "throttle",
+    "title": "Request limits",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Share SQLite request counters across workers by action, tenant and opaque subject.",
+    "use_case": "Limit repeated requests for a sign-in email across workers on a single host.",
+    "steps": [
+      "Add the counter migration to the app and configure every worker to use the same SQLite file.",
+      "Choose a limit and interval for the action. Use an opaque subject key and include the tenant in the scope.",
+      "Claim a request before queuing mail. Handle exhausted budgets consistently and schedule pruning for old counters."
+    ],
+    "check": "Split a small budget across two workers. Verify they share one limit and that an unrelated organization keeps its own allowance.",
+    "caps": ["Clock", "Fs", "Stdio"],
+    "allow_ffi": false
+  },
+  {
+    "name": "sqlite",
+    "title": "SQLite multi-writer",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Use the system SQLite library with sql.Db and opt in to the experimental sqliteai/sqlite-multiwriter VFS.",
+    "use_case": "Measure competing booking writes on a local scratch database. Generated apps already use embedded SQLite by default. This opt-in integration uses the system SQLite library and a different approach from Turso MVCC.",
+    "steps": [
+      "Install the system SQLite development library. Build the upstream multiwriter.so and call vamp_sqlite.install with its trusted path before starting workers.",
+      "Use a fresh local scratch database. Select the same mode on every connection, including migration tools. Keep stock SQLite clients off the multi-writer file.",
+      "Run transactions on separate connections. Handle write conflicts explicitly and retry only when the complete operation can safely run again."
+    ],
+    "check": "Compare two writes to separate records with two attempts to reserve the last place. Verify committed data and account for every conflict before comparing timings.",
+    "caps": ["Clock"],
+    "allow_ffi": true
+  },
+  {
+    "name": "stripe",
+    "title": "Stripe",
+    "category": "Integrations",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Try hosted Checkout, customer portals, refunds and signed events in Stripe test mode.",
+    "use_case": "Sell a recurring membership and grant access after a verified payment event.",
+    "steps": [
+      "Use a test key and a stub HTTP client. Map the chosen plan to a known Stripe Price ID on the server.",
+      "Create a Checkout session from an app service and store the matching order and account context.",
+      "Verify the signed webhook body. Check the order, deduplicate the event and enqueue the membership change in one transaction."
+    ],
+    "check": "Replay a signed fixture twice and expect one membership change. Confirm a browser redirect alone never activates access. Keep this adapter in test mode.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false
+  },
+  {
+    "name": "resend",
+    "title": "Resend",
+    "category": "Integrations",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Submit an email to one recipient with a stable delivery key and verify webhook signatures.",
+    "use_case": "Send a booking confirmation even when a worker has to retry the delivery.",
+    "steps": [
+      "Queue the booking ID and a stable delivery key. Keep credentials in the app configuration.",
+      "Recheck the booking and recipient preferences in the worker before submitting the message.",
+      "Reuse the key on retries. Verify the original webhook payload and record each delivery event once."
+    ],
+    "check": "Use fictional addresses and the HTTP stub. Simulate a timeout and check that both attempts send the same key. A live transport and real credentials can send real mail.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false
+  },
+  {
+    "name": "llm",
+    "title": "Ollama chat",
+    "category": "Integrations",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Send a typed text conversation to a loopback Ollama daemon and receive one complete reply.",
+    "use_case": "Draft a short event summary from fictional public notes for an editor to review.",
+    "steps": [
+      "Choose a locally installed model in server configuration. Disable cloud features on the daemon and verify its settings.",
+      "Supply a system instruction and the conversation history for each request. Keep private member data out of prompts.",
+      "Read the returned text as a draft. Let the editor review it before publishing."
+    ],
+    "check": "Use a stub client to verify the requested model, message order and response handling. A loopback URL alone cannot guarantee local processing.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false
+  },
+  {
+    "name": "daisyui",
+    "title": "daisyUI",
+    "category": "Publishing",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Build forms, feedback and data displays with typed HTML helpers and your daisyUI stylesheet.",
+    "use_case": "Give a membership form, its validation feedback and the member list a shared visual language.",
+    "steps": [
+      "Load the app’s compiled daisyUI stylesheet in the layout and include the component classes in your CSS build.",
+      "Render the form in a Blood view with explicit labels and field values supplied by the controller.",
+      "Show feedback near the relevant control and keep validated values available after a failed submission."
+    ],
+    "check": "Submit an invalid value and verify the form remains usable by keyboard. Check the rendered output with the application stylesheet and with CSS disabled.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "markdown",
+    "title": "Markdown",
+    "category": "Publishing",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Render headings, tables, lists and restricted links as typed HTML for a Blood view.",
+    "use_case": "Publish a member handbook with formatted instructions and a schedule table.",
+    "steps": [
+      "Load the guide through the reader’s access policy and pass its title and Markdown body to the view.",
+      "Render the body to an HTML fragment and handle errors before sending the page.",
+      "Use the existing layout for navigation. Raw markup appears as text and images keep only their labels."
+    ],
+    "check": "Render a guide with a table, a permitted link and an HTML tag. Inspect the output to confirm the table survives and the tag is displayed as text.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "calendar",
+    "title": "Calendar",
+    "category": "Publishing",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Export UTC bookings as iCalendar events with stable IDs, revisions and cancellations.",
+    "use_case": "Let a member add a workshop to their calendar and recognize a later reschedule.",
+    "steps": [
+      "Load only the bookings the current member may read. Convert start and end times to UTC.",
+      "Keep one globally unique event ID for the entire booking. Advance the sequence number whenever it changes.",
+      "Reuse the same ID for cancellations and serve the calendar from an authorized download route."
+    ],
+    "check": "Compare an original booking, an update and a cancellation. Verify the event ID stays fixed, the revision advances and cancelled entries omit the location.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
+    "name": "archive",
+    "title": "ZIP archives",
+    "category": "Publishing",
+    "owner": "maplepreneur",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Bundle small UTF-8 documents into a single in-memory ZIP download.",
+    "use_case": "Provide a member with a portable copy of their profile and booking history.",
+    "steps": [
+      "Recheck the requester’s access in the export job and select only fields the member may receive.",
+      "Redact sensitive values and render each document before adding it to the archive. Bound the export size in the app.",
+      "Use predictable file names and check the current session again when serving the download."
+    ],
+    "check": "Open the resulting archive and verify its file names and text. Confirm that a revoked requester cannot download a previously prepared export.",
+    "caps": [],
+    "allow_ffi": false
+  }
+]
