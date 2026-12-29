@@ -189,7 +189,7 @@ def build_bench_sections(root: Path):
   <div class="blab-hero-inner">
     <div class="blab-eyebrow"><span class="blab-live-dot" aria-hidden="true"></span> Benchmark lab · Measured on Blood 0.0.24 · {escape(str(cfg['oha_version']))}</div>
     <h1 id="blab-title">Native speed, <span class="blab-grad-text">measured in the open.</span></h1>
-    <p class="blab-lede">Vampiric’s native server goes head to head with Rust/Axum, Go, Express, Phoenix, Rails and Next.js on identical 27-byte JSON and 128-byte HTML responses. No databases, no TLS — just the HTTP stack, fresh processes and every raw sample published.</p>
+    <p class="blab-lede">How quickly can each server answer the same request? Seven servers returned identical responses, either 27 bytes of JSON or 128 bytes of HTML. This measures server speed without database queries or connection encryption. A full app has more work to do.</p>
     <div class="blab-hero-actions">
       <a class="button primary" href="#performance">Explore the sweep @icon(arrow)</a>
       <a class="button" href="/benchmarks/report/">Open the full report @icon(external)</a>

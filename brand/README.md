@@ -66,3 +66,21 @@ Use the [eight SVGs](icons/) at 24 px. Each has a 24-unit view box, rounded join
 ## Rebuild
 
 Run `python3 tools/art.py` from the repository root with Python 3, `rsvg-convert` and Dank Mono installed. Editable geometry, SVG files and PNG exports are included. This project’s vector artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
+
+## Icon library and motion
+
+[Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/brand.html)
+
+The library adds 24 original Blood and Vampiric symbols to the eight developer icons. The other 2,212 shapes are adapted from lucide-static 1.96.0 with the project's 1.75-unit stroke, lilac linework and pink details. Keep the [Lucide and Feather notices](library/LUCIDE.txt) with those assets. The checked-in JSON pairs search tags with SVG nodes from that release. Names that overlap our own take a lucide- prefix.
+
+Run `python3 site/build.py` to produce the gallery at `/brand/` and the portable kit at `/assets/vampiric.zip`. Search by name or keyword, choose an icon and download either version. Use a static icon for a list or toolbar. Preview motion on selection. The animated files lift or pulse over 2.4 seconds and stay still when reduced motion is requested.
+
+```html
+<a href="/docs/journal/"><img src="/assets/still/night-journal.svg" width="24" height="24" alt=""> Night Journal</a>
+```
+
+Twilight opens the homepage and Midnight opens the gallery. Both use silent 12-second loops derived from the [Omarchy theme](https://github.com/maplepreneur/omarchy-vampiric-theme/tree/main/backgrounds/loops) under its [MIT license](library/SCENES.txt). Keep the scene separate from the copy, offer a pause button, and show the first frame when reduced motion or data saving is on.
+
+## Writing a first visit
+
+Begin with what someone can build. Introduce Night Journal as a sample blog before naming its routes. Explain that a draft disappears from the list and its direct link returns “Not found”. Then show the shared function. Distinguish a simulated browser interaction from running a local server. Attach performance claims to the response sizes and test environment.

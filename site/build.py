@@ -3,6 +3,7 @@ from html import escape
 from pathlib import Path
 from shutil import copyfile, rmtree
 import re
+import library
 import sys
 
 site = Path(__file__).resolve().parent
@@ -13,7 +14,7 @@ out = root / '_site'
 repo = 'https://github.com/maplepreneur/vampiric-web'
 release = 'https://github.com/anomalyco/blood/releases/tag/v0.0.24'
 pages = [
-    ('', 'Getting started', 'Run the three tests with Blood 0.0.24 and see how a draft moves between two reader routes.'),
+    ('', 'Getting started', 'Run the three tests with Blood 0.0.24 and check that a draft stays private.'),
     ('journal', 'Night Journal', 'Follow a post from draft to published and back again in the interactive browser demo.'),
     ('conventions', 'Proposed layout', 'Explore how a scaffold could connect a model, typed HTML views, routes and a migration.'),
     ('contributing', 'Contributing', 'Help shape Vampiric Web by trying the example and reporting where the workflow gets in the way.'),
@@ -65,13 +66,19 @@ def page(title, desc, main, current=''):
 <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">{icon('menu')}</button>
 <nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Roadmap','/#roadmap')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
 <main id="content">{main}</main>
-<footer><div class="wrap">{logo}<a href="/docs/contributing/">Contribute</a><a href="https://github.com/maplepreneur/vampiric.dev/tree/main/brand">Brand guide</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a></div></footer>
+<footer><div class="wrap">{logo}<a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a></div></footer>
 </body></html>"""
 
 def copybutton(label='Copy code'):
     return f'<button class="copy" aria-label="{label}" title="{label}">{icon("copy")}<span aria-live="polite"></span></button>'
 
+def scene(name):
+    return f'''<div class="sky"><video muted loop playsinline preload="none" aria-hidden="true"
+        poster="/assets/{name}.png" data-scene="/assets/{name}.mp4"></video></div>
+        <button class="playback" hidden>Play animation</button>'''
+
 def fill(content):
+    content = re.sub(r'@scene\((twilight|midnight)\)', lambda m: scene(m[1]), content)
     content = content.replace('@taskcopy', copybutton('Copy agent task'))
     return re.sub(r'@icon\(([a-z]+)\)',lambda m:icon(m[1]),content).replace('@copy',copybutton()).replace('@repo',repo).replace('@blood',release)
 
@@ -88,7 +95,13 @@ def highlight(line):
     return ''.join(escape(w) if i%2==0 else f'<span class="{token(w)}">{escape(w)}</span>' for i,w in enumerate(bits))
 
 home=fill((site/'pages/home.html').read_text()).replace('@sample','\n'.join(highlight(line) for line in sample.splitlines()))
-write('index.html',page('Vampiric Web — The agentic-first web framework for Blood','An open-source experiment in Blood. Give a coding agent a bug, run the tests and review the fix. Our goals are fast pages and code builders can maintain.',home,'Overview'))
+write('index.html',page('Vampiric Web — Build web apps with Blood','An open-source experiment in Blood. Give a coding agent a bug, run the tests and review the fix. Our goals are fast pages and code builders can maintain.',home,'Overview'))
+
+count = library.build(out / 'assets')
+copyfile(root/'brand/library/LUCIDE.txt', out/'assets/LUCIDE.txt')
+copyfile(root/'brand/library/SCENES.txt', out/'assets/SCENES.txt')
+brand = fill((site/'pages/brand.html').read_text()).replace('@count', f'{count:,}')
+write('brand/index.html', page('Brand and icons · Vampiric Web', 'Find icons, download the kit and explore the visual identity.', brand))
 
 for i,(slug,title,description) in enumerate(pages):
     links=''
@@ -98,7 +111,7 @@ for i,(slug,title,description) in enumerate(pages):
     content=fill((site/'pages'/((slug or 'start')+'.html')).read_text())
     nxt,name,_=pages[(i+1)%len(pages)]
     main=f"""<div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">{links}</nav><a class="source" href="https://github.com/maplepreneur/vampiric.dev/tree/main/site/pages">Edit on GitHub {icon('external')}</a></aside>
-<article><div class="status">Roadmap verified · Pre-release</div><h1>{title}</h1>{content}
+<article><div class="status">Experimental release</div><h1>{title}</h1>{content}
 <a class="next" href="/docs/{nxt+"/" if nxt else ""}">{name} {icon('arrow')}</a></article></div>"""
     write('docs/'+(slug+'/' if slug else '')+'index.html',page(title+' · Vampiric Web docs',description,main,'Docs'))
 demo = (root/'demo/index.html').read_text()

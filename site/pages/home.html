@@ -1,11 +1,11 @@
 <section class="hero">
-  <div class="sky"><img alt="" src="/assets/castle.png" width="520" height="320" fetchpriority="high"></div>
+  @scene(twilight)
   <div class="wrap intro">
-    <div class="status">Roadmap verified · Pre-release</div>
-    <h1><img src="/assets/headline.png" alt="The agentic-first web framework." width="680" height="178" fetchpriority="high"></h1>
-    <p>We’re building Vampiric in <a href="https://blood-lang.org/">Blood</a> to be great for coding agents, fast for clients and easy for builders to maintain.</p>
+    <div class="status">Vampiric Web · Open-source preview</div>
+    <h1>Build web apps with <em>Blood.</em></h1>
+    <p>Vampiric Web is an experimental framework for the <a href="/why-blood/">Blood programming language</a>. It generates the files for a web app and gives you and your coding agent tests to check each change.</p>
     <div class="actions">
-      <a class="button primary" href="/docs/">@icon(book) Read the docs</a>
+      <a class="button primary" href="/docs/">@icon(book) Get started</a>
       <a class="button" href="/demo/">@icon(play) Try the demo</a>
     </div>
   </div>
@@ -13,19 +13,20 @@
 
 <section class="wrap experiment" aria-labelledby="experiment">
   <div class="explain">
-    <div class="eyebrow">@icon(route) Night Journal</div>
-    <h2 id="experiment">One rule, two routes.</h2>
-    <p>Hiding a draft from the list is easy. What happens if a reader guesses its URL?</p>
-    <p>Switch the post’s status to see how both routes respond. Then give a coding agent the bug and check its fix.</p>
+    <div class="eyebrow"><img src="/assets/still/night-journal.svg" width="24" height="24" alt=""> Night Journal</div>
+    <h2 id="experiment">Can anyone read a draft?</h2>
+    <p>Night Journal is a sample blog. You’ve written a post called “First snow”. A reader can look for it on the blog or open a link straight to the post.</p>
+    <p>Choose <strong>Published</strong> to see what changes. Switch back to <strong>Draft</strong> and even someone with the link should see “Not found”.</p>
     <div class="switch" role="group" aria-label="Post status">
       <button data-state="draft" aria-pressed="true">Draft</button>
       <button data-state="published" aria-pressed="false">Published</button>
     </div>
     <div class="results" aria-live="polite" aria-atomic="true">
-      <div><code>GET /posts</code><span id="list">200 · Empty list</span></div>
-      <div><code>GET /posts/42</code><span id="detail" class="missing-status">404 · Not found</span></div>
+      <div><code>Post list · /posts</code><span id="list">200 · Empty list</span></div>
+      <div><code>Link · /posts/42</code><span id="detail" class="missing-status">404 · Not found</span></div>
     </div>
-    <a class="text-link" href="/docs/#agent">Try the agent task @icon(arrow)</a>
+    <p>Each address is a route. Both use the same Blood function, <code>visible</code>, to decide whether readers can see the post.</p>
+    <a class="text-link" href="/docs/#agent">Fix a draft leak with an agent @icon(arrow)</a>
   </div>
   <div class="editor">
     <div class="filebar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>main.blood @copy</div>
@@ -35,26 +36,26 @@
 </section>
 <section class="wrap why">
   <div>
-    <div class="eyebrow">@icon(test) Language choice</div>
+    <div class="eyebrow"><img src="/assets/still/blood-code.svg" width="24" height="24" alt=""> Language choice</div>
     <h2>Why Blood?</h2>
     <p>Say a post should go live at noon. A Blood function can declare that it needs a clock. An agent can supply a fixed time in a test, and you can see exactly when the post goes live.</p>
     <a class="text-link" href="/why-blood/">Compare the languages @icon(arrow)</a>
   </div>
   <div>
-    <div class="eyebrow">@icon(terminal) Measured baselines</div>
+    <div class="eyebrow"><img src="/assets/still/blood-pulse.svg" width="24" height="24" alt=""> Server performance</div>
     <h2>Benchmarks</h2>
-    <p>Seven HTTP stacks measured on identical bytes with raw samples published, plus an offline agent-scoring harness whose live leaderboard stays empty until matched runs exist.</p>
+    <p>How many requests can a server handle in a second? We asked Vampiric and six other servers to send the same small web page and compared their results.</p>
     <a class="text-link" href="/benchmarks/">See measured results @icon(arrow)</a>
   </div>
 </section>
 <section id="roadmap" class="road">
 <div class="wrap">
-  <div class="eyebrow">@icon(scaffold) Roadmap</div>
-  <h2>From a journal to a framework.</h2>
+  <div class="eyebrow"><img src="/assets/still/night-keep.svg" width="24" height="24" alt=""> Roadmap</div>
+  <h2>What can you try today?</h2>
   <ol>
-    <li><small>Verified · 94 of 94</small><h3>Try the rule</h3><p>Run three tests in Blood, try the browser demo or boot Night Journal on loopback with SQLite.</p><a href="/docs/">Run the tests @icon(arrow)</a></li>
-    <li><small>Verified · Restart &amp; editor</small><h3>Build the journal</h3><p>Real HTTP routes, SQLite migrations, local editor and a shared reader rule tested across restarts.</p><a href="/docs/journal/">See the use case @icon(arrow)</a></li>
-    <li><small>Verified · Scaffolds</small><h3>Generate and extend</h3><p>Scaffolds, forward migrations, field changes and the noon publication handoff verified on fresh apps.</p><a href="/docs/conventions/">Explore the conventions @icon(arrow)</a></li>
+    <li><small>In your browser</small><h3>Publish a post</h3><p>Edit a sample post and see what readers can open. The demo runs in your browser without installing Blood.</p><a href="/demo/">Open the demo @icon(arrow)</a></li>
+    <li><small>On your computer</small><h3>Run the journal</h3><p>Start the local server and edit a post. Restart the server to check that SQLite saved your changes.</p><a href="@repo#build-the-framework">Build the framework @icon(arrow)</a></li>
+    <li><small>With the command line</small><h3>Generate an app</h3><p>Use the <code>vamp</code> command to create an app. See where to add a field, change a page or write a test.</p><a href="/docs/conventions/">Explore the conventions @icon(arrow)</a></li>
   </ol>
   <a class="text-link" href="@repo/blob/main/ROADMAP.md">Explore the implementation roadmap @icon(arrow)</a>
 </div>

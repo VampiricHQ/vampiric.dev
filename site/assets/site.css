@@ -43,7 +43,7 @@ header { position:relative; z-index:3; border-bottom:1px solid #ffffff12; backgr
 .menu { display:none }
 .hero { isolation:isolate; position:relative; overflow:hidden; border-bottom:1px solid var(--line); background:var(--bg) }
 .sky { position:absolute; z-index:-1; inset:0 0 0 auto; width:64%; max-width:1220px; pointer-events:none }
-.sky img { width:100%; height:100%; display:block; object-fit:cover; object-position:59% center; image-rendering:pixelated }
+.sky video { width:100%; height:100%; display:block; object-fit:cover; object-position:59% center; image-rendering:pixelated }
 .sky::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,var(--bg) 0%,#171521e6 8%,#17152180 23%,transparent 45%),linear-gradient(0deg,#17152177,transparent 17%) }
 .intro { padding-block:clamp(68px,6.8vw,116px) clamp(76px,7.2vw,124px); display:flex; flex-direction:column; justify-content:center; min-height:clamp(490px,39vw,660px) }
 .status,.eyebrow { font-size:13px; font-weight:700; letter-spacing:.11em; text-transform:uppercase; gap:12px; line-height:1.45 }
@@ -51,7 +51,6 @@ header { position:relative; z-index:3; border-bottom:1px solid #ffffff12; backgr
 .status:before { content:""; width:8px; height:8px; border-radius:50%; background:var(--pink); box-shadow:0 0 0 5px #ff79c61c; margin-left:5px }
 .eyebrow { color:var(--accent) }
 .intro h1 { width:min(49%,610px); margin:26px 0 22px -3px }
-.intro h1 img { display:block; width:100%; height:auto }
 .intro p { font-size:clamp(16px,1.28vw,19px); line-height:1.7; color:#d6d1e0; width:min(47%,550px); text-wrap:pretty }
 .intro p a { color:var(--pink); text-decoration:none; font-weight:700 }
 .intro p a:hover { text-decoration:underline }
@@ -211,7 +210,7 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
   .actions { margin-top:23px }
   .intro .button { flex:1; max-width:195px; white-space:nowrap }
   .sky { position:relative; width:100%; margin-top:10px; height:auto; overflow:hidden }
-  .sky img { width:117%; height:auto; margin-left:-17% }
+  .sky video { width:117%; height:auto; margin-left:-17% }
   .sky::after { background:linear-gradient(var(--bg),transparent 17%,transparent 88%,#17152190) }
   .experiment,.why,.road ol { grid-template-columns:minmax(0,1fr) }
   .experiment,.why,.road { padding-block:48px }
@@ -550,3 +549,29 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
   .eco-list .icon { width:17px }
   .eco-group h2 { margin-bottom:15px }
 }
+
+.intro em { color:var(--accent) }
+.sky video { aspect-ratio:16/9 }
+.playback { position:absolute; right:16px; bottom:14px; padding:7px 12px; color:var(--vw-paper); background:#171521ed; border:1px solid var(--vw-panel); border-radius:8px; font:13px var(--vw-font) }
+.library { padding-block:54px; border-bottom:1px solid var(--line) }
+.library :is(h2,h3,p) { margin-block:18px; max-width:78ch }
+.library p { color:#d6d1e0 }
+.filters,.swatches { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-block:26px }
+.filters :is(input,select),.tiles button,.library dialog { background:var(--surface); color:var(--vw-paper); border:1px solid var(--line); padding:14px; border-radius:10px; font:inherit; min-width:0 }
+.filters input { flex:1 1 260px }
+.tiles,.scenes { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr)); margin-bottom:24px }
+.tiles button { font-size:13px; overflow-wrap:anywhere; padding:20px 8px; line-height:1.35 }
+.tiles img,.library dialog img { display:block; margin:0 auto 16px }
+.tiles button:hover { border-color:var(--accent); background:var(--vw-night) }
+.library dialog { text-align:center; padding:24px; max-width:94vw }
+.library dialog::backdrop { background:#090812cc }
+.library form { text-align:right }
+.library .actions { justify-content:center }
+.library [hidden] { display:none }
+.swatches span { background:var(--vw-night); padding:12px 16px; border-radius:6px }
+.swatches span:nth-child(2) { color:var(--vw-lilac) }
+.swatches span:nth-child(3) { color:var(--vw-pink) }
+.swatches span:nth-child(4) { color:var(--vw-cyan) }
+.scenes { grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)) }
+.scenes img { width:100%; display:block; border-radius:10px; margin-bottom:10px }
+@media(max-width:480px) { .results div { flex-wrap:wrap; gap:4px 10px } }

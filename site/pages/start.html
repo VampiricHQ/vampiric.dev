@@ -1,5 +1,5 @@
-<p class="lede">Run the first Vampiric experiment. One post moves from draft to published and back again. Both reader routes have to agree at every step.</p>
-<p>The web framework is in design. You can run the example with Blood or <a href="/demo/">try the interactive demo</a> without installing anything.</p>
+<p class="lede">Test a small blog called Night Journal. A draft should stay private even when a reader knows its exact address.</p>
+<p>This example runs in memory. It checks the post list and the direct link without starting a web server. You can run the example with Blood or <a href="/demo/">try the interactive demo</a> without installing anything.</p>
 <h2 id="install">Run the example</h2>
 <p>Install <a href="@blood">Blood 0.0.24</a> for your platform and make sure <code>blood</code> is on your path. These commands use the tagged compiler we tested.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code>git clone https://github.com/maplepreneur/vampiric-web.git
@@ -8,7 +8,7 @@ blood check
 blood test
 blood run</code></pre></div>
 <h2>Check the output</h2>
-<p>The three tests cover a hidden draft, a published post and an unknown ID. The example runs entirely in memory.</p>
+<p>The three tests cover a hidden draft, a published post and an unknown ID. A 200 means the page loaded. A 404 means the reader sees “Not found”. Empty brackets mean the list has no posts.</p>
 <div class="editor"><pre><code>Draft   /posts []   /posts/42 404
 Published   /posts [First snow]   /posts/42 200
 Draft   /posts []   /posts/42 404</code></pre></div>

@@ -1,5 +1,5 @@
-<p class="lede">The goal is an ordinary Blood application you can edit after the generator leaves.</p>
-<p class="note">Design sketch. These commands and files describe a possible scaffold. The CLI is coming later.</p>
+<p class="lede">A scaffold is a set of starter files. For a blog post, it gives you a place to store the title, a form to edit it and pages for readers.</p>
+<p class="note">Design sketch. These commands and files describe a possible scaffold. For commands you can run today, see the <a href="@repo/blob/main/framework/vamp/README.md">vamp command guide</a>.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Proposed workflow</div><pre><code>vamp new journal
 cd journal
 vamp generate scaffold Post title:str body:str published:bool=false
@@ -16,5 +16,5 @@ vamp server --editor</code></pre></div>
 <dt>config/routes.blood</dt><dd>Keep the editor separate from reader routes.</dd>
 <dt>test/posts_tests.blood</dt><dd>Check response status and content with a fresh in-memory database.</dd>
 </dl>
-<p>A generator can identify a Boolean field. Only the person writing the application knows when a reader should see a post. Generated readers start closed. The rule stays in the app.</p>
+<p>A generator can identify a Boolean field. Only the person writing the application knows when a reader should see a post. Keep new posts private until the author publishes them. Put that decision in the model so both pages use it.</p>
 <p>See the <a href="@repo/blob/main/roadmap/CONVENTIONS.md">example agent workflow</a> and <a href="@repo/blob/main/ROADMAP.md">implementation roadmap</a>.</p>

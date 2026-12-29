@@ -48,3 +48,19 @@ if (framework) {
   framework.addEventListener('change',update)
   if (framework.selectedIndex !== 0) update()
 }
+
+const scene = document.querySelector('video[data-scene]')
+if (scene) {
+  const toggle = document.querySelector('.playback')
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  function play() {
+    if (!scene.src) scene.src = scene.dataset.scene
+    scene.play().catch(() => { toggle.textContent = 'Play animation' })
+  }
+  scene.onplaying = () => { toggle.textContent = 'Pause animation' }
+  scene.onpause = () => { toggle.textContent = 'Play animation' }
+  toggle.hidden = false
+  toggle.onclick = () => scene.paused ? play() : scene.pause()
+  reduced.onchange = () => { if (reduced.matches) scene.pause() }
+  if (!reduced.matches && !navigator.connection?.saveData) play()
+}
