@@ -66,7 +66,13 @@ priv fn publish_icons(bytes: [u8], assets: str) -> u64 needs { std.sys.Fs }
             if !written.insert(path.clone()) { fail std.Malformed { at } }
             let content = std.compress.deflate.inflate_raw(bytes[start..end], size) ?? fail std.Malformed { at }
             if content.len() != size || std.hash.crc32(content.view_of()) != crc { fail std.Malformed { at } }
-            std.sys.Fs.write("$assets/$path", content)?
+            // The exporter owns a new private tree. One atomic directory
+            // swap publishes it, so 17,000 individual swaps are unnecessary.
+            // Exclusive creation also refuses aliases or stale entries.
+            let fd = std.sys.Fs.open("$assets/$path", .CreateNew)?
+            let write = try std.sys.Fs.write_all(fd, content)
+            std.sys.Fs.close(move fd)?
+            if write is .Err(error) { fail error }
             if path.starts_with("still/") { count += 1 }
         }
         at = end
