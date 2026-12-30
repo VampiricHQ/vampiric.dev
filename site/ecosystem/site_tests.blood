@@ -110,7 +110,9 @@ test "database pages separate exploratory measurements from the future full app 
         assert plan.count("Lower is faster") == 3 && plan.contains("separate CPU core")
         assert plan.contains("SurrealDB") && plan.contains("672 simulated recoveries")
         assert plan.contains("https://github.com/VampiricHQ/hemocortex/blob/main/spec/integration.md")
-        assert plan.contains("18 local browser and restart checks") && plan.contains("bench/journeys")
+        assert plan.contains("18 local browser and restart checks") && plan.contains("1,800 scheduled actions")
+        let evidence = "https://github.com/VampiricHQ/vampiric.dev/tree/602e1088c0b4556a87a3a7fcd63e2f37df74b763/benchmarks/database/results/qualification-v2"
+        assert plan.contains(evidence) && examples.contains(evidence)
         assert plan.contains("exactly one match") && plan.contains("keyboard and touch")
         assert plan.contains("96.5%") && plan.contains("8 of 32 paired rounds")
         assert !plan.contains("MongoDB HTTP integration is in progress")
@@ -139,6 +141,7 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
                 assert section.contains("/$name/blob/$revision/$resource")
             }
             assert section.contains("git checkout --detach $revision")
+            assert section.contains("https://github.com/VampiricHQ/$name#run-locally")
             assert !section.contains("https://$name.vampiric.dev")
         }
     }
