@@ -3,7 +3,9 @@ from gzip import GzipFile
 from html import escape
 from io import BytesIO
 from pathlib import Path
+from shutil import copyfile
 from tarfile import TarFile, TarInfo
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 import json
 import re
@@ -11,8 +13,12 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
+MARKS = {
+    'hemocortex': 'brand logo blood drop database relational sql storage transparent mark',
+    'hemocortex-icon': 'brand logo blood drop database relational sql storage app icon night tile',
+}
 
 
 def motion_group(name, transform):
@@ -43,6 +49,9 @@ def shapes():
             name, *tags, base, accent = line.split('|')
             keywords = ' '.join(tags) or 'vampire blood night'
             yield name, family, keywords, f'<path d="{base}"/><path stroke="#FF79C6" d="{accent}"/>'
+        if family == 'Signature':
+            for name, tags in MARKS.items():
+                yield name, family, tags, (source / 'marks' / f'{name}.svg').read_text()
     for file in sorted((brand / 'icons').glob('*.svg')):
         yield file.stem, 'Framework', 'developer', file.read_text().split('</title>')[1].split('</svg>')[0]
     originals = {p.stem for p in (brand / 'icons').glob('*.svg')}
@@ -87,7 +96,7 @@ def build(out, picker):
     catalog = []
     used = set()
     css = [(source / 'vampiric.css').read_text()]
-    picker = picker.replace('@pulse', escape(PULSE)).replace('@lift', escape(LIFT))
+    picker = picker.replace('@pulse', escape(PULSE))
     (out / 'still').mkdir()
     (out / 'motion').mkdir()
     with ZipFile(out / 'vampiric.zip', 'w') as kit, \
@@ -114,6 +123,15 @@ def build(out, picker):
                 raise ValueError(f'Invalid or duplicate icon name: {name}')
             used.add(name)
             catalog.append((name, family, tags))
+            if name in MARKS:
+                # Preserve the mark's own motion, including its reduced-motion fallback.
+                still = re.sub(r'<style>.*?</style>\n?', '', drawing, flags=re.S)
+                add(f'still/{name}.svg', still)
+                add(f'motion/{name}.svg', drawing)
+                css.append(f'.vi-{name}{{background-image:url(still/{name}.svg)}}')
+                css.append('@media (prefers-reduced-motion: no-preference) {'
+                           f'.vi-{name}.vi-motion{{animation:none;background-image:url(motion/{name}.svg)}}}}')
+                continue
             svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" '
                    'color="#BD93F9" fill="none" stroke="currentColor" stroke-width="1.75" '
                    'stroke-linecap="round" stroke-linejoin="round">'
@@ -131,3 +149,12 @@ def build(out, picker):
         add('catalog.json', data)
         add('index.html', offline_picker(picker, data), web=False, package=False)
     return len(catalog), picker
+
+
+if __name__ == '__main__':
+    with TemporaryDirectory() as temp:
+        out = Path(temp)
+        count, _ = build(out, (site / 'pages/picker.html').read_text())
+        for filename in ('vampiric.zip', PACKAGE, 'NOTICES.txt'):
+            copyfile(out / filename, source / 'releases' / filename)
+        print(f'Built Vampiric Icons {VERSION} with {count:,} icons')

@@ -43,14 +43,20 @@ def check_pages():
     print(f'Checked internal links on {len(pages)} pages')
 
 
+def current_package(kit):
+    version = json.loads(kit.read('package.json'))['version']
+    return tarfile.open(assets / f'vampiric-icons-{version}.tgz')
+
+
 def check_icons():
     rows = json.loads((assets / 'catalog.json').read_text())
     names = {name for name, family, tags in rows}
-    assert len(rows) == len(names) and {'bat', 'night-journal', 'vamp-cli', 'mdi-bat', 'tabler-bat'} <= names
+    marks = {'hemocortex', 'hemocortex-icon'}
+    assert len(rows) == len(names) and {'bat', 'night-journal', 'vamp-cli', 'mdi-bat', 'tabler-bat', *marks} <= names
     css = (assets / 'vampiric.css').read_text()
     references = re.findall(r'\.vi-([\w-]+)\{background-image:url\((.*?)\)', css)
     assert dict(references) == {name: f'still/{name}.svg' for name in names}
-    with ZipFile(assets / 'vampiric.zip') as kit, tarfile.open(next(assets.glob('vampiric-icons-*.tgz'))) as npm:
+    with ZipFile(assets / 'vampiric.zip') as kit, current_package(kit) as npm:
         members = {item.name for item in npm}
         for file in ['catalog.json', 'vampiric.css', 'NOTICES.txt']:
             assert kit.read(file) == (assets / file).read_bytes() == npm.extractfile('package/' + file).read()
@@ -59,6 +65,9 @@ def check_icons():
             still, motion = f'still/{name}.svg', f'motion/{name}.svg'
             assert 'package/' + still in members, name
             assert kit.read(still) == (assets / still).read_bytes(), name
+            if name in marks:
+                assert kit.read(motion) == npm.extractfile('package/' + motion).read(), name
+                assert f'url({motion})' in css, name
             if family not in ('Material', 'Tabler'):
                 assert kit.read(motion) == (assets / motion).read_bytes(), name
             for file in [still, motion]:

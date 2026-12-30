@@ -1,7 +1,7 @@
 namespace ecosystem
 
 priv const ICON_RELEASES: str = "../../brand/library/releases"
-priv const ICON_PACKAGE: str = "vampiric-icons-1.0.0.tgz"
+priv const ICON_PACKAGE: str = "vampiric-icons-1.1.0.tgz"
 
 priv struct IconSet {
     count: str
@@ -83,13 +83,15 @@ priv fn publish_icons(bytes: [u8], assets: str) -> u64 needs { std.sys.Fs }
 priv fn build_icons(assets: str) -> IconSet needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let picker = std.sys.Fs.read_text("../pages/picker.html")?
         .replace("@pulse", icon_group("pulse", "scale(.9)"))
-        .replace("@lift", icon_group("lift", "translateY(-1px)"))
     std.sys.Fs.make_dir_all("$assets/still")?
     std.sys.Fs.make_dir_all("$assets/motion")?
     let archive = std.sys.Fs.read("$ICON_RELEASES/vampiric.zip")?
     let count = publish_icons(archive.view_of(), assets)?
     std.sys.Fs.write("$assets/vampiric.zip", archive)?
-    std.sys.Fs.write("$assets/$ICON_PACKAGE", std.sys.Fs.read("$ICON_RELEASES/$ICON_PACKAGE")?)?
+    // Existing installs refer to versioned URLs. Keep the old package available.
+    for package in ["vampiric-icons-1.0.0.tgz", ICON_PACKAGE] {
+        std.sys.Fs.write("$assets/$package", std.sys.Fs.read("$ICON_RELEASES/$package")?)?
+    }
     for notice in ["LUCIDE.txt", "SCENES.txt"] {
         std.sys.Fs.write("$assets/$notice", std.sys.Fs.read("../../brand/library/$notice")?)?
     }

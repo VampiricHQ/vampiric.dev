@@ -1,7 +1,7 @@
 # Vampiric Icons
 
 Open index.html in the extracted ZIP to browse offline. Use an individual
-SVG as an image, or put vampiric.css, still/ and NOTICES.txt together on
+SVG as an image, or put vampiric.css, still/, motion/ and NOTICES.txt together on
 your site. Link the stylesheet once in the document head.
 
 ```html
@@ -19,13 +19,18 @@ Add vi-motion to animate. The CSS and animated SVGs respect reduced motion.
 Use a text label or an accessible name on icon-only buttons. For a small
 site, keep just the still/ files your pages use and the included notices.
 
+Use `vi-hemocortex` for the transparent database mark or `vi-hemocortex-icon`
+for the app tile. Both use custom animation. When hosting the stylesheet
+yourself, keep the corresponding motion/ files for these two icons.
+
 ## Using a bundler
 
 With the tarball installed, import 'vampiric-icons/vampiric.css' once in
 your entry file. If your bundler emits every image referenced by CSS,
 import a single image instead, e.g. import bat from 'vampiric-icons/still/bat.svg'.
-The package includes still SVGs, CSS and a searchable catalog. Separate
-motion SVG files and the offline picker are available in the complete ZIP.
+The package includes still SVGs, the two Hemocortex motion SVGs, CSS and
+a searchable catalog. The complete ZIP includes all motion SVGs and the
+offline picker.
 
 ## Sources
 

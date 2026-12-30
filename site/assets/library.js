@@ -43,6 +43,12 @@
     find('.notice').textContent = ''
   }
 
+  async function readSVG(path) {
+    const response = await fetch(prefix + path)
+    if (!response.ok) throw new Error('Missing SVG')
+    return response.text()
+  }
+
   async function showIcon(icon) {
     current = icon
     const {name, group} = icon
@@ -56,12 +62,13 @@
     updateURL()
     if (offline) return
     try {
-      const response = await fetch(prefix + 'still/' + name + '.svg')
-      if (!response.ok) throw new Error('Missing SVG')
-      const still = await response.text()
+      // Signature includes hand-animated marks. Use the same files as the offline picker.
+      const [still, motion] = await Promise.all([
+        readSVG('still/' + name + '.svg'),
+        group === 'Signature' ? readSVG('motion/' + name + '.svg') : null
+      ])
       if (current !== icon || !preview.open) return
-      const opening = group === 'Signature' ? library.dataset.lift : library.dataset.pulse
-      svg = [still, still.replace('<g>', opening)]
+      svg = [still, motion ?? still.replace('<g>', library.dataset.pulse)]
       motionURL = URL.createObjectURL(new Blob([svg[1]], {type: 'image/svg+xml'}))
       moving.disabled = find('.raw').disabled = false
     } catch {
