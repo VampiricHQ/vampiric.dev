@@ -9,9 +9,13 @@ priv fn docs_path(file: str) -> str {
 priv fn add_guides(mut pages: SitePages) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let guides: Vec<Guide> = [
         .{ file: "start", title: "Getting started", summary: "Choose server mode or static generation, install Vamp CLI and try Vampiric Web with Blood 0.0.24." },
-        .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
-        .{ file: "conventions", title: "Create an app", summary: "Use server mode to build a full-stack blog with an editor or generate a read-only JSON API and tests." },
+        .{ file: "modes", title: "SSG or server?", summary: "Decide when to render a page, compare the Vamp CLI starters and plan a site with both public and personalized content." },
+        .{ file: "structure", title: "Project structure", summary: "Tour a generated Vampiric Web app, from its Blood workspace and route registry to models, views, assets, migrations and tests." },
         .{ file: "static", title: "Build a static site", summary: "Render HTML in Blood, source public content from Hemocortex, publish dist to a CDN and switch to server mode." },
+        .{ file: "conventions", title: "Build a server", summary: "Use server mode to build a full-stack blog with an editor or generate a read-only JSON API and tests." },
+        .{ file: "web", title: "Inside Vampiric Web", summary: "Follow an HTML request from route to response. Test a publication rule and share it with a typed JSON API." },
+        .{ file: "cli", title: "Vamp CLI", summary: "Find commands for creating projects, inspecting routes, generating code, managing data, running tests and packaging releases." },
+        .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
         .{ file: "contributing", title: "Contributing", summary: "Help shape Vampiric by trying the example and reporting where the workflow gets in the way." },
     ]
     let external = symbol("external")?

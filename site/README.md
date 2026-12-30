@@ -22,7 +22,9 @@ Use the same `register_page` helper for new pages and update [the route coverage
 
 ## Edit a page
 
-The [homepage](pages/home.html) compares the two starters. Keep the commands in sync with the [server and API tutorial](pages/conventions.html) and the [static guide](pages/static.html). Use disposable projects to check the examples. The static starter selects its build target by the presence of `config/static.blood`. Move that file aside to try the server package and restore it before building static files again.
+The [homepage](pages/home.html) compares the two modes. Keep the commands in sync with the [starter comparison](pages/modes.html), [server and API tutorial](pages/conventions.html), [static guide](pages/static.html) and [CLI reference](pages/cli.html). The [folder tour](pages/structure.html) and [Web walkthrough](pages/web.html) use the same SQLite Notebook scaffold as the server tutorial. Check the examples in disposable projects. Run the visibility test before and after changing the reader rule, then run `vamp ci` in Notebook.
+
+For Coast, check both the native route `/walks` and the exported file `dist/walks/index.html`. The presence of `config/static.blood` selects the static build target. Move that file aside to try the server package and restore it before building static files again.
 
 The [Studio walkthrough](pages/hemocortex.html) and the optional `vamp new field_notes --static --hemocortex --no-wasm` blog starter use the [installed CLI](https://github.com/VampiricHQ/cli#install-for-your-user). The blog exporter reads published posts, covers and gallery images from the local project database. With Studio open, pass its live address to `vamp build --release --database`. Blog routes exist at build time only. Use the fixed-page Coast starter for the server mode exercise. This website builds from local files and does not require Studio or a database.
 

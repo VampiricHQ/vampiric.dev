@@ -12,6 +12,16 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 
 [Download Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/latest) · [Install for your user](https://github.com/VampiricHQ/cli#install-for-your-user) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
 
+## Learn Vampiric Web
+
+The [getting started guide](site/pages/start.html) covers installation and the project wizard. The [site build](site/README.md) renders these guides in `site/ecosystem/dist/docs/`.
+
+- [SSG or server?](site/pages/modes.html) Choose between static files, a full-stack server and a standalone API.
+- [Project structure](site/pages/structure.html) Find the route, model, controller, view, migration and test for a feature.
+- [Build a static site](site/pages/static.html) Add a page to Coast or publish a blog from Studio.
+- [Build a server](site/pages/conventions.html) Create Notebook, then [follow a post through Web](site/pages/web.html) and test publication and withdrawal across HTML and JSON.
+- [Vamp CLI](site/pages/cli.html) Look up generators, database commands, tests, asset builds, releases and updates.
+
 ## Explore the website
 
 - [Browse and install Vampiric Icons](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/) or [review the roadmap](https://vampiric-web.voxel-north-technologies-inc.workers.dev/roadmap/).

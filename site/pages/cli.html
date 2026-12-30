@@ -1,0 +1,115 @@
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.3 with Blood 0.0.24.</p>
+<nav class="guide-index" aria-label="On this page">
+  <a href="#help">Help</a>
+  <a href="#new">New projects</a>
+  <a href="#generate">Generators</a>
+  <a href="#inspect">Routes</a>
+  <a href="#db">Databases</a>
+  <a href="#dev">Local server</a>
+  <a href="#test">Tests and CI</a>
+  <a href="#assets">Assets</a>
+  <a href="#tasks">Tasks and jobs</a>
+  <a href="#release">Releases</a>
+  <a href="#update">Updates</a>
+</nav>
+<p><img src="/assets/still/vampiric-cli.svg" width="42" height="42" alt=""> <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a> ships separately from Blood. Create projects from their parent directory. For app commands, start in the folder containing <code>package.blood</code>. The Post examples assume the SQLite <a href="/docs/conventions/#scaffold">Notebook scaffold</a>.</p>
+<h2 id="help">Find a command</h2>
+<div class="editor"><div class="filebar">@icon(terminal) Local help @copy</div><pre class="brief"><code data-lang="shell">vamp version
+vamp commands
+vamp help generate scaffold
+vamp docs --search reader
+vamp docs testing</code></pre></div>
+<p><code>help</code> takes the complete command name and gives its options and examples. <code>docs</code> searches the installed guide offline. Inside a project, <code>vamp about</code> identifies the app and Blood pin. Run <code>vamp doctor</code> to check the toolchain before debugging an application error.</p>
+<p>For scripts, append <code>--json</code> and check the exit status. Read the result under <code>data</code> on success. On failure, inspect <code>errors</code> and <code>next</code> for a diagnostic and suggested commands. Keep progress on standard error separate from the JSON on standard output.</p>
+<h2 id="new">Preview a new project</h2>
+<p>After <a href="/docs/#install">installation</a>, run <code>vamp new garden</code> in a terminal for the wizard. In a script, specify the <a href="/docs/modes/#starters">starter</a>. Here’s a full-stack SQLite server with plain HTML and CSS.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Inspect the plan @copy</div><pre class="brief"><code data-lang="shell">vamp new garden --full-stack --no-wasm --dry-run --json</code></pre></div>
+<p>Check the paths in <code>data.changes</code>. This preview leaves the destination untouched. Create it by repeating the same choices without the preview flags.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Create Garden @copy</div><pre class="brief"><code data-lang="shell">vamp new garden --full-stack --no-wasm
+cd garden
+vamp about
+vamp doctor</code></pre></div>
+<p>Use a fresh directory name. The CLI stages the project, locks dependencies and runs boot tests before handing you the <a href="/docs/structure/">generated tree</a>. Use <code>--yes</code> by itself for the wizard defaults. A developer testing a matching framework checkout can add <code>--local /absolute/path/to/framework/web</code> to an explicit starter.</p>
+<h2 id="generate">Choose a generator</h2>
+<p>These previews show alternatives. Pick one starting point for a resource and review the changes before dropping <code>--dry-run</code>.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Compare the files @copy</div><pre class="brief"><code data-lang="shell">vamp generate resource Trail name:str --dry-run
+vamp generate scaffold Trail name:str --dry-run</code></pre></div>
+<dl>
+  <dt>resource</dt>
+  <dd>Creates a private model, controller, migration, fixture and tests. For a <a href="/docs/conventions/#api">standalone API</a>, follow it with <code>vamp generate api Trail</code> to register JSON endpoints.</dd>
+  <dt>scaffold</dt>
+  <dd>Adds reader routes, HTML views and a local editor alongside the resource. Readers initially see no rows. Add <code>vamp generate api Trail</code> to this app too if it should serve both formats.</dd>
+  <dt>field</dt>
+  <dd>Preview a later change in Notebook with <code>vamp generate field Post subtitle:str=none --dry-run</code>. This plans a new migration with a default. The lines marked <code>review</code> are edits for you to make, including the row, SQL projections, inputs, views and tests.</dd>
+  <dt>destroy</dt>
+  <dd>Preview undoing a fresh generation with <code>vamp destroy scaffold Trail --dry-run</code>. The CLI checks the generator receipt and refuses modified output. Only the latest migration can be removed, while still pending in development. Use a new forward migration for an applied change.</dd>
+</dl>
+<p>For an existing <a href="/ecosystem/">extension</a>, try <code>vamp add hemocortex --dry-run</code>. Review the pinned source, capability grants and starter files. Adding a driver leaves existing SQLite data in place. Choose <code>--hemocortex</code> when creating a project to start with that database configured.</p>
+<h2 id="inspect">Trace a request</h2>
+<div class="editor"><div class="filebar">@icon(terminal) Inside Notebook @copy</div><pre class="brief"><code data-lang="shell">vamp routes --resource Post
+vamp context --route 'GET /posts/42' --explain
+vamp context Post --field title --explain
+vamp middleware
+vamp initializers</code></pre></div>
+<p>Use <code>routes</code> to find the method and pattern. <code>context</code> links to the model, callers and focused test. The field query helps you find uses before renaming a column. The last two commands show request and startup order without running the initializers. For a JSON service, <code>vamp api schema</code> prints the <a href="/docs/web/#api">declared API contract</a> separately from the route list.</p>
+<h2 id="db">Prepare the database</h2>
+<div class="editor"><div class="filebar">@icon(terminal) Development database @copy</div><pre class="brief"><code data-lang="shell">vamp db status
+vamp db prepare
+vamp db status</code></pre></div>
+<p>Check the environment and path. The first status can show pending migrations even if the file is absent. Prepare creates a missing database and applies pending migrations. The second status should show them as applied. Use <code>vamp db migrate</code> for pending changes on an existing database and <code>vamp db seed</code> when you want the app’s sample data.</p>
+<dl>
+  <dt>SQLite</dt>
+  <dd>Notebook uses <code>tmp/development.sqlite3</code>. Use <code>vamp db verify</code> to compare the live schema and migration history with a fresh replay. <code>vamp db schema dump</code> writes <code>db/schema.json</code>. Keep the original migrations too. A schema snapshot doesn’t contain your rows.</dd>
+  <dt>Hemocortex</dt>
+  <dd>Field Notes and the Hemocortex API use <code>tmp/development.hcx</code>. Only one process can own the embedded file. When <code>vamp db studio</code> has it open, pass Studio’s <a href="/docs/static/#jamstack">live address</a> to other commands or stop Studio first.</dd>
+</dl>
+<p><strong>“Database missing or stale”</strong> usually means the server opened a different file or a migration is pending. If you prepared a custom database, pass the same <code>--database</code> value to status, preparation and the server.</p>
+<h2 id="dev">Run during development</h2>
+<div class="editor"><div class="filebar">@icon(terminal) Restart on edits @copy</div><pre class="brief"><code data-lang="shell">vamp dev --editor --port 0</code></pre></div>
+<p><code>vamp dev</code> watches source changes and keeps the last successful build serving when compilation fails. <code>vamp server</code> runs without the watcher. Both print the selected port. Open <code>/posts</code> on that port. A fresh scaffold can return 404 at <code>/</code> because it has no homepage.</p>
+<p>Use <code>--editor</code> only for local editing. The declared route list includes optional editor routes even when they’re disabled. Stop the process with <kbd>Ctrl</kbd> + <kbd>C</kbd>. For a static blog, preview the actual <a href="/docs/static/#preview">exported files</a> to see published articles.</p>
+<h2 id="test">Check a change</h2>
+<p>In a second terminal, choose a focused run while editing. Paths start at the app root. Quote a method and URL together so they reach the CLI as one argument.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Select tests @copy</div><pre class="brief"><code data-lang="shell">vamp test --list
+vamp test --route 'GET /posts/42'
+vamp test test/posts_tests.blood --watch</code></pre></div>
+<p>The route selector runs the resource’s request suite. The watcher runs immediately and repeats after changes. Stop it before the next group. Use <code>vamp test --failed</code> after a failure. In a Git checkout, <code>vamp test --changed --list --json</code> previews the selection against HEAD, including untracked files. A shared change can widen the run.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Verify the app @copy</div><pre class="brief"><code data-lang="shell">vamp check --lint
+vamp test
+vamp ci --parallel 2</code></pre></div>
+<p>The first command checks types, ownership and bindings, then runs lint. The second runs the suite. In automation, <code>vamp ci</code> covers those checks plus the toolchain, frozen dependencies and a build. It stops at the first failed stage. Add <code>--system</code> for a browser run with Chromium and a matching ChromeDriver, or run <code>vamp test system</code> separately.</p>
+<h2 id="assets">Build browser assets</h2>
+<p>For a server, <code>vamp assets build</code> fingerprints the files in <code>app/assets/manifest.json</code> and publishes a mapping in <code>public/assets/manifest.json</code>. It uses the <a href="/docs/structure/#assets">compiled stylesheet</a> directly. Wait until old pages no longer need previous filenames before running <code>vamp assets clean</code>.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Server with Blood WASM @copy</div><pre class="brief"><code data-lang="shell">vamp doctor --browser
+blood test clients/browser
+vamp assets build --wasm</code></pre></div>
+<p>The doctor checks the compiler, linker and validator without opening a browser. Packaging a module makes it available to a host. Connect it to the form that needs it. Static WASM projects bundle their own <a href="/docs/static/#style">loader</a> during <code>vamp build</code>.</p>
+<h2 id="tasks">Tasks and background jobs</h2>
+<p>Use a task for an operation you want to run on demand. Preview <code>vamp generate task CountPosts --dry-run</code> in Notebook. After generation, <code>vamp tasks</code> lists the signature and <code>vamp runner CountPosts</code> runs it. A task declared to write requires <code>--write</code>. Use <code>vamp console</code> to explore registered operations interactively.</p>
+<p>Use a job when a worker should pick up queued work. Preview <code>vamp generate job PublishPost --dry-run</code>. Review the handler and queue migration before applying them. After generation and migration, <code>vamp jobs list</code> shows the queue. Run <code>vamp jobs work --once</code> for one attempt or <code>vamp jobs work</code> in a separate process to poll. Generating the handler alone won’t enqueue a post.</p>
+<h2 id="release">Package and check a release</h2>
+<div class="editor"><div class="filebar">@icon(terminal) From the app root @copy</div><pre class="brief"><code data-lang="shell">vamp build --release</code></pre></div>
+<p><strong>Static site.</strong> With <code>config/static.blood</code> present, the CLI compiles the exporter and publishes <code>dist/</code>. Inspect the <a href="/docs/static/#exporters">output and assets</a>, then publish that directory. The <code>--database</code> option on a build selects the exporter’s input.</p>
+<p><strong>Native server.</strong> A regular <code>vamp build</code> produces <code>tmp/bin/notebook</code> for development. A release creates a versioned directory under <code>tmp/releases/</code>. Keep <code>bin/notebook</code>, <code>release.json</code> and <code>public/assets/</code> together. With <code>--json</code>, <code>data.binary</code> gives the relative executable path.</p>
+<p>For a local rehearsal on Linux x86-64, change into the exact directory printed after <strong>Packaged</strong>. The executable loads assets relative to that directory. Give it a disposable SQLite file outside the bundle.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Inside the Notebook release @copy</div><pre class="brief"><code data-lang="shell">db="$(mktemp -d)/notebook.sqlite3"
+./bin/notebook db prepare --database "$db"
+./bin/notebook db status --database "$db"
+./bin/notebook server --database "$db" --port 0</code></pre></div>
+<p>Use the reported port in another terminal. For example, if it prints 43210, try these requests.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Check the running bundle @copy</div><pre class="brief"><code data-lang="shell">curl -i http://127.0.0.1:43210/up
+curl -i http://127.0.0.1:43210/ready
+curl -i http://127.0.0.1:43210/posts</code></pre></div>
+<p>Expect empty 200 responses from both probes and HTML from the third request. <code>/up</code> checks that the process responds. <code>/ready</code> also checks the schema. Stop with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Release builds disable the demo editor.</p>
+<p>For a persistent installation, set <code>db</code> to the absolute path of a writable database that survives releases. Check required environment names with <code>vamp credentials check</code> in the project. Back up the database and run <code>./bin/notebook db migrate --database "$db"</code> once from the new bundle before starting the server with the same path. The build does not migrate data or deploy the bundle.</p>
+<h2 id="update">Update the right component</h2>
+<p>Commit or back up the project first. Preview with <code>--dry-run</code>, review conflicts, then repeat the selected command without the flag.</p>
+<dl>
+  <dt>vamp web update --dry-run</dt>
+  <dd>Refresh the project’s Web runtime while keeping the CLI and templates in place. Add <code>--offline</code> to use the installed runtime.</dd>
+  <dt>vamp app update --dry-run</dt>
+  <dd>Bring a generated app’s runtime and template up to the installed version.</dd>
+  <dt>vamp update --dry-run</dt>
+  <dd>Check the latest CLI release and, inside a generated project, the app update too. Use <code>--cli-only</code> to limit the change to the tool.</dd>
+</dl>
+<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands in 0.0.3. Install Blood separately and use your host’s deployment process.</p>

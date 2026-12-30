@@ -1,0 +1,92 @@
+<p class="lede">Open <code>config/routes.blood</code> when you know a URL, <code>app/models/</code> when you know a record, and <code>config/static.blood</code> when you want to know what a static build publishes.</p>
+<nav class="guide-index" aria-label="On this page">
+  <a href="#tree">Folder tree</a>
+  <a href="#root">Startup</a>
+  <a href="#app">App code</a>
+  <a href="#data">Data and tests</a>
+  <a href="#assets">Assets</a>
+  <a href="#starters">Starters</a>
+  <a href="#ownership">Version control</a>
+</nav>
+<p>This tour uses <a href="/docs/conventions/#create">Notebook</a>, a full-stack SQLite app, after generating a Post scaffold. You can read along without creating it. If your tree looks smaller, check <a href="#starters">the differences between starters</a>. Generators create many folders on first use.</p>
+<h2 id="tree">The project at a glance</h2>
+<div class="editor"><div class="filebar">@icon(book) notebook/ · selected files</div><pre><code data-lang="text">notebook/
+├── main.blood
+├── package.blood
+├── package.lock
+├── workspace.blood
+├── app/
+│   ├── assets/
+│   │   ├── manifest.json
+│   │   └── vamp.css
+│   ├── controllers/posts.blood
+│   ├── models/post.blood
+│   └── views/posts.blood
+├── config/
+│   ├── app.blood
+│   ├── boot.blood
+│   ├── environments/runtime.blood
+│   ├── routes.blood
+│   └── routes/posts.blood
+├── db/
+│   ├── migrate/001_create_posts.blood
+│   ├── migrations.blood
+│   └── seeds.blood
+├── test/
+│   ├── boot_tests.blood
+│   ├── fixtures/posts_tests.blood
+│   └── posts_tests.blood
+├── shared/
+├── clients/browser/
+├── public/assets/
+├── vendor/
+│   ├── vamp_web/
+│   └── vamp_server/
+├── .vamp/generators/
+└── tmp/</code></pre></div>
+<p>The model names one record, <code>post.blood</code>. Routes, controllers and views handle a collection, <code>posts.blood</code>. A model called <code>BlogPost</code> gives you <code>blog_post.blood</code> and <code>blog_posts.blood</code>. These are ordinary Blood files. The registry connects them to the running application.</p>
+<h2 id="root">How the app starts</h2>
+<dl>
+  <dt>workspace.blood and package.lock</dt>
+  <dd>The workspace pins Blood 0.0.24, lists the packages built together and grants dependencies access to capabilities they need. The lockfile records the resolved dependencies. Keep both in version control so a frozen build can reproduce the selection.</dd>
+  <dt>package.blood and main.blood</dt>
+  <dd>The package declares the app name, dependencies, capabilities and entry point, here <code>notebook.main</code>. The entry point supplies services such as the filesystem and clock. The same compiled application handles database commands and starts the HTTP listener.</dd>
+  <dt>config/</dt>
+  <dd><code>boot.blood</code> reads arguments such as the database path and port. <code>app.blood</code> holds the application configuration. <code>environments/runtime.blood</code> selects the profile and checks required credentials. Declare environment variable names in <code>config/credentials.json</code> and supply their values to the process.</dd>
+  <dt>vendor/</dt>
+  <dd>The CLI copies matching Web and Server packages into the workspace. Web supplies helpers such as resource routes, form controls and page layouts. Server handles the native HTTP runtime. Keep application changes in your app and use <a href="/docs/conventions/#update">the updater</a> to review library changes.</dd>
+</dl>
+<h2 id="app">Where to make a change</h2>
+<dl>
+  <dt>“Which code handles /posts/42?”</dt>
+  <dd><code>config/routes.blood</code> registers <code>posts_routes()</code> and dispatches to <code>posts_handle</code> in <code>config/routes/posts.blood</code>. That file connects each method and path to an action. A new view file alone won’t create an address.</dd>
+  <dt>“Which rows can a reader open?”</dt>
+  <dd><code>app/models/post.blood</code> defines the stored <code>Post</code>, submitted <code>PostInput</code>, validation, queries and writes. The <code>visible_posts_scope</code> predicate governs lists, counts and direct lookups. Start here if a hidden post still opens by URL.</dd>
+  <dt>“What happens when I submit the form?”</dt>
+  <dd><code>app/controllers/posts.blood</code> reads allowed fields, calls the model and chooses a redirect or an error response. The same file holds the list and detail actions. <a href="/docs/web/#editor">Trace one save</a> before changing the form.</dd>
+  <dt>“Where does the HTML come from?”</dt>
+  <dd>In <code>app/views/posts.blood</code>, change <code>render_posts</code> for the list, <code>render_post</code> for a single post and <code>posts_form</code> for the local editor. <code>post_document</code> wraps the result in the shared layout.</dd>
+  <dt>“Where does the JSON come from?”</dt>
+  <dd>After <code>vamp generate api Post</code>, open <code>app/api/posts.blood</code> for the service, queries and conversion from a row to a public record. In this full-stack app <code>shared/posts.blood</code> declares the fields a typed client receives. Review the <a href="/docs/web/#api">API contract</a> separately from the HTML.</dd>
+</dl>
+<h2 id="data">Data and tests</h2>
+<p>The first migration creates the table. <code>db/migrations.blood</code> registers the migrations in order. Add a new migration when a deployed schema changes. <code>db/seeds.blood</code> is for sample data you load explicitly. The local SQLite file appears at <code>tmp/development.sqlite3</code> after <code>vamp db prepare</code>.</p>
+<p><code>test/fixtures/posts_tests.blood</code> builds sample inputs and rows. <code>test/posts_tests.blood</code> checks queries, rollback and the editor against in-memory SQLite. Adding an API creates <code>test/posts_api_tests.blood</code>. A post you saved in the editor won’t appear in these isolated tests.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Find and test one route @copy</div><pre class="brief"><code data-lang="shell">vamp context --route 'GET /posts/42'
+vamp test test/posts_tests.blood</code></pre></div>
+<p>The ID illustrates a route match. You can find the implementation without inserting row 42 or starting the server.</p>
+<h2 id="assets">Assets and clients</h2>
+<p><code>app/assets/manifest.json</code> lists files to publish. For the default stylesheet, <code>app/assets/vamp.css</code> is a Tailwind recipe and <code>public/assets/vamp.css</code> holds the compiled CSS. Editing the recipe alone won’t change the page. <a href="/docs/cli/#assets">Build the assets</a> after refreshing the compiled file.</p>
+<p>With Blood WASM, <code>clients/browser/</code> is a separate package. Put portable UI rules in <code>main.blood</code> there. A Preact project has <code>public/frontend/application.js</code> instead. Keep shared public types in <code>shared/</code> so clients can use them without importing database code.</p>
+<h2 id="starters">What changes between starters?</h2>
+<dl>
+  <dt><a href="/docs/static/#fixed">Coast · fixed pages</a></dt>
+  <dd><code>app/views/pages.blood</code> contains the page list and renderer. Both <code>config/static.blood</code> and <code>config/routes.blood</code> consume them. Start with the view to add a page.</dd>
+  <dt><a href="/docs/static/#jamstack">Field Notes · static blog</a></dt>
+  <dd>The exporter reads published data via <code>app/models/publication.blood</code> and renders <code>app/views/publication.blood</code>. The migrations set up assets, posts and gallery links. Check <code>test/publication_tests.blood</code> and inspect the exported files.</dd>
+  <dt><a href="/docs/conventions/#api">Catalog · API only</a></dt>
+  <dd><code>config/api_only.blood</code> identifies this profile. It keeps boot, migrations and tests. Use the resource and API generators for JSON. There’s no HTML editor, CSS or views directory to maintain.</dd>
+</dl>
+<h2 id="ownership">What belongs in Git?</h2>
+<p>Commit the source, migrations, tests, vendored runtime, lockfile and <code>.vamp/generators/</code> receipts. The receipts describe which files and registrations the CLI created. Keep the <code>vamp:begin</code> and <code>vamp:end</code> markers around registrations so later generators can find them.</p>
+<p>Keep local databases, credential values and build output out of the source tree you share. <code>tmp/bin/</code> holds development binaries, <code>tmp/releases/</code> holds server bundles and <code>dist/</code> holds a static export. Edit the inputs and <a href="/docs/cli/#release">rebuild</a> to change the result.</p>

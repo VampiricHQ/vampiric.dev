@@ -1,0 +1,40 @@
+<p class="lede">Can you give every reader the same file until the next time you publish? If so, start with static site generation (SSG). If you need to know who’s asking or what just changed, use a server.</p>
+<p>Consider a walking guide. The route description changes twice a year. A ranger can publish a closure at any time. A reader’s saved walks belong to that reader alone. Each page has different requirements.</p>
+<dl>
+  <dt>“Show me the published trail guide.”</dt>
+  <dd>Generate <code>/walks/</code> at build time. A static host can serve it even when the author’s laptop and database are offline. Editing the source has no effect on the public page until you build and upload again.</dd>
+  <dt>“Is the trail open right now?”</dt>
+  <dd>Use a server if a closure must appear on the next request. Read the current record and check any caches between the app and the visitor. A scheduled rebuild works only if the delay is acceptable.</dd>
+  <dt>“Show me my saved walks.”</dt>
+  <dd>Use a server to identify the reader, check access and query that reader’s records. Ship only the result. Anything copied into a static build is available to anyone who can fetch the file, even if there’s no link to it.</dd>
+</dl>
+<h2 id="starters">Choose a starter</h2>
+<p>After <a href="/docs/#install">installing the tools</a>, pick one command below. Each creates a separate project in the current folder. If you create it here, skip the matching <code>vamp new</code> step in its tutorial.</p>
+<h3>Fixed pages in Blood</h3>
+<div class="editor"><div class="filebar">@icon(terminal) Coast @copy</div><pre class="brief"><code data-lang="shell">vamp new coast --static</code></pre></div>
+<p>Use this for a handbook, portfolio or small catalog maintained in Git. Edit <code>app/views/pages.blood</code>. The <a href="/docs/static/#page">third page exercise</a> uses one definition for the exported file and its local server route.</p>
+<h3>Static pages from a database</h3>
+<div class="editor"><div class="filebar">@icon(terminal) Field Notes @copy</div><pre class="brief"><code data-lang="shell">vamp new field_notes --static --hemocortex --no-wasm</code></pre></div>
+<p>Choose this when an author wants to edit posts, covers and galleries in <a href="/docs/static/#jamstack">Studio</a>. Hemocortex supplies the content during the build. Both static starters ship the contents of <code>dist/</code>. The host needs neither Blood nor the authoring database.</p>
+<h3>HTML, forms and optional JSON</h3>
+<div class="editor"><div class="filebar">@icon(terminal) Notebook @copy</div><pre class="brief"><code data-lang="shell">vamp new notebook --full-stack</code></pre></div>
+<p>Use a <a href="/docs/conventions/#create">full-stack server</a> when a request reads live data or submits a change. You run a native process, keep its data across releases and apply migrations. You can <a href="/docs/web/#api">add JSON to an existing resource</a> when another client needs the same data.</p>
+<h3>JSON for an independent client</h3>
+<div class="editor"><div class="filebar">@icon(terminal) Catalog @copy</div><pre class="brief"><code data-lang="shell">vamp new catalog --api --hemocortex</code></pre></div>
+<p>Choose an <a href="/docs/conventions/#api">API server</a> for a mobile app or a separately built frontend. Web derives a typed client from the service declaration. The starter omits the HTML views, stylesheet and local editor. Catalog uses Hemocortex so you can edit rows in Studio. Omit <code>--hemocortex</code> to use SQLite as Notebook does.</p>
+<h2 id="frontend">Decide what runs in the browser</h2>
+<p>A reading-size control works on a static page. A form can submit to a full-stack server with JavaScript disabled. Choose the browser code independently of the publishing workflow.</p>
+<dl>
+  <dt>HTML and CSS</dt>
+  <dd>Explicit <code>--static</code> starts here. Use <code>--no-wasm</code> with <code>--full-stack</code> to skip the browser module. Both HTML starters include precompiled Tailwind and daisyUI. Select <code>--style tailwind</code> for Tailwind alone.</dd>
+  <dt>Blood WebAssembly</dt>
+  <dd>Use <code>--wasm</code> for a portable rule such as a title hint. Explicit <code>--full-stack</code> includes the package by default. Static builds include a loader. On a server, <a href="/docs/cli/#assets">build the client</a> and connect it to your form. Validate the submitted values on the server too.</dd>
+  <dt>Preact</dt>
+  <dd>Use <code>--preact</code> for a local JavaScript component. Start by changing the text-size control in <code>public/frontend/application.js</code>.</dd>
+</dl>
+<p class="note"><strong>Why did the wizard give me a different app?</strong> Accepting every prompt or passing <code>--yes</code> selects a static Hemocortex blog with Blood WASM and daisyUI. An explicit mode has its own defaults. Use the same flags when you <a href="/docs/cli/#new">preview and create</a> a project.</p>
+<h2 id="mixed">Combine public pages and live data</h2>
+<p>For the walking guide, publish the route descriptions as files. A small server can supply the closure status and handle saved walks. Serve the files and API under the same origin, for example by routing <code>/api/</code> to the server. The generated reader rejects requests from other origins. If the status request fails, show “status unavailable” in place of an old “open” label.</p>
+<p>This split gives you two things to release. If most pages need the current status on first load, a single full-stack app is simpler. It can render the description and status together and expose the same information to a mobile client.</p>
+<h2 id="switch">Change your mind later</h2>
+<p>The CLI looks for <code>config/static.blood</code> to choose the build target. Coast already registers its views for both paths, so you can <a href="/docs/static/#switch">try a server build</a>. A custom exporter such as Field Notes needs request handlers for its generated post URLs. In the other direction, decide which records are public and enumerate their URLs at build time. A route like <code>/posts/{id}</code> alone can’t tell an exporter which files to write.</p>

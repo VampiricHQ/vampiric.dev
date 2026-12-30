@@ -1,18 +1,20 @@
-<p class="lede">Vampiric Web has two modes. Choose when Blood should render the page by asking how soon a reader needs to see a change.</p>
+<p class="lede">Vampiric Web is a framework for building websites and JSON services in Blood. Vamp CLI creates the project, runs your tests and builds the files or server you ship.</p>
+<p>Start with <a href="#install">installation</a> and <a href="#new">the project wizard</a>, or go straight to the <a href="/docs/structure/">folder tour</a> and <a href="/docs/cli/">CLI reference</a> if you already have an app.</p>
+<h2 id="choose">When should the page change?</h2>
 <dl>
   <dt><a href="/docs/conventions/">Server mode</a></dt>
   <dd>A native Blood process handles each request. Choose <code>--full-stack</code> for web pages and forms or <a href="/docs/conventions/#api"><code>--api</code> for a JSON service</a>. A reader can see a newly published post on their next request.</dd>
-  <dt><a href="/docs/static/">Static generation</a></dt>
+  <dt><a href="/docs/static/">Static site generation (SSG)</a></dt>
   <dd>Choose <code>--static</code> to render public pages at build time. Upload <code>dist/</code> to a static host. A new post appears after the next build and upload. You can <a href="/docs/static/#switch">switch to a server</a> when readers need accounts.</dd>
 </dl>
-<p>Both starters follow the <a href="/doctrine/#conventions">Rails principle of convention over configuration</a>. Look in <code>config/routes.blood</code> for addresses and <code>app/views/</code> for HTML. A JSON-only app skips the views.</p>
+<p><a href="/docs/modes/">Compare the starters</a> if you need both public pages and live data. To see how one rule controls HTML and JSON, <a href="/docs/web/">follow a post through Vampiric Web</a>.</p>
 <h2>Try Night Journal</h2>
 <p>Explore how a server decides whether a reader can open a post in this interactive blog demo.</p>
 <a class="button primary" href="/demo/">@icon(play) Try the browser demo</a>
 <p>Choose <strong>Publish locally</strong>, then <strong>Return to draft</strong>. The post disappears from the list. Even someone with the direct link should see “Post not found”. Everything stays in this tab.</p>
 <h2 id="install">Install Vamp CLI</h2>
-<p><img src="/assets/still/vampiric-cli.svg" width="42" height="42" alt=""> <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a> is a separate toolkit for Blood and Vampiric projects. Its goal is to be the <a href="https://viteplus.dev/guide/">Vite+</a> of the Blood ecosystem. You can create, test and build Web apps today. Run <code>vamp blood</code> or <code>vamp cloud</code> to preview plans for Blood version management and Cloud deployment.</p>
-<p>On Linux x86-64, download <a href="https://github.com/VampiricHQ/cli/releases/latest">Vamp CLI v0.0.3</a>. The archive includes the Web runtime, <a href="/hemocortex/#studio">Vampiric Studio</a> and the <a href="/docs/static/#jamstack">Hemocortex blog starter</a>. Download <code>vamp-0.0.3-linux-x64.tar</code> and <code>SHA256SUMS</code> into a fresh directory, then run these commands there.</p>
+<p>These guides use <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.3">Vamp CLI v0.0.3</a>, Vampiric Web 0.0.3 and Blood 0.0.24 on Linux x86-64. The CLI archive includes the Web runtime, <a href="/hemocortex/#studio">Vampiric Studio</a> and the <a href="/docs/static/#jamstack">Hemocortex blog starter</a>. You can build an app without cloning the framework.</p>
+<p>Download <code>vamp-0.0.3-linux-x64.tar</code> and <code>SHA256SUMS</code> from that release into a fresh directory, then run these commands there. If you use the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a>, check its filenames and toolchain requirements first.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Verify and install @copy</div><pre class="brief"><code data-lang="shell">sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.3-linux-x64.tar &amp;&amp; ./bin/vamp install
 export PATH="$HOME/.local/bin:$PATH"
 vamp version</code></pre></div>
@@ -31,13 +33,13 @@ vamp version</code></pre></div>
   <dt>4. Styling</dt>
   <dd>Start with daisyUI (Tailwind) or choose Tailwind alone. Both include an editable recipe and compiled CSS.</dd>
 </dl>
-<p>For the default site, run the commands below. The browser build requires <code>wasm-ld</code> and <code>wasm-validate</code> on your PATH. The doctor checks both tools.</p>
+<p>The default site needs access to the pinned Hemocortex Git packages. For the browser build, put Clang with wasm32 support, <code>wasm-ld</code> and <code>wasm-validate</code> on your PATH. For a first build without Studio or browser tools, start with <a href="/docs/static/#fixed">Coast</a> instead.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Build and open Studio @copy</div><pre><code data-lang="shell">cd field_notes
 vamp doctor --browser
 vamp build --release
 vamp db studio</code></pre></div>
 <p>For a script, <code>vamp new field_notes --yes</code> takes all four defaults. Preview the files first with <code>--dry-run --json</code>. Follow the <a href="/docs/static/#jamstack">blog guide</a> to publish your first edit or <a href="/docs/conventions/#update">upgrade Web inside a project</a>.</p>
-<h2 id="source">Run the Web examples from source</h2>
+<h2 id="source">Optional · Run the Web examples from source</h2>
 <p>You’ll also need Git for the examples. We tested these commands on Linux x86-64. Use fictional data while the framework is experimental.</p>
 <p>Open a terminal in a folder where you keep projects. Check your tools, then download the framework once.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre class="brief"><code data-lang="shell">blood --version
