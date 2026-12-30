@@ -110,3 +110,30 @@ test "B05 ranges reject partial or extra windows, zero successes and unsafe CPU 
     lower.push(WindowStats { offered: 1, successes: 1 })
     assert (try aggregate_windows(lower, lower)) is .Err(_)
 }
+
+test "B05 load ranges preserve explicit gaps for every action in the application trace" {
+    let rows = range_samples()
+    let kinds = load_kinds("nightwire")
+    assert kinds == ["ranked", "reply", "vote"]
+    assert load_kinds("coven") == ["feed", "friendship", "post", "publish"]
+    assert load_kinds("fangmates") == ["decision", "discover", "match"]
+    for i in 0..ROUNDS {
+        rows[i].actions.push(.{ kind: "ranked", offered: 1, successes: 1, p95_ns: i + 1 })
+        if i % 2 == 0 { rows[i].actions.push(.{ kind: "vote", offered: 1, successes: 1 }) }
+    }
+    for kind in ["common", "lower", "upper"] {
+        let ranges = load_ranges(kind, kinds, rows)?
+        assert ranges.kind == kind && ranges.actions.len() == 1 && ranges.actions[0].kind == "ranked"
+        assert ranges.actions[0].p95_ns.median == ExactValue { whole: 3, numerator: 1, denominator: 2 }
+        assert ranges.omitted_actions.len() == 2
+        assert ranges.omitted_actions[0].kind == "reply"
+        assert ranges.omitted_actions[0].missing_rounds == [1u64, 2, 3, 4, 5, 6]
+        assert ranges.omitted_actions[1].kind == "vote"
+        assert ranges.omitted_actions[1].missing_rounds == [2u64, 4, 6]
+    }
+    assert (try load_ranges("common", kinds, rows[0..5])) is .Err(_)
+    rows[1].actions.push(.{ kind: "match", offered: 1, successes: 1 })
+    assert (try load_ranges("upper", kinds, rows)) is .Err(_)
+    rows[1].actions[1].kind = "ranked"
+    assert (try load_ranges("lower", kinds, rows)) is .Err(_)
+}

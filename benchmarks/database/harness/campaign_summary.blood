@@ -15,6 +15,7 @@ priv struct CampaignWindow {
 @derive(std.Json)
 priv struct CampaignCell {
     cell: Cell, gate_failure: str, ranges: Option<WindowRanges>,
+    loads: Vec<LoadRanges> = [],
 }
 
 @derive(std.Json)
@@ -68,7 +69,7 @@ priv fn campaign_window(row: WindowReceipt, cells: [Cell]) -> CampaignWindow fai
 // The verified schedule fixes the order within each cell, even when
 // other providers are absent. Never include a pilot in a measured round.
 priv fn measured_case(cell: Cell, provider: u64, failure: str, windows: [CampaignWindow])
-    -> (Case, Option<WindowRanges>) fails { std.sys.IoError } {
+    -> (Case, Option<WindowRanges>, Vec<LoadRanges>) fails { std.sys.IoError } {
     let item = Case { cell: cell.clone(), failure: failure.clone(), rounds: [] }
     let indices = Vec.new<u64>()
     for i in 0..windows.len() {
@@ -78,9 +79,10 @@ priv fn measured_case(cell: Cell, provider: u64, failure: str, windows: [Campaig
         if w.receipt.ticket.kind != "pilot" { indices.push(i) }
     }
     if item.failure.is_empty() && indices.len() != 3 * ROUNDS { item.failure = "missing or extra trial" }
-    if !item.failure.is_empty() { return (move item, .None) }
+    if !item.failure.is_empty() { return (move item, .None, []) }
     let common = Vec.new<WindowStats>()
     let lower = Vec.new<WindowStats>()
+    let upper = Vec.new<WindowStats>()
     for i in 0..ROUNDS {
         let c = windows[indices[3 * i]].receipt
         let l = windows[indices[3 * i + 1]].receipt
@@ -99,15 +101,23 @@ priv fn measured_case(cell: Cell, provider: u64, failure: str, windows: [Campaig
         })
         let cm = c.metrics ?? fail std.sys.io(.Invalid, "missing common observations")
         let lm = l.metrics ?? fail std.sys.io(.Invalid, "missing lower observations")
+        let um = u.metrics ?? fail std.sys.io(.Invalid, "missing upper observations")
         common.push(cm.clone())
         lower.push(lm.clone())
+        upper.push(um.clone())
     }
     item.failure = case_error(item, provider)
     if !item.failure.is_empty() {
         item.rounds.clear()
-        return (move item, .None)
+        return (move item, .None, [])
     }
-    (move item, .Some(aggregate_windows(common, lower)?))
+    let kinds = load_kinds(cell.app)
+    let loads: Vec<LoadRanges> = [
+        load_ranges("common", kinds, common)?,
+        load_ranges("lower", kinds, lower)?,
+        load_ranges("upper", kinds, upper)?,
+    ]
+    (move item, .Some(aggregate_windows(common, lower)?), move loads)
 }
 
 // Called after the host replays raw evidence and matches the complete
@@ -133,8 +143,8 @@ priv fn campaign_result(state: RunState) -> CampaignResult fails { std.sys.IoErr
     let width = providers().len()
     for i in 0..cells.len() {
         let failure = if offers.is_empty() { "" } else { offers[i].failure.clone() }
-        let (item, ranges) = measured_case(cells[i], i % width, failure, result.windows)?
-        result.cases.push(.{ cell: cells[i].clone(), gate_failure: item.failure.clone(), ranges })
+        let (item, ranges, loads) = measured_case(cells[i], i % width, failure, result.windows)?
+        result.cases.push(.{ cell: cells[i].clone(), gate_failure: item.failure.clone(), ranges, loads })
         evidence.cases.push(move item)
     }
     let (error, rows, review) = campaign_scores(evidence, state.finished && !offers.is_empty())

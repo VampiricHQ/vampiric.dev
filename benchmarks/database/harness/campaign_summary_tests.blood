@@ -32,6 +32,23 @@ test "B05 campaign summary retains all windows, uses paired outcomes and emits s
         assert ranges.actions.len() >= 3 && ranges.omitted_actions.is_empty()
         let expected = if row.cell.provider == "sqlite" { 10u64 } else { 20u64 }
         assert ranges.lower_successes_per_second.median == ExactValue { whole: expected }
+        assert row.loads.len() == 3
+        let kinds = load_kinds(row.cell.app)
+        for (i, kind, median_ns) in [(0u64, "common", 73_500_000u64),
+                                     (1u64, "lower", 213_500_000u64),
+                                     (2u64, "upper", 273_500_000u64)] {
+            let load = row.loads[i]
+            assert load.kind == kind && load.metrics.p95_ns.median.whole == median_ns
+            assert load.metrics.peak_bytes.min == 129 * 1_048_576 && load.metrics.peak_bytes.max == 134 * 1_048_576
+            assert load.actions.len() == kinds.len() && load.omitted_actions.is_empty()
+            for j in 0..kinds.len() {
+                assert load.actions[j].kind == kinds[j] && load.actions[j].p95_ns.median.whole == median_ns
+            }
+        }
+        assert std.json.encode(row.loads[0].metrics) == std.json.encode(ranges.common)
+        assert std.json.encode(row.loads[0].actions) == std.json.encode(ranges.actions)
+        assert row.loads[1].metrics.successes == ranges.lower_successes
+        assert row.loads[2].metrics.offered.min > row.loads[1].metrics.offered.max
     }
     for pair in report.comparisons {
         if pair.baseline == "sqlite" { assert pair.outcome == "mixed" }
@@ -75,12 +92,12 @@ test "B05 campaign summary preserves pilot failures and partial metrics without 
     let retired = 0u64
     for c in report.cases {
         if c.cell.provider == "sqlite" {
-            assert c.gate_failure == "oom" && c.ranges.is_none()
+            assert c.gate_failure == "oom" && c.ranges.is_none() && c.loads.is_empty()
             missing += 1
         } else if c.gate_failure == "interrupted" {
-            assert c.ranges.is_none()
+            assert c.ranges.is_none() && c.loads.is_empty()
             retired += 1
-        } else { assert c.ranges is .Some && c.gate_failure.is_empty() }
+        } else { assert c.ranges is .Some && c.gate_failure.is_empty() && c.loads.len() == 3 }
     }
     assert missing == 9 && retired == 1
     let skipped = 0u64
@@ -97,6 +114,36 @@ test "B05 campaign summary preserves pilot failures and partial metrics without 
         }
     }
     assert skipped == missing
+}
+
+@timeout(ms: 180_000)
+test "B05 a zero-success upper round keeps observed costs but cannot define CPU per success" {
+    let (source, ledger) = mock_windows(false)?
+    let state = run_state(source, "inputs", ledger)?
+    let i = state.pilot_count + 2
+    assert state.receipts[i].ticket.kind == "upper"
+    let m = state.receipts[i].metrics.clone() ?? fail std.sys.io(.Invalid, "missing upper window")
+    m.successes = 0
+    m.errors = m.offered
+    m.peak_bytes = 156 * 1_048_576
+    for row in mut m.actions {
+        row.successes = 0
+        row.errors = row.offered
+    }
+    state.receipts[i].metrics = .Some(move m)
+    let report = summary_report(state)?
+    assert report.gate_failure.is_empty() && report.comparisons.len() == 36
+    assert report.windows[i].workload == "overload" && report.windows[i].cpu_ns_per_success.is_none()
+    let cell = report.cases[0]
+    let upper = cell.loads[2]
+    assert upper.metrics.cpu_ns_per_success.is_none() && upper.metrics.cpu_us.min > 0
+    assert upper.metrics.peak_bytes.max == 156 * 1_048_576
+    assert upper.metrics.successes.min == 0 && upper.metrics.errors.max == upper.metrics.offered.max
+    for row in upper.actions { assert row.successes.min == 0 && row.errors.max > 0 }
+    assert cell.loads[0].metrics.cpu_ns_per_success is .Some && cell.loads[1].metrics.cpu_ns_per_success is .Some
+    let ranges = cell.ranges ?? fail std.sys.io(.Invalid, "missing capacity range")
+    assert ranges.lower_successes_per_second.median.whole == 20
+    assert ranges.common.peak_bytes.max == 134 * 1_048_576
 }
 
 @timeout(ms: 180_000)
