@@ -16,7 +16,7 @@ test "the app guide uses the released CLI and the journal builds directly with B
     }
 }
 
-test "home and benchmarks point to the database plan and preserve the HTTP section links" {
+test "home and benchmarks link the database report and preserve the HTTP section links" {
     provide { std.sys.SystemFs } {
         let home = fragment("home")?
         let topics = fragment("benchmark-nav")?
@@ -32,7 +32,9 @@ test "home and benchmarks point to the database plan and preserve the HTTP secti
             assert plan.contains("href=\"https://github.com/VampiricHQ/$repo\"")
         }
         assert plan.contains("href=\"/benchmarks/#performance\"")
-        assert !plan.contains("vamp add hemocortex")
+        assert plan.contains("Vamp CLI 0.0.2") && plan.contains("vamp add hemocortex --dry-run")
+        assert plan.contains("<code>vamp add hemocortex</code>") && plan.contains("#released-cli")
+        for page in [home, topics, plan] { assert page.contains("href=\"/benchmarks/databases/\"") }
     }
 }
 
@@ -59,14 +61,14 @@ test "each local app has complete commands for both Hemocortex modes, SQLite, Po
         let examples = example_apps()?
         assert !examples.contains("@commands(") && !examples.contains("@port") && !examples.contains("@app")
         assert examples.contains("Blood 0.0.24")
-        for item in [("nightwire", "13101"), ("coven", "3000"), ("fangmates", "13103")] {
+        for item in [("nightwire", "13101", "4949"), ("coven", "3000", "22122"), ("fangmates", "13103", "4951")] {
             let app = item.0
             let port = item.1
             let section = examples.split("id=\"$app\"")[1].split("</section>")[0]
             let bin = if app == "coven" { "tmp/bin" } else { "tmp" }
             let file = if app == "coven" { "tmp/embedded.hcx" } else { "tmp/demo.hcx" }
-            let remote = if app == "coven" { "tmp/standalone.hcx 22122" } else { "tmp/remote.hcx 4949" }
-            let endpoint = if app == "coven" { "hc://127.0.0.1:22122" } else { "hc://127.0.0.1:4949" }
+            let remote = if app == "coven" { "tmp/standalone.hcx 22122" } else { "tmp/remote.hcx ${item.2}" }
+            let endpoint = "hc://127.0.0.1:${item.2}"
             assert section.contains("blood build $app.main --frozen --release -o $bin/$app")
             for target in [file.clone(), endpoint.clone()] {
                 assert section.contains("$bin/$app db prepare --database $target")
@@ -94,6 +96,10 @@ test "database pages separate exploratory measurements from the future full app 
         assert examples.contains("NIGHTWIRE_SHARED=1") && examples.contains("FANGMATES_SHARED=1") && examples.contains("COVEN_SHARED=1")
         assert examples.contains("NIGHTWIRE_MODERATOR") && examples.contains("COVEN_MODERATOR") && examples.contains("FANGMATES_MODERATOR")
         assert plan.contains("App study · No scores yet")
+        assert plan.contains("13 verified runs and five exclusions") && plan.contains("54 combinations")
+        for path in ["coven", "fangmates", "recovery"] {
+            assert plan.contains("href=\"/benchmarks/databases/$path/\"")
+        }
         assert plan.contains("254,016 operations") && plan.contains("bench/preview")
         assert plan.contains("Comparing Embedded Databases") && plan.contains("Comparing Server Databases")
         assert plan.contains("Hemocortex embedded") && plan.contains("Hemocortex server")

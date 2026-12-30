@@ -1,0 +1,133 @@
+namespace ecosystem
+
+priv fn db_label(kind: str) -> str fails { std.Malformed } {
+    match kind {
+        "" => "All actions", "ranked" => "Rankings", "vote" => "Votes", "reply" => "Replies",
+        "feed" => "Feed", "post" => "Read posts", "publish" => "Publish posts", "friendship" => "Invitations",
+        "decision" => "Decisions", "match" => "Matches", "discover" => "Discovery",
+        _ => fail std.Malformed { at: 0 },
+    }
+}
+
+priv fn db_fixed(n: u64, scale: u64) -> str {
+    let v = (100 * n + scale / 2) / scale
+    "${v / 100}.${v / 10 % 10}${v % 10}"
+}
+
+priv fn db_value(n: u64, memory: bool) -> str {
+    if memory { return "${db_fixed(n, 1_048_576)} MiB" }
+    "${db_fixed(n, 1_000_000)} ms"
+}
+
+priv fn db_compare(n: u64, base: u64, memory: bool) -> str {
+    if base == 0 || n == 0 { return "No baseline" }
+    let factor = db_fixed(std.num.max(n, base), std.num.min(n, base))
+    if factor == "1.00" { return "≈ 1.00×" }
+    if memory { return "${db_fixed(n, base)}× as much" }
+    if n < base { return "$factor× faster" }
+    "$factor× as long"
+}
+
+priv fn db_exclusion(row: DbRow) -> str {
+    match row.failure {
+        "oom" => "Out of memory",
+        "memory-limit" => "Memory limit reached",
+        "generator-overload" => "Generator overloaded",
+        "correctness" => "History unverified",
+        "missing-evidence" => "Incomplete evidence",
+        _ => escape(row.failure),
+    }
+}
+
+priv fn db_measure(row: DbRow, kind: str, metric: str) -> u64 fails { std.Malformed } {
+    if !row.failure.is_empty() { return 0 }
+    if metric == "memory" {
+        let w = row.window ?? fail std.Malformed { at: 0 }
+        return w.metrics.peak_bytes
+    }
+    let a = db_stat(row, kind)?
+    match metric {
+        "p50" => a.p50_ns, "p95" => a.p95_ns, "p99" => a.p99_ns,
+        _ => fail std.Malformed { at: 0 },
+    }
+}
+
+// Use the same zero-based scale for both groups, but compute a ratio
+// only against the verified Hemocortex row of the corresponding group.
+priv fn db_panel(data: DbLoad, kind: str, metric: str, title: str, indices: [u64], maximum: u64)
+    -> str fails { std.Malformed } {
+    let memory = metric == "memory"
+    let base = db_measure(data.rows[indices[0]], kind, metric)?
+    let rows = "<section class=\"db-panel\"><h2>$title</h2><ul>"
+    for i in indices {
+        let row = data.rows[i]
+        let name = db_name(row.provider)?
+        let target = i == indices[0]
+        let style = if target { "db-engine" } else { "db-other" }
+        rows.push("<li class=\"$style\"><b>$name</b>")
+        let value = db_measure(row, kind, metric)?
+        if !row.failure.is_empty() {
+            rows.push("<span class=\"db-failure\">Excluded · ${db_exclusion(row)}</span></li>")
+            continue
+        }
+        db_require(value > 0 && maximum >= value)?
+        let note = if target { "Baseline" } else { db_compare(value, base, memory) }
+        let width = db_fixed(100 * value, maximum)
+        rows.push("<span class=\"db-bar\" aria-hidden=\"true\"><i style=\"width:$width%\"></i></span>")
+        rows.push("<strong>${db_value(value, memory)}</strong><small>$note</small></li>")
+    }
+    rows.push("</ul></section>")
+    move rows
+}
+
+priv fn db_charts(data: DbLoad, kind: str) -> str fails { std.Malformed } {
+    let selectors = "<fieldset class=\"db-switch\"><legend>Measure</legend>"
+    let charts = ""
+    for (id, name) in [("p95", "P95"), ("p50", "Median"), ("p99", "P99"), ("memory", "Peak memory")] {
+        if id == "memory" && !kind.is_empty() { continue }
+        let checked = if id == "p95" { " checked" } else { "" }
+        selectors.push("<input id=\"db-$id\" name=\"measure\" type=\"radio\"$checked><label for=\"db-$id\">$name</label>")
+        let maximum = 0u64
+        for row in data.rows { maximum = std.num.max(maximum, db_measure(row, kind, id)?) }
+        let note = match id {
+            "p95" => "95% of actions finished within the time shown.",
+            "p50" => "Half of the actions finished within the time shown.",
+            "p99" => "99% of actions finished within the time shown.",
+            _ => "Peak memory includes workers, the database and file cache during the timed minute.",
+        }
+        let direction = if id == "memory" { "Shorter bars mean less memory." } else { "Shorter bars are faster." }
+        charts.push("<div class=\"db-graphs db-$id\"><p><strong>$direction</strong> $note</p>")
+        charts.push(db_panel(data, kind, id, "Comparing Embedded Databases", [0u64, 2u64], maximum)?)
+        charts.push(db_panel(data, kind, id, "Comparing Server Databases", [1u64, 3u64, 4u64, 5u64], maximum)?)
+        charts.push("</div>")
+    }
+    selectors.push(charts)
+    selectors.push("</fieldset>")
+    move selectors
+}
+
+priv fn db_table(data: DbLoad, kind: str, url: str) -> str fails { std.Malformed } {
+    let rows = """
+        <div class="db-scroll" tabindex="0" role="region" aria-label="All results. Scroll horizontally for more columns.">
+        <table><caption>${db_label(kind)?} · Open a database to inspect the original sample</caption>
+        <thead><tr><th scope="col">Database</th><th scope="col">On time</th><th scope="col">Retries</th>
+        <th scope="col">Median</th><th scope="col">P95</th><th scope="col">P99</th><th scope="col">Peak</th></tr></thead>
+        <tbody>
+        """
+    for i in [0u64, 2u64, 1u64, 3u64, 4u64, 5u64] {
+        let row = data.rows[i]
+        let name = db_provider_title(row.provider)?
+        rows.push("<tr><th scope=\"row\"><a href=\"$url/${row.file}\">$name</a></th>")
+        if !row.failure.is_empty() {
+            rows.push("<td colspan=\"6\">Excluded · ${db_exclusion(row)}</td></tr>")
+            continue
+        }
+        let a = db_stat(row, kind)?
+        rows.push("<td>${a.successes} / ${a.offered}</td><td>${a.retries}</td>")
+        for n in [a.p50_ns, a.p95_ns, a.p99_ns] { rows.push("<td>${db_value(n, false)}</td>") }
+        let peak = if kind.is_empty() { db_value(db_measure(row, kind, "memory")?, true) } else { "Whole run only" }
+        rows.push("<td>$peak</td></tr>")
+    }
+    rows.push("</tbody></table></div>")
+    move rows
+}

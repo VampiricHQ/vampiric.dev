@@ -30,10 +30,11 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
     let kit = build_icons(assets)?
     let home = fragment("home")?.replace("@count", kit.count).replace("@extensions", "${items.len()}")
     write_report(out, mut home)?
+    write_database_report(out, mut home)?
     publish(out, "", layout(.{ title: "Vampiric Web — The full-stack web framework for Blood",
         description: "Build static sites and full-stack apps in Blood with Vampiric Web. Generate forms, database migrations and tests with Vamp CLI." }, home)?)?
     publish(out, "hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
-        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore the recovery tests and plans to compare databases on small servers." }, fragment("hemocortex")?)?)?
+        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, fragment("hemocortex")?)?)?
     publish(out, "examples/", layout(.{ title: "Example apps · Vampiric",
         description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?)?
     publish(out, "icons/", layout(.{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?, "Icons")?)?
@@ -73,7 +74,7 @@ priv fn example_apps() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.
             .replace("@bin", if app == "coven" { "tmp/bin" } else { "tmp" })
             .replace("@file", if app == "coven" { "tmp/embedded.hcx" } else { "tmp/demo.hcx" })
             .replace("@remote", if app == "coven" { "tmp/standalone.hcx" } else { "tmp/remote.hcx" })
-            .replace("@dbport", if app == "coven" { "22122" } else { "4949" })
+            .replace("@dbport", if app == "coven" { "22122" } else { item.4 })
         examples = examples.replace("@commands($app)", snippet).replace("@rev($app)", item.2)
     }
     examples
@@ -105,7 +106,7 @@ priv fn write_report(out: str, mut home: str) needs { std.sys.Fs, std.sys.Stdio 
     let sections = fragment("benchmark-nav")?
     sections.push(std.sys.Fs.read_text("$root/report/sections.html")?)
     publish(out, "benchmarks/", layout(.{ title: "Benchmarks · Vampiric",
-        description: "Compare HTTP throughput and latency across seven web servers and explore the separate Hemocortex database benchmark plan." },
+        description: "Compare HTTP throughput and latency across seven web servers and explore separate application benchmarks for Hemocortex and other databases." },
         sections, "Benchmarks")?)?
     let report = std.sys.Fs.read_text("$root/report/index.html")?
         .replace("href=\"../results/raw/\"", "href=\"/assets/http-samples-2026-12-27.zip\"")

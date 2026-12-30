@@ -23,6 +23,12 @@ Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosys
 
 The dated benchmark sections in [the report](../benchmarks/http/report/sections.html) preserve the published charts and tables. The build verifies the two data files by digest before publishing. Refresh the report, sections, homepage figures and digests together after a new measurement. The [icon release](../brand/library/releases/) includes the offline picker and npm tarball. The Blood exporter checks paths and CRCs and extracts the public subset. The historical Python renderer and asset preparation tools are outside the website build.
 
+### Database benchmarks
+
+Open `/benchmarks/databases/` in a local build to compare Nightwire, Coven and Fangmates. Each action has a static page. The radio buttons select median, p95, p99 and, for full runs, peak memory. The recovery tab covers 18 smaller crash checks. No database or running demo is required to read the report.
+
+The [Blood exporter](ecosystem/app/views/database_report.blood) checks the digests of the reports, raw attempts and generated CSV files. To update the site, first replay the [Nightwire](../benchmarks/database/results/writer-v1/) and [community](../benchmarks/database/results/communities-v1/) archives following their verification commands. Commit the evidence, then update the source revision and digests together. Run the site tests and rebuild. Retain exclusions in both downloads. A fixed load of ten actions per second cannot establish maximum throughput.
+
 ## Code examples
 
 For Blood examples, put HTML-escaped source inside `<code data-lang="blood">…</code>`. Use the same marker for an inline expression or wrap it in `<pre>` for a full listing. The final Blood build adds [Blood Highlight](https://github.com/VampiricHQ/blood_highlight) spans to the static HTML, so colours work with JavaScript disabled. Rebuild the site after changing the highlighter. The site ships a [vendored copy](ecosystem/vendor/) for offline builds.

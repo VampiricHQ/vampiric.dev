@@ -1,0 +1,297 @@
+namespace ecosystem
+
+// Only the digest-pinned output of db_host --audit-load enters the site.
+// The host tests replay the raw HTTP history, cgroup data and restart witness.
+@derive(std.Json)
+priv struct DbAction {
+    kind: str = "", offered: u64, successes: u64, errors: u64, retries: u64,
+    p50_ns: u64, p95_ns: u64, p99_ns: u64,
+}
+
+@derive(std.Json)
+priv struct DbMetrics {
+    offered: u64, successes: u64, errors: u64, retries: u64,
+    p50_ns: u64, p95_ns: u64, p99_ns: u64, peak_bytes: u64, actions: Vec<DbAction>,
+}
+
+@derive(std.Json)
+priv struct DbWindow {
+    exploratory: bool, app: str, profile: str, window_ns: u64, history_verified: bool,
+    failure: str, evidence_sha256: str, reopened_rows: Option<u64>, metrics: DbMetrics,
+}
+
+@derive(std.Json)
+priv struct DbRow {
+    provider: str, file: str, sha256: str, failure: str, window: Option<DbWindow>,
+}
+
+@derive(std.Json)
+priv struct DbLoad {
+    app: str, exploratory: bool, scored: bool, profile: str, offered: u64, window_ns: u64,
+    excluded: u64, rows: Vec<DbRow>,
+}
+
+priv struct DbSource {
+    app: str, name: str, archive: str, summary: str, revision: str, digest: str, csv_digest: str,
+}
+
+priv const DB_WEB: str = "/benchmarks/databases/"
+priv const DB_DATA: str = "../../benchmarks/database/results"
+
+priv fn db_sources() -> Vec<DbSource> {
+    [
+        .{ app: "nightwire", name: "Nightwire", archive: "writer-v1", summary: "results.json",
+           revision: "22f4d297b65753224447ad0f7769c43091c42597",
+           digest: "8b72e2ce99f54f5306dc9daa0a05a7794af5361c97af1fc48a5b28d6d0cdf8eb",
+           csv_digest: "435c4bae6ea7be35e265671d8d2daaa7fce124454058be4fae536a0685b7b197" },
+        .{ app: "coven", name: "Coven", archive: "communities-v1", summary: "coven-results.json",
+           revision: "0d2e4d07f95a2fca93e2f5e230f0b661e540dfcb",
+           digest: "fa2cde34785ec1f7903f45beb06b8d30bc907598949b1885699082b5700f2623",
+           csv_digest: "7672207b0cda764ad68ba241d377d989c0324d247a1ed73af3c91172adabab6e" },
+        .{ app: "fangmates", name: "Fangmates", archive: "communities-v1", summary: "fangmates-results.json",
+           revision: "0d2e4d07f95a2fca93e2f5e230f0b661e540dfcb",
+           digest: "6d9fc6443f1b77c38aec2f2e08e904b636b1e7a6a4c27443f5931605df3cc9d8",
+           csv_digest: "e33d94e6f534fb83eb6d0a5997286cfd9859ddc909bed7e4ba3e04844c85685a" },
+    ]
+}
+
+priv fn db_actions(app: str) -> Vec<str> {
+    match app {
+        "nightwire" => ["ranked", "vote", "reply"],
+        "coven" => ["feed", "post", "friendship", "publish"],
+        "fangmates" => ["discover", "decision", "match"],
+        _ => [],
+    }
+}
+
+priv fn db_name(provider: str) -> str fails { std.Malformed } {
+    match provider {
+        "hemocortex-embedded" | "hemocortex-server" => "Hemocortex",
+        "sqlite" => "SQLite", "postgresql" => "PostgreSQL", "mysql" => "MySQL", "mongodb" => "MongoDB",
+        _ => fail std.Malformed { at: 0 },
+    }
+}
+
+priv fn db_require(ok: bool) fails { std.Malformed } {
+    if !ok { fail std.Malformed { at: 0 } }
+}
+
+priv fn db_providers() -> Vec<str> {
+    ["hemocortex-embedded", "hemocortex-server", "sqlite", "postgresql", "mysql", "mongodb"]
+}
+
+priv fn db_provider_title(provider: str) -> str fails { std.Malformed } {
+    if provider == "hemocortex-embedded" { return "Hemocortex embedded" }
+    if provider == "hemocortex-server" { return "Hemocortex server" }
+    db_name(provider)?
+}
+
+priv fn db_summary(source: DbSource, bytes: str) -> DbLoad fails { std.Malformed } {
+    db_require(std.enc.hex_32(std.crypto.sha256(bytes)) == source.digest)?
+    let report = std.json.decode<DbLoad>(bytes) ?? fail std.Malformed { at: 0 }
+    db_require(report.exploratory && !report.scored && report.app == source.app && report.profile == "micro" &&
+               report.offered == 600 && report.window_ns == 60_000_000_000 && report.rows.len() == 6)?
+    let providers = db_providers()
+    let excluded = 0u64
+    for i in 0u64..providers.len() {
+        let row = report.rows[i]
+        db_require(row.provider == providers[i] && row.file == "${report.app}-micro/${row.provider}.json")?
+        if !row.failure.is_empty() { excluded += 1; continue }
+        let window = row.window ?? fail std.Malformed { at: 0 }
+        let m = window.metrics
+        db_require(window.history_verified && window.exploratory && window.failure.is_empty() &&
+                   window.reopened_rows.is_some() && window.app == report.app && window.profile == report.profile &&
+                   window.window_ns == report.window_ns && window.evidence_sha256 == row.sha256 &&
+                   m.offered == report.offered && m.peak_bytes > 0 && m.p95_ns > 0)?
+        let actions = db_actions(report.app)
+        db_require(m.actions.len() == actions.len())?
+        for kind in actions {
+            db_require(m.actions.any(|a: DbAction| a.kind == kind && a.offered > 0))?
+        }
+    }
+    db_require(excluded == report.excluded)?
+    move report
+}
+
+priv fn db_stat(row: DbRow, kind: str) -> DbAction fails { std.Malformed } {
+    let w = row.window ?? fail std.Malformed { at: 0 }
+    let m = w.metrics
+    if kind.is_empty() {
+        return .{ kind: "all", offered: m.offered, successes: m.successes, errors: m.errors,
+            retries: m.retries, p50_ns: m.p50_ns, p95_ns: m.p95_ns, p99_ns: m.p99_ns }
+    }
+    for a in m.actions { if a.kind == kind { return a.clone() } }
+    fail std.Malformed { at: 0 }
+}
+
+// Peak memory belongs to the service for the full minute. Never attribute
+// it to an individual action. Blank cells keep an exclusion distinct from zero.
+priv fn db_csv(report: DbLoad) -> str fails { std.Malformed } {
+    let csv = "app,provider,action,offered,on_time,errors,retries,p50_ns,p95_ns,p99_ns,peak_bytes,exclusion\n"
+    for row in report.rows {
+        let prefix = "${report.app},${row.provider}"
+        if !row.failure.is_empty() {
+            csv.push("$prefix,all,${report.offered},,,,,,,,${row.failure}\n")
+            continue
+        }
+        let w = row.window ?? fail std.Malformed { at: 0 }
+        let kinds = Vec.new<str>()
+        kinds.push("")
+        for kind in db_actions(report.app) { kinds.push(kind.clone()) }
+        for kind in kinds {
+            let a = db_stat(row, kind)?
+            let peak = if kind.is_empty() { "${w.metrics.peak_bytes}" } else { "" }
+            csv.push("$prefix,${a.kind},${a.offered},${a.successes},${a.errors},${a.retries},${a.p50_ns},${a.p95_ns},${a.p99_ns},$peak,\n")
+        }
+    }
+    move csv
+}
+
+priv fn db_path(app: str, kind: str) -> str {
+    let page = if app == "nightwire" { DB_WEB.clone() } else { "$DB_WEB$app/" }
+    if kind.is_empty() { return move page }
+    "$page$kind/"
+}
+
+priv fn db_link(label: str, href: str, selected: bool) -> str {
+    let current = if selected { " aria-current=\"page\"" } else { "" }
+    "<a href=\"$href\"$current>$label</a>"
+}
+
+priv fn db_navigation(app: str) -> str {
+    let choices = ""
+    for item in db_sources() {
+        choices.push(db_link(item.name, db_path(item.app, ""), item.app == app))
+    }
+    choices.push(db_link("Recovery", "${DB_WEB}recovery/", app == "recovery"))
+    move choices
+}
+
+priv fn db_page(source: DbSource, report: DbLoad, kind: str) -> str fails { std.Malformed } {
+    let app = source.app
+    let site = db_path(app, "")
+    let repo = "$SOURCE/tree/${source.revision}/benchmarks/database"
+    let files = "$SOURCE/blob/${source.revision}/benchmarks/database"
+    let archive = "$repo/results/${source.archive}"
+    let choices = db_navigation(app)
+    let actions = db_link("All actions", "$site#compare", kind.is_empty())
+    for k in db_actions(app) {
+        actions.push(db_link(db_label(k)?, "${db_path(app, k)}#compare", k == kind))
+    }
+    let passed = report.rows.len() - report.excluded
+    let overview = match app {
+        "nightwire" => "420 ranking reads, 120 votes and 60 replies",
+        "coven" => "420 feed reads, 60 post reads, 60 invitations and 60 new posts",
+        "fangmates" => "360 discovery views, 180 decisions and 60 match views",
+        _ => fail std.Malformed { at: 0 },
+    }
+    let graph = db_charts(report, kind)?
+    let details = db_table(report, kind, "$files/results/${source.archive}")?
+    let experiment = if app == "nightwire" {
+        """
+        <p><strong>One change to the allocator.</strong> Both embedded databases finished a
+        <a href="$archive#separate-allocator-experiment">separate run with one glibc arena</a>.
+        The chart keeps the original settings for every database.</p>
+        """
+    } else if app == "coven" {
+        """
+        <p>MySQL ran out of memory before startup finished. An HTTP timeout left MongoDB without
+        a complete sample. Neither attempt supplies a response time.</p>
+        """
+    } else {
+        """
+        <p>MySQL ran out of memory during startup. All five other configurations completed the minute
+        without retries and verified 260,186 records after reopening.</p>
+        """
+    }
+    """
+    <div class="wrap db-report">
+      <div class="db-heading">
+        <div><p class="db-kicker"><a href="/benchmarks/">Benchmarks</a> / Databases</p>
+        <h1>Database benchmarks</h1></div>
+        <p class="db-date">Exploratory · 30 Dec 2026</p>
+      </div>
+      <nav class="db-apps" aria-label="Application">$choices</nav>
+      <div class="db-intro">
+        <div><h2>${source.name} on 512 MiB</h2>
+        <p>One CPU for the app and database, with no swap. Each run scheduled $overview in one minute.</p></div>
+        <p class="db-tally"><strong>$passed / 6</strong> verified runs</p>
+      </div>
+      <section id="compare" aria-label="${source.name} results">
+        <nav class="db-actions" aria-label="Action">$actions</nav>
+        $graph
+        <p class="db-key">Each ratio compares the named database with Hemocortex in its own group.
+        Both charts start at zero and share a scale. Excluded runs have no timing bar or ratio.</p>
+        <details class="db-values">
+          <summary>Data table and original samples</summary>$details
+        </details>
+      </section>
+      <div class="db-notes">
+        <section><h2>What we measured</h2>
+          <p>We offered ten actions per second to each configuration. Times start at the scheduled arrival
+          and include queueing, retries and redirects to the final page. More on-time responses are better.</p>
+          <p>We used 10,000 fictional members and 250,000 related records, then warmed up with 100 reads.
+          Each database had one turn on a shared Linux machine. We checked the page history and reopened records.
+          These runs cannot establish capacity or variability.</p>
+          $experiment
+        </section>
+        <section><h2>Check the evidence</h2>
+          <p>One <a href="/hemocortex/">Hemocortex</a> engine works inside the app or as a server.
+          Both modes share the same Vampiric models and SQL interface. SQLite remains the framework default.</p>
+          <p>The <a href="$archive/preflight/">small recovery checks</a> restart three apps on all six configurations.
+          They test correctness separately from these timed runs.</p>
+          <nav class="db-downloads" aria-label="Downloads and instructions">
+            <a href="${site}results.csv" download="${app}-micro.csv">CSV</a>
+            <a href="${site}results.json" download="${app}-micro.json">JSON</a>
+            <a href="$archive">Verify the data</a>
+            <a href="$files/protocol.json">Protocol</a>
+            <a href="https://github.com/VampiricHQ/$app#run-locally">Run ${source.name} locally</a>
+          </nav>
+        </section>
+      </div>
+    </div>
+    """
+}
+
+priv fn db_styles(page: str) -> str {
+    page.replace("</head>", "<link rel=\"stylesheet\" href=\"/assets/databases.css\"></head>")
+}
+
+priv fn write_database_report(out: str, mut home: str)
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let checks = db_recovery("$DB_DATA/writer-v1/preflight",
+        "d06216a4979b03ed67623213dc33661652508e5a00603e2657dc5d1b7792d17b",
+        "$SOURCE/blob/22f4d297b65753224447ad0f7769c43091c42597/benchmarks/database/results/writer-v1/preflight")?
+    let recovery = layout(.{ title: "Crash recovery · Database benchmarks · Vampiric",
+        description: "Inspect saved records across three apps and six database configurations after killing and restarting their processes." }, checks, "Benchmarks")?
+    publish(out, "benchmarks/databases/recovery/", db_styles(recovery))?
+    for source in db_sources() {
+        let root = "$DB_DATA/${source.archive}"
+        let raw = std.sys.Fs.read_text("$root/${source.summary}")?
+        let data = db_summary(source, raw)?
+        let csv = db_csv(data)?
+        db_require(std.enc.hex_32(std.crypto.sha256(csv)) == source.csv_digest)?
+        for row in data.rows {
+            let bytes = std.sys.Fs.read("$root/${row.file}")?
+            db_require(std.enc.hex_32(std.crypto.sha256(bytes.view_of())) == row.sha256)?
+        }
+        if source.app == "nightwire" {
+            let passed = data.rows.len() - data.excluded
+            home = home.replace("@db-first-run", "$passed of 6 configurations passed the Nightwire check at 512 MiB.")
+        }
+        let kinds = Vec.new<str>()
+        kinds.push("")
+        for k in db_actions(source.app) { kinds.push(k.clone()) }
+        for kind in kinds {
+            let title = "${source.name} · ${db_label(kind)?} · Database benchmarks · Vampiric"
+            let body = db_page(source, data, kind)?
+            let page = layout(.{ title, description: "Compare embedded and server databases running ${source.name} at ten actions per second on one CPU and 512 MiB." },
+                body, "Benchmarks")?
+            let path = db_path(source.app, kind)
+            publish(out, path[1..path.len()], db_styles(page))?
+        }
+        let page = "$out${db_path(source.app, "")}"
+        std.sys.write_text("${page}results.csv", csv)?
+        std.sys.write_text("${page}results.json", raw)?
+    }
+}

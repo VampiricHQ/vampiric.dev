@@ -1,0 +1,66 @@
+namespace ecosystem
+
+test "database pages and downloads use the same immutable verified input" {
+    provide { std.sys.SystemFs } {
+        for source in db_sources() {
+            let path = "$DB_DATA/${source.archive}/${source.summary}"
+            let raw = std.sys.Fs.read_text(path)?
+            let data = db_summary(source, raw)?
+            assert (try db_summary(source, "$raw\n")) is .Err(_)
+            let csv = db_csv(data)?
+            assert std.enc.hex_32(std.crypto.sha256(csv)) == source.csv_digest
+            for line in csv.lines() { assert line.split(",").len() == 12 }
+            let page = db_page(source, data, "")?
+            assert page.contains("Comparing Embedded Databases") && page.contains("Comparing Server Databases")
+            assert page.contains("Shorter bars are faster.") && page.contains("Shorter bars mean less memory.")
+            assert page.contains("name=\"measure\" type=\"radio\" checked")
+            assert page.contains("href=\"${db_path(source.app, "")}results.csv\"")
+            assert page.contains("${source.app}#run-locally")
+            for row in data.rows {
+                assert page.contains("${source.revision}/benchmarks/database/results/${source.archive}/${row.file}")
+                if !row.failure.is_empty() {
+                    assert page.contains(db_exclusion(row))
+                    assert csv.contains(",${row.failure}\n")
+                }
+            }
+            assert page.count("class=\"db-bar\"") == 4 * (6 - data.excluded)
+            for kind in db_actions(source.app) {
+                let detail = db_page(source, data, kind)?
+                assert detail.contains("href=\"${db_path(source.app, kind)}#compare\" aria-current=\"page\"")
+                assert !detail.contains("id=\"db-memory\"") && !detail.contains("db-graphs db-memory")
+                assert detail.count("class=\"db-bar\"") == 3 * (6 - data.excluded)
+                assert detail.contains("<caption>${db_label(kind)?}")
+            }
+        }
+    }
+}
+
+test "the Nightwire server baseline stays separate from an excluded embedded trial" {
+    provide { std.sys.SystemFs } {
+        let source = db_sources()[0]
+        let report = db_summary(source, std.sys.Fs.read_text("$DB_DATA/writer-v1/results.json")?)?
+        let body = db_page(source, report, "")?
+        assert body.contains("4 / 6") && body.contains("24.88 ms") && body.contains("1.35× faster")
+        assert body.contains("No baseline") && !body.contains(">0.00 ms<")
+        let pg = db_measure(report.rows[3], "", "p95")?
+        assert pg == 18_454_563
+        assert db_compare(pg, 24_878_054, false) == "1.35× faster"
+        assert db_compare(24_878_054, pg, false) == "1.35× as long"
+        assert db_compare(pg, 0, false) == "No baseline"
+        assert db_compare(100, 200, true) == "0.50× as much"
+        assert db_compare(200, 200, false) == "≈ 1.00×"
+        assert db_measure(report.rows[1], "ranked", "p95")? == 13_500_613
+    }
+}
+
+test "the small fixture verifies every recovered export and is separate from latency" {
+    provide { std.sys.SystemFs } {
+        let root = "$DB_DATA/writer-v1/preflight"
+        let body = db_recovery(root, "d06216a4979b03ed67623213dc33661652508e5a00603e2657dc5d1b7792d17b", "archive")?
+        assert body.count("<strong>Passed</strong>") == 18
+        assert body.contains("1129 recovered records") && body.contains("1119 recovered records")
+        assert body.contains("1131 recovered records") && !body.contains("db-bar")
+        let bad: Option<str> = try db_recovery(root, "different", "archive")
+        assert bad.is_none()
+    }
+}

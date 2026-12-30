@@ -8,7 +8,8 @@
       <a class="button primary" href="/examples/">Run an example locally @icon(arrow)</a>
       <a class="button" href="https://github.com/VampiricHQ/hemocortex">@icon(github) Engine source</a>
     </div>
-    <a class="text-link" href="#first-measurements">See the first measurements @icon(arrow)</a>
+    <a class="text-link" href="/benchmarks/databases/">Compare databases on 512 MiB @icon(arrow)</a>
+    <a class="text-link" href="#first-measurements">Compare individual operations @icon(arrow)</a>
   </div>
   <section class="study-modes">
     <h2>One engine, two ways to run it</h2>
@@ -19,6 +20,7 @@
       <dd>Start the database in another terminal. Pass <code>--database hc://127.0.0.1:4949</code> to the app. Each worker gets its own connection.</dd>
     </dl>
     <p>The <a href="https://github.com/VampiricHQ/vamp_hemocortex">vamp_hemocortex extension</a> selects the mode at startup. Both use the same models, migrations and typed queries through Blood’s <code>sql.Db</code> interface.</p>
+    <p>With <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.2">Vamp CLI 0.0.2</a>, preview <code>vamp add hemocortex --dry-run</code> in an existing app. Then run <code>vamp add hemocortex</code> to install the adapter and starter. <a href="https://github.com/VampiricHQ/hemocortex/blob/132806cafb910bbea7159b940ddc580e5badc7ef/spec/integration.md#released-cli">Check the installation</a>.</p>
   </section>
 </div>
 
@@ -101,9 +103,10 @@
 <section class="wrap home-row" id="benchmarks">
   <div>
     <div class="eyebrow">@glyph(blood-pulse) App study · No scores yet</div>
-    <h2>54 planned combinations</h2>
-    <p>How much work can an app and its database do together on one CPU core and 512 MB of memory?</p>
-    <p>We’ll run <a href="/examples/#nightwire">Nightwire</a>, <a href="/examples/#coven">Coven</a> and <a href="/examples/#fangmates">Fangmates</a> with six configurations each. We’ll measure Hemocortex embedded and Hemocortex server separately alongside PostgreSQL, MySQL, MongoDB and SQLite.</p>
+    <h2>Three apps on 512 MiB</h2>
+    <p>We tried six configurations per app on one CPU at ten actions per second. The <a href="/benchmarks/databases/">fixed-load results</a> include 13 verified runs and five exclusions. The full capacity study covers 54 combinations and requires repeated trials at several loads.</p>
+    <p>Hemocortex Server completed all 600 actions on <a href="/examples/#nightwire">Nightwire</a>, <a href="/examples/#coven">Coven</a> and <a href="/examples/#fangmates">Fangmates</a>. Embedded Hemocortex reached the memory limit on Nightwire. PostgreSQL had the lowest server p95 on all three apps. SQLite had the lowest embedded p95 on both apps where both engines finished.</p>
+    <p>Compare <a href="/benchmarks/databases/coven/">Coven</a> and <a href="/benchmarks/databases/fangmates/">Fangmates</a> by action or inspect <a href="/benchmarks/databases/recovery/">all 18 process recovery checks</a>. We tested SurrealDB separately in the individual operation measurements above.</p>
     <p>Run the apps yourself with Git and Blood. Each project has its own setup guide on GitHub.</p>
     <nav class="study-links" aria-label="Local setup on GitHub">
       <a href="https://github.com/VampiricHQ/nightwire#run-locally">Nightwire @icon(external)</a>
