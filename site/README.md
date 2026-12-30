@@ -29,6 +29,12 @@ For Blood examples, put HTML-escaped source inside `<code data-lang="blood">…<
 
 Use `data-lang="shell"`, `html`, `js`, `css`, or `output` for the other examples. These use the browser highlighter, including the live icon picker. Set `data-lang="text"` for prose. Copy buttons read the original text.
 
+## Live application links
+
+The [examples](pages/examples.html) point to source and restart tutorials. The static Worker serves the instructions. Each interactive application needs a separate native process and persistent storage. The [local HTTPS rehearsal](https://github.com/VampiricHQ/hemocortex/blob/3f64ba44f7ec7ef4b5711fb78904fe44aa90a6a2/spec/integration.md#local-https-release-rehearsal) covers all six application and database modes and links to the deployment guides.
+
+Before adding a launch link, verify the deployed release through its public HTTPS address with two disposable sessions. Check private entry, shared interaction, return, reset and reconnect. Confirm the operator routes stay private and lost storage fails readiness. Keep the previous compatible release available. Pause traffic and withdraw the affected link if isolation, readiness or rollback fails.
+
 ## Deploy
 
 The preview uses the static-assets Worker named `vampiric-web`. The production domains are managed separately. Run the deployment from a staging directory named `vampiric-web` so the CLI targets the existing Worker. Check the signed-in account and the Worker name before uploading.
