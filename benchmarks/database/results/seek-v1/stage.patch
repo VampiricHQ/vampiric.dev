@@ -1,0 +1,9 @@
+diff --git benchmark/build/main.blood benchmark/build/main.blood
+index 82ede6c..3b2e18b 100644
+--- benchmark/build/main.blood
++++ benchmark/build/main.blood
+@@ -105 +105 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Ra
+-    let dir = "$root/tmp/bench-${std.enc.hex_str(std.sys.Random.bytes(12)?)}"
++    let dir = "$root/tmp/local"
+@@ -107 +106,0 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Ra
+-    defer { let _ = try std.sys.Fs.remove_tree(dir) }

@@ -1,0 +1,7 @@
+diff --git benchmarks/database/host/main.blood benchmarks/database/host/main.blood
+index c087486..23689cc 100644
+--- benchmarks/database/host/main.blood
++++ benchmarks/database/host/main.blood
+@@ -33 +33 @@ priv fn service(c: Config, b: Budget, omit_memory: bool) -> std.sys.Command
+-                "--property=CPUAffinity=${b.cpus}", "--property=MemorySwapMax=0"]
++                "--property=CPUAffinity=${b.cpus}", "--property=MemorySwapMax=0", "--setenv=MALLOC_ARENA_MAX=1"]

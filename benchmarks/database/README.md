@@ -14,6 +14,8 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Compare six Nightwire configurations at 512 MiB](results/snapshots-v1/). SQLite and PostgreSQL completed all 600 actions and passed the restart check. The chart explains the four exclusions. [Run the same fixed load](host/LOAD.md) locally.
 
+- [Check the development build with indexed ranking](results/seek-v1/). With one glibc arena, embedded Hemocortex completed all 600 Nightwire actions and reopened 260,174 rows. Both server attempts missed two requests. These separate experiments preserve the earlier comparison.
+
 - [Replay the first three Nightwire pilots](results/rehearsal-v1/) from earlier application builds. All 18 recovery checks passed. The 512 MiB limit excluded both Hemocortex attempts on that revision. SQLite completed its initial offer. These pilots establish no ranking.
 
 - The [recovery checks](profiles/README.md) compare the first 100 quick actions on all six providers for each application. The driver exercises real HTTP sessions, stops processes with SIGKILL, opens the recovered store and checks each logical record. The durable SQLite path uses [native SQLite](sqlite/README.md). These checks have no performance scores.

@@ -1,0 +1,39 @@
+--- package.blood
++++ package.blood
+@@ -8 +8 @@
+-        Dep { name: "vamp_hemocortex", source: .Git { url: "https://github.com/VampiricHQ/vamp_hemocortex.git", rev: "32d8d1eeb2f31a03eb026b9b77879ca51628fbb0" }, caps: [.Clock, .Fs, .Net] },
++        Dep { name: "vamp_hemocortex", caps: [.Clock, .Fs, .Net] },
+--- lib/standalone/package.blood
++++ lib/standalone/package.blood
+@@ -8,5 +8,2 @@
+-        Dep { name: "vamp_hemocortex", source: .Git { url: "https://github.com/VampiricHQ/vamp_hemocortex.git", rev: "32d8d1eeb2f31a03eb026b9b77879ca51628fbb0" }, caps: [.Clock, .Fs, .Net] },
+-        Dep { name: "hc_server", source: .Git {
+-            url: "https://github.com/VampiricHQ/hemocortex.git",
+-            rev: "17437aef3e80d4a6dae3296966b1d8513d4c45b0", path: "server"
+-        }, caps: [.Clock, .Fs, .Net, .Stdio, .Process, .Env] }
++        Dep { name: "vamp_hemocortex", caps: [.Clock, .Fs, .Net] },
++        Dep { name: "hc_server", caps: [.Clock, .Fs, .Net, .Stdio, .Process, .Env] }
+--- workspace.blood
++++ workspace.blood
+@@ -2 +2 @@
+-    members: [".", "shared", "clients/*", "lib/standalone", "vendor/vamp_web", "vendor/vamp_server"]
++    members: [".", "shared", "clients/*", "lib/standalone", "vendor/*"]
+@@ -5 +4,0 @@
+-        Grant { via: ["vamp_hemocortex", "hemocortex"], caps: [.Clock, .Fs] },
+@@ -7 +5,0 @@
+-        Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },
+--- vendor/vamp_hemocortex/package.blood
++++ vendor/vamp_hemocortex/package.blood
+@@ -8,10 +8,2 @@
+-        Dep { name: "hemocortex", source: .Git {
+-            path: "engine",
+-            url: "https://github.com/VampiricHQ/hemocortex.git",
+-            rev: "17437aef3e80d4a6dae3296966b1d8513d4c45b0"
+-        }, caps: [.Fs, .Clock] },
+-        Dep { name: "hc_client", source: .Git {
+-            url: "https://github.com/VampiricHQ/hemocortex.git",
+-            rev: "17437aef3e80d4a6dae3296966b1d8513d4c45b0",
+-            path: "client"
+-        }, caps: [.Net, .Clock] }
++        Dep { name: "hemocortex", caps: [.Fs, .Clock] },
++        Dep { name: "hc_client", caps: [.Net, .Clock] }

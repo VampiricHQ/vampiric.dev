@@ -1,0 +1,37 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "replay Nightwire indexed ranking and both service allocator settings with no replacement samples" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/seek-v1"
+        let base = std.json.decode<LoadReport>(exact_text("../results/snapshots-v1/results.json")?)?
+        assert exact_text("$dir/embedded.json")? == "{\"failure\":\"oom\"}\n"
+        for (name, pin) in [
+            ("server", "7d2c3a916980fe84ac1ffcf886058a2ef46004345519f752a5851bb110368d03"),
+            ("embedded-arena", "9c0ed5405e00adb4f2295d92e4bf2c73e41b1e15addc6dfabd8b0691eb778923"),
+            ("server-arena", "0ef2af08517fd02fe9d574d866bda65896615fefa24c26290012a747f0a1c929"),
+        ] {
+            let raw = exact_text("$dir/$name.json")?
+            let audit = audit_control(raw, pin)?
+            assert "${std.json.encode(audit)}\n" == exact_text("$dir/$name-audit.json")?
+            let sample = std.json.decode<Sample>(raw)?
+            let d = sample.driver ?? fail std.sys.io(.Invalid, "missing report")
+            assert d.fixture_sha256 == base.fixture_sha256 && d.trace_sha256 == base.trace_sha256 &&
+                d.warmup_sha256 == base.warmup_sha256 && d.offered == 600 && d.round == 1
+            assert d.app_sha256 == "f250e52d3a16581fbe192c7243bc8d5ce33d27284ebf60cf819bfe2e5492c671"
+            assert audit.exploratory && audit.profile == "micro" && audit.app == "nightwire"
+            if name == "embedded-arena" {
+                assert audit.failure.is_empty() && audit.history_verified
+                assert audit.reopened_rows == .Some(260_174) && d.successes == 600 && d.retries == 0
+                assert audit.metrics.peak_bytes == 335_097_856 && d.p95_ns == 53_898_820
+            } else {
+                assert d.db_sha256 == "e2c4fed9a5ebcf2b01c60524ea0bf9aa67065885414b65081209764aff70ec8b"
+                assert audit.failure == "missing-evidence" && !audit.history_verified
+                assert d.successes == 598 && d.errors == 2
+                for i in [433u64, 556u64] {
+                    assert d.observations[i].status == 503 && d.observations[i].db_calls == 0
+                }
+            }
+        }
+    }
+}
