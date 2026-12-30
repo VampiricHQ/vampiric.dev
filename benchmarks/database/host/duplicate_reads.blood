@@ -1,0 +1,112 @@
+namespace db_host
+
+priv fn first_vote(changed: u64, duplicate: u64) -> str {
+    if changed < duplicate { "changed" } else if duplicate < changed { "duplicate" } else { "tie" }
+}
+
+// The two spans use the driver's monotonic clock. Overlap is an observation,
+// not a measure of lock wait. The outer database calls are sequential in
+// each response. At most one POST's entire elapsed time can belong to them.
+priv fn duplicate_span(row: Observation, peer: Observation) -> str fails { std.sys.IoError } {
+    let page = row.page ?? fail std.sys.io(.Invalid, "missing story")
+    require(page.subject == 42 && page.ids == [1u64, 4] && row.timing_complete && row.retries == 0,
+            "unexpected discussion or vote timing")?
+    let post = row.post_finished_ns - row.post_started_ns
+    let get = row.read_finished_ns - row.read_started_ns
+    require(row.db_ns <= post + get, "database time exceeds both exchanges")?
+    let lower = if row.db_ns > post { row.db_ns - post } else { 0u64 }
+    let start = std.num.max(row.read_started_ns, peer.post_started_ns)
+    let end = std.num.min(row.read_finished_ns, peer.post_finished_ns)
+    let overlap = if end > start { end - start } else { 0u64 }
+    "${row.id},$post,$get,${row.finished_ns - row.due_ns},${row.db_ns},$lower,$overlap"
+}
+
+// Both sessions submit the same key. For this fixture each discussion GET
+// makes 14 calls. The POST makes 10, plus one UPDATE for a newly cast vote.
+// Neither request ID nor the order of HTTP responses identifies the writer.
+priv fn duplicate_trial(name: str, report: Report) -> (str, u64) fails { std.sys.IoError } {
+    let phases = vote_phases(report)?
+    let rows = report.observations
+    let csv = ""
+    let pairs = 0u64
+    for i in 1u64..rows.len() {
+        let a = rows[i-1]
+        let b = rows[i]
+        if b.kind != "vote" || a.due_ns != b.due_ns { continue }
+        require(overlapping_writes(a, b, true) && ((a.db_calls == 25 && b.db_calls == 24) ||
+                (a.db_calls == 24 && b.db_calls == 25)), "unexpected duplicate vote pair")?
+        let changed = if a.db_calls == 25 { a } else { b }
+        let duplicate = if a.db_calls == 24 { a } else { b }
+        let send = first_vote(changed.post_started_ns, duplicate.post_started_ns)
+        let reply = first_vote(changed.post_finished_ns, duplicate.post_finished_ns)
+        let read = first_vote(changed.read_started_ns, duplicate.read_started_ns)
+        let update = duplicate_span(changed, duplicate)?
+        let replay = duplicate_span(duplicate, changed)?
+        csv.push("$name,${a.due_ns},$send,$reply,$read,$update,$replay\n")
+        pairs += 1
+    }
+    require(pairs == 6, "expected six duplicate pairs")?
+    (move csv, phases.paired_get)
+}
+
+priv fn duplicate_chart(values: [u64]) -> str fails { std.sys.IoError } {
+    require(values.len() == 4, "expected four trials")?
+    let largest = 0u64
+    for v in values {
+        require(v > 0 && v < 2_000_000_000, "mean GET time out of range")?
+        largest = std.num.max(largest, v)
+    }
+    let axis = ((largest + 3_999_999) / 4_000_000) * 4_000_000
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1440' height='800' viewBox='0 0 1440 800' font-family='Dank Mono, DejaVu Sans Mono, monospace' role='img' aria-labelledby='title desc'>\n"
+    svg.push("<title id='title'>Hemocortex server on Nightwire, mean GET time after simultaneous votes</title>\n")
+    svg.push("<desc id='desc'>Mean of 12 follow-up GETs per trial. First pair ${rank_ms(values[0])} before and ${rank_ms(values[1])} after. Second pair ${rank_ms(values[3])} before and ${rank_ms(values[2])} after. Shorter is faster.</desc>\n")
+    svg.push("<rect width='1440' height='800' fill='#221f27'/>\n")
+    svg.push(rank_label(56, 51, 25, "#ff6188", "HEMOCORTEX  /  SERVER", "start", 700))
+    svg.push(rank_label(1384, 51, 25, "#d3cdd4", "10,000 members  ·  1 CPU  ·  512 MiB", "end"))
+    svg.push(rank_label(54, 115, 48, "#fff7d9", "Loading Nightwire after simultaneous votes", "start", 700))
+    svg.push(rank_label(56, 166, 26, "#d3cdd4", "12 follow-up GETs after 6 pairs of votes per trial"))
+    svg.push(rank_label(1384, 166, 29, "#ffd866", "Shorter is faster", "end", 700))
+    for (y, label, before, after) in [
+        (195u64, "Pair 1  ·  Original build first", values[0], values[1]),
+        (451u64, "Pair 2  ·  Updated build first", values[3], values[2]),
+    ] {
+        let panel = rank_panel(y, label, before, after, axis)
+        svg.push(panel.replace("p95 latency", "Mean GET time"))
+    }
+    svg.push(rank_label(56, 752, 23, "#d3cdd4", "Only the redirected page load is timed here. All 600 actions passed per trial. Exploratory."))
+    svg.push("</svg>\n")
+    move svg
+}
+
+priv fn replay_duplicate_reads(dir: str, pin: str) -> (str, str)
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    // Reuse the complete workload, build and recovery audit. Bind the
+    // second pass to exactly the bytes checked in that audit.
+    let _ = replay_votes(dir, pin)?
+    let sums = ""
+    let csv = "trial,due_ns,first_post_start,first_post_finish,first_get_start"
+    for role in ["changed", "duplicate"] {
+        csv.push(",${role}_id,${role}_post_ns,${role}_get_ns,${role}_total_ns,${role}_db_ns,${role}_get_db_min_ns,${role}_get_overlap_peer_post_ns")
+    }
+    csv.push("\n")
+    let means = Vec.new<u64>()
+    for name in ["before-1", "after-1", "after-2", "before-2"] {
+        let raw = exact_text("$dir/$name.json")?
+        sums.push("${hash_bytes(raw)}  $name.json\n")
+        let sample = std.json.decode<Sample>(raw) ?? fail std.sys.io(.Invalid, name)
+        require(sample.mode == "server", "duplicate reads require server trials")?
+        let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+        let (rows, mean) = duplicate_trial(name, report)?
+        csv.push(rows)
+        means.push(mean)
+    }
+    require(hash_bytes(sums) == pin, "changed vote reports")?
+    (move csv, duplicate_chart(means)?)
+}
+
+priv fn verify_duplicate_reads(dir: str, pin: str, chart: bool)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let (csv, svg) = replay_duplicate_reads(dir, pin)?
+    if chart { std.sys.Stdio.write_out(svg)? }
+    else { std.sys.Stdio.write_out(csv)? }
+}

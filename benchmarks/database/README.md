@@ -8,6 +8,8 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 ## Live checks
 
+- [Replay the simultaneous Nightwire votes](results/duplicates-v1/). A reader can keep its snapshot when a duplicate insert leaves the database unchanged. Mean reloads improved by factors of 6.59 and 5.92. Complete paired votes improved by factors of 1.70 and 1.60. Overall p95 was mixed.
+
 - [Run a local example](https://hemocortex.com/) using [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) or [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally). Each README walks through setup on your own machine.
 
 - [Check the three app revisions used by the local walkthroughs](results/qualification-v1/). All 18 browser journeys and all 18 process-crash checks passed with the same source revisions. Each app also passed a second-worker check. The archive contains the inputs for a future study and no timed trials.

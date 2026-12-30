@@ -1,5 +1,7 @@
 # Updating a story score in Nightwire
 
+**Follow-up** · [Repeating the simultaneous votes](../duplicates-v1/) showed that avoiding an unnecessary snapshot copy reduced the average time for a complete paired vote in both comparisons. The results below describe the earlier score update.
+
 **Embedded vote latency improved by factors of 1.92 and 1.94 at p95.** On Hemocortex Server, the same comparisons gave 1.02× and 1.44×. The server still took longer on average when two votes arrived together. These are before-and-after comparisons of two Hemocortex development builds.
 
 ## What changed
