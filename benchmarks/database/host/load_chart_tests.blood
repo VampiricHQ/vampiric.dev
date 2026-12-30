@@ -22,9 +22,18 @@ test "B05 chart compares within each mode and hides ratios for a missing baselin
     r.rows[1].failure = "oom"
     r.excluded = 1
     let partial = load_chart(r)?
-    assert partial.contains("Excluded · oom") && partial.contains("no sample")
+    assert partial.contains("Excluded · oom") && partial.contains("unverified")
     assert !partial.contains(">0.40×</text>") && partial.contains(">2.00×</text>")
     assert partial.split("class='duration'").len() == 6
+    let failed = r.rows[3].window.clone() ?? fail std.sys.io(.Invalid, "missing test window")
+    failed.history_verified = false
+    failed.metrics.errors = 1
+    failed.metrics.successes -= 1
+    r.rows[3].window = .Some(move failed)
+    r.rows[3].failure = "correctness"
+    r.excluded += 1
+    let http = load_chart(r)?
+    assert http.contains("request failed, history unverified") && http.contains("599 / 600")
     r.rows.swap(0, 1)
     assert (try load_chart(r)) is .Err(_)
 }

@@ -24,6 +24,10 @@ test "B04 fixed load binds executable, host, profile, fixture and action timing 
         assert (try load_row(bytes, "", b, hash_bytes("wrong driver"), env, "micro", work)) is .Err(_)
         let wrong = bytes.replace("76307588", "76500000")
         assert (try load_row(wrong, "", b, d.host_sha256, env, "micro", work)) is .Err(_)
+        let low = s.clone()
+        low.peak_bytes = 1
+        assert (try load_row(std.json.encode(low), "", b, d.host_sha256, env, "micro", work))
+            is .Err(e) && e.path == "peak below observed memory"
         let other = b.clone()
         other.app_sha256 = hash_bytes("wrong app")
         assert (try load_row(bytes, "", other, d.host_sha256, env, "micro", work)) is .Err(_)

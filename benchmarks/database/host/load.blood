@@ -38,7 +38,8 @@ priv fn load_row(source: str, file: str, b: CampaignBuild, driver: str, env: Cam
             sample.mode == c.mode && data.host_sha256 == driver && data.app_sha256 == b.app_sha256 &&
             data.db_sha256 == b.db_sha256 && data.fixture_sha256 == work.fixture_sha256 &&
             data.trace_sha256 == work.trace_sha256 && data.warmup_sha256 == work.warmup_sha256 &&
-            data.offered == c.offered && data.round == 1 && data.window_ns == 60_000_000_000 &&
+            data.fixture == c.size && data.offered == c.offered && data.round == 1 &&
+            data.window_ns == 60_000_000_000 &&
             std.json.encode(sample.budget) == std.json.encode(budget(profile, c.first)?) &&
             std.json.encode(sample.host) == std.json.encode(expected_host(env, profile)?), "load identity")?
     if native_provider(c.mode) {
@@ -53,6 +54,10 @@ priv fn load_row(source: str, file: str, b: CampaignBuild, driver: str, env: Cam
         row.failure = reason.clone()
         return move row
     }
+    // The peak meter spans both snapshots and the entire HTTP window.
+    require(sample.before.current_bytes > 0 && sample.after.current_bytes > 0 &&
+            sample.peak_bytes >= std.num.max(sample.before.current_bytes, sample.after.current_bytes),
+            "peak below observed memory")?
     let window = audit_measurement(sample, c, work, row.sha256, "")?
     row.failure = window.failure.clone()
     row.window = .Some(move window)
