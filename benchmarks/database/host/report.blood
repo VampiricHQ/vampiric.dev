@@ -115,6 +115,9 @@ priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: 
     out.p95_ns = times[(n * 95 - 1) / 100]
     out.p99_ns = times[(n * 99 - 1) / 100]
     out.generator_overloaded = out.max_lag_ns > 10_000_000
+    // A failed monitor returns zero. Preserve completed actions and mark
+    // the report ineligible even when every HTTP request succeeded.
+    if polls < span / 200_000_000 { out.valid = false }
     if out.generator_overloaded || out.missing_timings > 0 || out.errors > 0 { out.valid = false }
     out.observations = move rows
     move out

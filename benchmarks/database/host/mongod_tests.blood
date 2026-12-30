@@ -65,6 +65,12 @@ test "B04 MongoDB refuses port conflicts, reopens clean storage and stops after 
         check_server_settings(c.mode, info)?
         mongo_finish(c, mut db)?
         let id = mongo_closed(c)?
+        let initial = temp.join("mongo.start")?
+        let original = read(initial)?
+        std.sys.write_text(initial, original.replace("primary=true", "primary=false"))?
+        assert (try mongo_export(c, "wrong binary")) is .Err(reason) && reason.path == "unexpected MongoDB catalog change"
+        assert mongo_closed(c)? == id
+        std.sys.write_text(initial, original)?
         let digest = binary_digest(setup.program)?
         assert (try mongo_export(c, "wrong binary")) is .Err(_)
         assert mongo_closed(c)? == id

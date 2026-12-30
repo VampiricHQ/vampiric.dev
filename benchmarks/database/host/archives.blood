@@ -1,0 +1,114 @@
+namespace db_host
+
+// These are fixed engineering controls. A protocol score still requires
+// independent pilots, frozen load bounds and all paired rounds.
+priv fn archive_read(dir: str, name: str, mut sum: std.crypto.Sha256) -> Sample
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.sys.Fs.read_text("$dir/$name") ?? fail std.sys.io(.Invalid, name)
+    sum.update("$name\n")
+    sum.update(bytes)
+    std.json.decode<Sample>(bytes) ?? fail std.sys.io(.Invalid, name)
+}
+
+priv fn archive_pin(mut sum: std.crypto.Sha256, expected: str) fails { std.sys.IoError } {
+    require(hex_value(expected) && std.enc.hex_32(sum.finish()) == expected, "archive SHA-256 mismatch")?
+}
+
+priv fn bind_build(mut hashes: Map<str, str>, key: str, digest: str) fails { std.sys.IoError } {
+    require(hex_value(digest) && (hashes.get(key) ?? digest) == digest, "inconsistent $key binary")?
+    hashes.insert(key.clone(), digest.clone())
+}
+
+priv fn verify_native(dir: str, pin: str)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let hashes = Map.new<str, str>()
+    let sum = std.crypto.Sha256.new()
+    let excluded = 0u64
+    for app in ["nightwire", "coven", "fangmates"] {
+        let work = database_benchmark.prepare(app, "quick", 1, 100, temp.join("$app.csv")?)?
+        let expected = database_benchmark.first_block_inventory(app)?
+        for profile in ["micro", "small-vps", "standard-vps"] {
+            for mode in ["mysql", "mongodb"] {
+                let name = "$profile-$app-$mode.json"
+                let sample = archive_read(dir, name, mut sum)?
+                let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: mode.clone(), first: 0,
+                                 profile: profile.clone(), size: "quick", exercise: true }
+                let valid = confirm_control(sample, c, work)?
+                let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+                bind_build(mut hashes, "host", report.host_sha256)?
+                bind_build(mut hashes, mode, report.db_sha256)?
+                bind_build(mut hashes, "$app-$mode", report.app_sha256)?
+                require(sample.processes.db_private_dirty_bytes > 0, "missing database charge")?
+                confirm_block(sample, c, work, expected)?
+                if !valid {
+                    std.sys.Stdio.write_out("Excluded $name\n")?
+                    excluded += 1
+                }
+            }
+        }
+    }
+    // All three earlier Nightwire attempts compared the pre-vote catalog
+    // to the recovered one. None established persisted record equality.
+    for (prefix, profile) in [("first", "micro"), ("diagnostic", "micro"), ("diagnostic", "small-vps")] {
+        let name = "$prefix-$profile-nightwire-mongodb.json"
+        let sample = archive_read(dir, name, mut sum)?
+        let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "mongodb", first: 0,
+                         profile: profile.clone(), size: "quick", exercise: true }
+        let work = database_benchmark.prepare(c.app, "quick", 1, 100, temp.join("$prefix-$profile.csv")?)?
+        let audit = sample.records ?? fail std.sys.io(.Invalid, name)
+        require(confirm_control(sample, c, work)? && !audit.matched && audit.expected is .None &&
+                audit.observed is .None && audit.error == "reopen or evidence check failed", "lost catalog failure")?
+        let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+        bind_build(mut hashes, prefix, report.host_sha256)?
+        bind_build(mut hashes, "mongodb", report.db_sha256)?
+        bind_build(mut hashes, "nightwire-mongodb", report.app_sha256)?
+    }
+    archive_pin(mut sum, pin)?
+    std.sys.Stdio.write_out("Verified 18 restart controls, $excluded excluded and 3 earlier audit failures, no scores.\n")?
+}
+
+priv fn vote_latency(report: Report) -> (u64, u64) fails { std.sys.IoError } {
+    let times = Vec.new<u64>()
+    for row in report.observations {
+        if row.kind == "vote" {
+            require(row.finished_ns > row.due_ns, "vote timing")?
+            times.push(row.finished_ns - row.due_ns)
+        }
+    }
+    require(times.len() == 20, "expected twenty votes")?
+    times.sort()
+    (times[9], times[18])
+}
+
+priv fn verify_rank(dir: str, pin: str, chart: bool)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "server", first: 0,
+                     profile: "small-vps", size: "scored" }
+    let work = database_benchmark.prepare(c.app, c.size, 1, 100, temp.join("nightwire.csv")?)?
+    let expected = database_benchmark.first_block_inventory(c.app, c.size)?
+    let hashes = Map.new<str, str>()
+    let sum = std.crypto.Sha256.new()
+    let durations = Vec.new<u64>()
+    let summary = "trial,p95_ns,vote_p50_ns,vote_p95_ns,cpu_us,peak_bytes\n"
+    for (label, pair) in [("before", "1"), ("after", "1"), ("after", "2"), ("before", "2")] {
+        let name = "$label-$pair"
+        let sample = archive_read(dir, "$name.json", mut sum)?
+        confirm_reopen(sample, c, work, expected)?
+        let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+        bind_build(mut hashes, "host", report.host_sha256)?
+        bind_build(mut hashes, "nightwire", report.app_sha256)?
+        bind_build(mut hashes, label, report.db_sha256)?
+        require(sample.host.driver_cpu == "8" && sample.host.filesystem == "btrfs", "wrong driver or storage")?
+        let (median, p95) = vote_latency(report)?
+        durations.push(report.p95_ns)
+        summary.push("$name,${report.p95_ns},$median,$p95,${sample.cpu_us},${sample.peak_bytes}\n")
+    }
+    require((hashes.get("after") ?? "") != (hashes.get("before") ?? ""), "unchanged server executable")?
+    archive_pin(mut sum, pin)?
+    if chart { std.sys.Stdio.write_out(rank_chart(durations)?)? }
+    else { std.sys.Stdio.write_out(summary)? }
+}

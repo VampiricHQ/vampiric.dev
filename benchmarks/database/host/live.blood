@@ -200,7 +200,6 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
         polls = std.tasks.Task.join_ok(move watcher)
     }
     check_driver(std.sys.Process.pid().to_u64(), group, driver)?
-    require(polls >= span / 200_000_000, "lost service monitor or resource isolation")?
     let rows = Vec.new<Observation>()
     for part in move groups {
         for row in move part { rows.push(move row) }

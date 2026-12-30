@@ -137,6 +137,8 @@ test "B04 only POST overlap counts for new races and legacy observations remain 
     assert !miss.valid && miss.missed_races == 1 && miss.max_active == 2
     b.post_started_ns = 29
     assert live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])?.valid
+    let lost = live_report(c, work, 60_000_000_000, 0, [a.clone(), b.clone()])?
+    assert !lost.valid && lost.observations.len() == 2
     b.comment_id = 801
     assert (try live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])) is .Err(_)
     b.comment_id = 0

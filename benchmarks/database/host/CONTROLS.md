@@ -47,6 +47,10 @@ The [reader](reopen.blood) replays the first quick block from its seed, checks w
 
 To repeat the [live controls](README.md#drive-the-imported-workloads), use `--exercise micro 0` with driver CPU 2 and `quick 1 100` on a compatible topology. The archived build hashes identify the local benchmark binaries. These runs used an active development machine and pre-existing benchmark builds. They carry no performance score or release qualification. The 36 earlier controls and all their exclusions remain separate.
 
+## MySQL and MongoDB restart checks
+
+[The native server controls](NATIVE.md) add 18 runs across all three applications and budgets. They recovered the expected records in all 18 cases. The HTTP driver recorded 1,799 successful actions and one failed read. The archive keeps three earlier Nightwire verification failures separate.
+
 ## Large fixture restart checks
 
 We gave the standalone Hemocortex server and each web app one shared CPU core, 1 GiB of memory and no swap. Each trial started with 10,000 members and 250,000 related records. After import and 100 warmup reads the driver scheduled 100 actions over one minute. Each row below describes one run on a shared development machine. A smaller p95 means a shorter wait for the 95th request when the 100 latencies are sorted from shortest to longest.
@@ -75,6 +79,10 @@ Set `app` to the lowercase application name and `root` to its absolute checkout 
 ```sh
 taskset -c 8 "$build/db_host" --trial small-vps 0 "$app" "$root" server scored 1 100
 ```
+
+## Measuring the cost of a vote
+
+[The follow-up experiment](RANK.md) changed how the standalone engine handles updates that move a story in the ranking. The two new baseline runs had p95 latencies of 135.1 and 137.2 ms. The revised runs took 95.2 and 94.5 ms at p95. All four runs completed 100 actions and reopened with 260,029 records. The 314 ms run above is outside these pairs.
 
 ## Earlier diagnostics
 

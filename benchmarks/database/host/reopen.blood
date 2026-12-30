@@ -9,6 +9,16 @@ priv fn confirm_reopen(sample: Sample, c: Config, work: database_benchmark.Plan,
     let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
     require(report.successes == 100 && report.retries == 0 && report.errors == 0 &&
             report.observations.len() == 100 && !report.state_checked, "unexpected control results")?
+    confirm_block(sample, c, work, expected)?
+}
+
+// A failed GET can exclude an HTTP control while all mutations remain
+// independently verifiable. Never infer a write from the final page.
+priv fn confirm_block(sample: Sample, c: Config, work: database_benchmark.Plan,
+                      expected: database_benchmark.Inventory) fails { std.sys.IoError } {
+    let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+    require(report.observations.len() == 100 && work.actions.len() == 100 && !report.state_checked,
+            "expected one complete diagnostic block")?
     let next = if c.size == "quick" { 801u64 } else { 200_001u64 }
     for i in 0..work.actions.len() {
         let action = work.actions[i]

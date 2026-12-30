@@ -41,7 +41,7 @@ test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and
               std.sys.Clock.Live, std.sys.Net.Live } {
         let bin = std.sys.Env.var("DB_HOST_TEST_PG_BIN") ?? ""
         let root = std.sys.Env.var("DB_HOST_TEST_FANGMATES") ?? ""
-        if root.is_empty() && bin.is_empty() {
+        if bin.is_empty() {
             std.r#test.skip("set DB_HOST_TEST_PG_BIN and DB_HOST_TEST_FANGMATES for local PostgreSQL 18")
         }
         let temp = std.r#test.TempDir.new()?

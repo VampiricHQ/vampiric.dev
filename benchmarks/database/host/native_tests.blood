@@ -99,3 +99,44 @@ test "B04 streamed executable digests include a partial final block and refuse s
         assert (try binary_digest(empty)) is .Err(_)
     }
 }
+
+test "B04 an excluded read still requires every acknowledged mutation on disk" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "mongodb", first: 0,
+                         profile: "micro", size: "quick", exercise: true }
+        let work = database_benchmark.prepare(c.app, c.size, 1, 100, temp.join("nightwire.csv")?)?
+        let expected = database_benchmark.first_block_inventory(c.app)?
+        let text = read("native/micro-nightwire-mongodb.json")?
+        let sample = std.json.decode<Sample>(text) ?? fail std.sys.io(.Invalid, "missing native control")
+        assert !confirm_control(sample, c, work)?
+        assert sample.driver is .Some(d) && d.errors == 1 && d.observations[41].status == 503
+        assert (try confirm_reopen(sample, c, work, expected)) is .Err(_)
+        confirm_block(sample, c, work, expected)?
+        let changed = text.replace("\"comment_id\":802", "\"comment_id\":807")
+        let wrong = std.json.decode<Sample>(changed) ?? fail std.sys.io(.Invalid, "malformed negative test")
+        assert (try confirm_block(wrong, c, work, expected)) is .Err(_)
+        let report = sample.driver ?? fail std.sys.io(.Invalid, "missing sample")
+        assert (try vote_latency(report)) is .Ok(_)
+        report.observations[0].kind = "vote"
+        assert (try vote_latency(report)) is .Err(_)
+    }
+}
+
+test "B04 archive fingerprints bind bytes and filenames to the ordered input" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let path = "native/micro-coven-mysql.json"
+        let text = std.sys.Fs.read_text(path) ?? fail std.sys.io(.Invalid, "missing archive")
+        let digest = std.enc.hex_32(std.crypto.sha256("micro-coven-mysql.json\n$text"))
+        let sum = std.crypto.Sha256.new()
+        let _ = archive_read("native", "micro-coven-mysql.json", mut sum)?
+        archive_pin(mut sum, digest)?
+        let altered = std.crypto.Sha256.new()
+        let _ = archive_read(".", path, mut altered)?
+        assert (try archive_pin(mut altered, digest)) is .Err(_)
+        let builds = Map.new<str, str>()
+        bind_build(mut builds, "host", digest)?
+        assert (try bind_build(mut builds, "host", std.text.repeat("0", 64))) is .Err(_)
+    }
+}
