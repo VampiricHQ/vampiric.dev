@@ -1,0 +1,29 @@
+namespace db_host
+
+test "B04 archived reopen checks reject a forged inventory and altered POST evidence" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let work = database_benchmark.prepare("nightwire", "quick", 1, 100, temp.join("nightwire.csv")?)?
+        let expected = database_benchmark.first_block_inventory("nightwire")?
+        let source = read("reopen/micro-nightwire-postgres.json")?
+        let sample = std.json.decode<Sample>(source) ?? fail std.sys.io(.Invalid, "archive")
+        let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "postgres", first: 0,
+                         profile: "micro", size: "quick", exercise: true }
+        confirm_reopen(sample, c, work, expected)?
+        for altered in [
+            source.replace(expected.sha256, "0000000000000000000000000000000000000000000000000000000000000000"),
+            source.replace("\"points\":19", "\"points\":20"),
+            source.replace("\"missing\":0", "\"missing\":1"),
+            source.replace("\"comment_id\":801", "\"comment_id\":802"),
+            source.replace("\"post_status\":303", "\"post_status\":503"),
+            source.replace("\"post_disposition\":\"acknowledged\"", "\"post_disposition\":\"unknown\""),
+        ] {
+            assert altered != source
+            let invalid = std.json.decode<Sample>(altered) ?? fail std.sys.io(.Invalid, "malformed negative test")
+            assert (try confirm_reopen(invalid, c, work, expected)) is .Err(_)
+        }
+        sample.records = .None
+        assert (try confirm_reopen(sample, c, work, expected)) is .Err(_)
+    }
+}

@@ -1,0 +1,60 @@
+namespace db_host
+
+// This archive has a single successful 100-action block and no mutations
+// outside the schedule. Recompute its inventory without using any exported
+// value. The live audit separately accepts other valid commit orders.
+priv fn confirm_reopen(sample: Sample, c: Config, work: database_benchmark.Plan,
+                       expected: database_benchmark.Inventory) fails { std.sys.IoError } {
+    require(confirm_control(sample, c, work)?, "invalid HTTP or scheduling control")?
+    let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+    require(report.successes == 100 && report.retries == 0 && report.errors == 0 &&
+            report.observations.len() == 100 && !report.state_checked, "unexpected control results")?
+    let next = 801u64
+    for i in 0..work.actions.len() {
+        let action = work.actions[i]
+        if action.method != "POST" { continue }
+        let row = report.observations[i]
+        let receipt = write_receipt(action, row)?
+        require(receipt.acknowledged && row.follow_status == 200, "missing confirmed write")?
+        if action.kind == "reply" {
+            require(receipt.comment_id == next, "unexpected reply ID")?
+            next += 1
+        }
+    }
+    let records = sample.records ?? fail std.sys.io(.Invalid, "missing reopen check")
+    let forecast = records.expected ?? fail std.sys.io(.Invalid, "missing expected inventory")
+    let observed = records.observed ?? fail std.sys.io(.Invalid, "missing observed inventory")
+    let canonical = std.json.encode(expected)
+    require(records.matched && records.error.is_empty() && records.missing == 0 && records.extra == 0 &&
+            std.json.encode(forecast) == canonical && std.json.encode(observed) == canonical,
+            "reopened database differs from replay")?
+}
+
+priv fn verify_reopen(dir: str) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let builds = Map.new<str, str>()
+    for app in ["nightwire", "coven", "fangmates"] {
+        let work = database_benchmark.prepare(app, "quick", 1, 100, temp.join("$app.csv")?)?
+        let expected = database_benchmark.first_block_inventory(app)?
+        for mode in ["embedded", "server", "postgres", "sqlite"] {
+            let file = "micro-$app-$mode.json"
+            let raw = read("$dir/$file")?
+            let sample = std.json.decode<Sample>(raw) ?? fail std.sys.io(.Invalid, file)
+            let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: mode.clone(), first: 0,
+                             profile: "micro", size: "quick", exercise: true }
+            confirm_reopen(sample, c, work, expected) ?? fail std.sys.io(.Invalid, "invalid evidence for $file")
+            let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+            for (key, value) in [("host", report.host_sha256.clone()), (app.clone(), report.app_sha256.clone()),
+                                 (mode.clone(), report.db_sha256.clone())] {
+                if key == app && mode == "sqlite" {
+                    require((builds.get(app) ?? "") != value, "expected native SQLite executable")?
+                    continue
+                }
+                require((builds.get(key) ?? value) == value, "inconsistent executable")?
+                builds.insert(key.clone(), value.clone())
+            }
+        }
+    }
+    std.sys.Stdio.write_out("Verified 12 reopen controls and 1200 actions, no scores.\n")?
+}

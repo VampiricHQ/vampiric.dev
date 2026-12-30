@@ -27,6 +27,26 @@ Use the [trial instructions](README.md#drive-the-imported-workloads) to repeat t
 
 The application overlays correspond to [Coven](https://github.com/VampiricHQ/coven/tree/110fde5/benchmark), [Nightwire](https://github.com/VampiricHQ/nightwire/tree/b8a4e05/benchmark) and [Fangmates](https://github.com/VampiricHQ/fangmates/tree/66152f9/benchmark). These controls used the pre-transfer [adapter pin](https://github.com/VampiricHQ/vamp_hemocortex/tree/80f44d0) and [engine pin](https://github.com/VampiricHQ/hemocortex/tree/860d7cd). The published projects subsequently migrated to [canonical repository URLs](https://github.com/VampiricHQ/vamp_hemocortex/tree/50d2324). The runner was built before adding the offline report reader. Use the saved binary hashes to distinguish these controls from later builds.
 
+## Checks after a clean restart
+
+The [archived samples](reopen/) come from a separate, five-second exercise using the [updated driver](https://github.com/VampiricHQ/vampiric.dev/tree/17afab408f7e2fe868fda5cc140011740fa05929/benchmarks/database/host). We ran each app once against embedded Hemocortex, standalone Hemocortex, full-sync native SQLite and PostgreSQL 18.7. All 12 processes completed 100 actions each, with zero retries, missed pairs or HTTP errors. For each app, all four recovered inventories agreed after shutdown and reopen.
+
+| App | Rows | Selected totals | Canonical SHA-256 |
+| --- | ---: | --- | --- |
+| Nightwire | 1,129 | 810 comments, 19 votes, 19 points | `500c6f3c91323e615ab6bdfa4f4d7120a67ab87a7c70412da9f8c3a44ff1b9bc` |
+| Coven | 1,120 | 810 posts, 210 friendships | `3a59ebb9cdc8b269049d35267f4b85f61adb0d05a290f294a27d7748b3dc521b` |
+| Fangmates | 1,131 | 930 decisions, 101 matches | `a7284a436f512d67b7d33b55d31c40d4f44a4813344ab24514a5d9f77f520be2` |
+
+Recompute this archive from the host directory without installing database servers.
+
+```sh
+blood run --frozen -- --verify-reopen reopen
+```
+
+The [reader](reopen.blood) replays the first quick block from its seed, checks write receipts and overlapping POSTs, recomputes the timing summary and compares both inventories with its own expected rows. This particular archive has all acknowledgements and new IDs in trace order. A different valid ordering can produce a different digest. Replaying a report cannot authenticate its origin or establish what each reader saw mid-request.
+
+To repeat the [live controls](README.md#drive-the-imported-workloads), use `--exercise micro 0` with driver CPU 2 and `quick 1 100` on a compatible topology. The archived build hashes identify the local benchmark binaries. These runs used an active development machine and pre-existing benchmark builds. They carry no performance score or release qualification. The 36 earlier controls and all their exclusions remain separate.
+
 ## Earlier diagnostics
 
 The initial Coven reader joined every post with candidate friendships twice, including a separate feed count. The quick embedded exercise completed 18 of 100 scheduled actions, standalone completed 20 and SQLite completed 31. The revised reader obtains the current member's accepted relationships once, filters posts by authorized IDs and fetches names in a set. In the 512 MiB controls above, all four configurations completed 100 of 100. The differences include query and build changes, and the host load varied. Dividing those counts would not give a throughput multiplier.

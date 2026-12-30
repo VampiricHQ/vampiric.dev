@@ -71,6 +71,19 @@ priv fn apply_action(a: Action, mut rows: Vec<Record>, mut next: u64) {
     }
 }
 
+// The four-provider exercise archive has one complete first block, with
+// successful acknowledgements and allocations in trace order. It omits the
+// additional moderator probes from the separate crash-recovery preflight.
+pub fn first_block_inventory(app: str) -> Inventory fails { std.sys.IoError } {
+    if !apps().contains(app) { fail std.sys.io(.Invalid, "unknown application") }
+    let rows = seed_records(app)
+    let next = 801u64
+    for action in trace_block(app, scale("quick"), SEED, 0) {
+        apply_action(action, mut rows, mut next)
+    }
+    inventory(rows)
+}
+
 priv fn expected_records(app: str) -> Vec<Record> {
     let initial = seed_records(app)
     let rows = Vec.new<Record>()
