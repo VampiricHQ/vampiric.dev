@@ -22,6 +22,15 @@ priv fn check_processes(mode: str, proc: Started) fails { std.sys.IoError } {
     }
 }
 
+// live_window resets the same peak descriptor before the opening snapshot
+// and reads it after the closing one. The startup peak in Started covers a
+// different interval and cannot stand in for either timed observation.
+priv fn check_window_peak(sample: Sample) fails { std.sys.IoError } {
+    require(sample.before.current_bytes > 0 && sample.after.current_bytes > 0, "missing memory snapshot")?
+    require(sample.peak_bytes >= std.num.max(sample.before.current_bytes, sample.after.current_bytes),
+            "peak below observed memory")?
+}
+
 // Check our published controls independently of any local database, systemd
 // or network. Agreement here says nothing about stored data after reopening.
 priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan, retain_pressure: bool = false,
@@ -46,9 +55,10 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
         require(proc.with_database_peak_bytes > proc.before_database_bytes && proc.database_start_ns > 0,
                 "missing helper charge")?
     }
+    check_window_peak(sample)?
     require(sample.threads_before >= members(proc).len() && sample.threads_after >= members(proc).len() &&
         sample.after.cpu_us > sample.before.cpu_us && sample.cpu_us == sample.after.cpu_us - sample.before.cpu_us &&
-        sample.peak_bytes > 0 && sample.disk_live_bytes > 0 && sample.disk_final_bytes > 0 &&
+        sample.disk_live_bytes > 0 && sample.disk_final_bytes > 0 &&
         sample.disk_allocated_bytes > 0 && sample.peak_bytes <= limits.memory_bytes, "invalid resource sample")?
     let clear = no_pressure(sample.before) && no_pressure(sample.after)
     require(sample.memory_events_clear == clear, "inconsistent memory pressure flag")?

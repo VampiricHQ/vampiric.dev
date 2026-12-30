@@ -21,6 +21,9 @@ priv fn capture_failure(s: Sample, b: CampaignBuild) -> str {
     }
     if !no_pressure(s.before) || !no_pressure(s.after) || s.peak_bytes > s.budget.memory_bytes ||
        !s.memory_events_clear { return "memory-limit" }
+    // Keep a ticketed capture with broken counters as a failed slot. A
+    // malformed archive supplied for measurement must still fail replay.
+    if !s.exploratory && (try check_window_peak(s)) is .Err(_) { return "missing-evidence" }
     if docker_preflight(b.provider) &&
        (s.processes.db_version != b.version || s.processes.db_settings != b.settings) { return "durability" }
     let d = s.driver ?? return "missing-evidence"

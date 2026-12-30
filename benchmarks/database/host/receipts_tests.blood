@@ -145,6 +145,21 @@ test "B04 only a matching campaign ticket can bind a minute to the registered ap
         let result = audit_measurement(s, c, work, hash_bytes(text), pin)?
         assert result.failure.is_empty() && result.history_verified && result.metrics.successes == 600
         assert !result.exploratory && result.metrics.p95_ns == d.p95_ns
+        // Replay with a fresh digest for each inconsistent sample. Neither
+        // endpoint can exceed the timed peak, even by one byte.
+        let peak = s.peak_bytes
+        failed = s.clone()
+        for (before, after) in [(peak + 1, peak), (peak, peak + 1), (0u64, peak), (peak, 0u64)] {
+            failed.before.current_bytes = before
+            failed.after.current_bytes = after
+            let sha = hash_bytes(std.json.encode(failed))
+            let reason = if before == 0 || after == 0 { "missing memory snapshot" } else { "peak below observed memory" }
+            assert capture_failure(failed, build) == "missing-evidence"
+            assert (try audit_measurement(failed, c, work, sha, pin)) is .Err(e) && e.path == reason
+        }
+        failed.before.current_bytes = peak
+        failed.after.current_bytes = peak
+        assert confirm_control(failed, c, work, true, pin)?
         assert (try confirm_control(s, c, work)) is .Err(_)
         let other = t.clone()
         other.kind = "lower"

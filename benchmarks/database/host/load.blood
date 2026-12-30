@@ -54,10 +54,6 @@ priv fn load_row(source: str, file: str, b: CampaignBuild, driver: str, env: Cam
         row.failure = reason.clone()
         return move row
     }
-    // The peak meter spans both snapshots and the entire HTTP window.
-    require(sample.before.current_bytes > 0 && sample.after.current_bytes > 0 &&
-            sample.peak_bytes >= std.num.max(sample.before.current_bytes, sample.after.current_bytes),
-            "peak below observed memory")?
     let window = audit_measurement(sample, c, work, row.sha256, "")?
     row.failure = window.failure.clone()
     row.window = .Some(move window)

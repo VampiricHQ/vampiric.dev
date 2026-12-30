@@ -26,7 +26,6 @@ priv fn replay_burst(dir: str, pin: str) -> (str, str)
                 "unexpected burst workload")?
         require(audit.failure.is_empty() && audit.history_verified && audit.reopened_rows == .Some(260_174) &&
                 m.offered == 600 && m.successes == 600 && m.errors == 0 && m.retries == 0 &&
-                sample.before.current_bytes <= m.peak_bytes && sample.after.current_bytes <= m.peak_bytes &&
                 m.actions.len() == 3, "incomplete burst window")?
         bind_build(mut hashes, "machine", hash_bytes(std.json.encode(sample.host)))?
         bind_build(mut hashes, "driver", d.host_sha256)?
