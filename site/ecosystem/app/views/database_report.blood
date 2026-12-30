@@ -202,6 +202,10 @@ priv fn db_page(source: DbSource, report: DbLoad, kind: str) -> str fails { std.
         """
         <p>MySQL ran out of memory during startup. All five other configurations completed the minute
         without retries and verified 260,186 records after reopening.</p>
+        <p><strong>Follow-up on visitor lookups.</strong> The chart above keeps the original builds.
+        In a <a href="https://github.com/VampiricHQ/vampiric.dev/tree/823fd5bfb2df8ad81ed12d2692c095085e7f7346/benchmarks/database/results/joins-v1/">separate eight-run test</a>,
+        we changed how Hemocortex joins a visitor to a room. Both modes spent less time loading
+        the next page after a like. The report separates submission and redirect timings.</p>
         """
     }
     """
