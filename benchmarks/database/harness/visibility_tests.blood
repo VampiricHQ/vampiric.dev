@@ -28,6 +28,99 @@ priv fn vision_vote(id: u64, actor: u64) -> Action {
              path: "/stories/42/vote", follow: "/stories/42" }
 }
 
+// Reverse the commit order in each group. Every redirect reads before
+// the next commit, so there is only one possible witness.
+priv fn inverted_votes(widths: [u64]) -> (Vec<Action>, Vec<Visit>, Vec<u64>) {
+    let state = night_start("quick")
+    let actions = Vec.new<Action>()
+    let visits = Vec.new<Visit>()
+    let witness = Vec.new<u64>()
+    let start = 1u64
+    for n in widths {
+        for i in 0..n {
+            let id = actions.len()+1
+            actions.push(vision_vote(id, id))
+            let end = start + 10*(n-i)
+            visits.push(Visit { write_begin: start+i, write_end: end,
+                read_begin: end+1, read_end: end+2, page: Screen {} })
+        }
+        for i in 0..n {
+            let j = actions.len()-1-i
+            assert night_apply(mut state, actions[j], false, 0)
+            visits[j].page = night_expect(state, actions[j], false, 0)
+            witness.push(2*j+1)
+            witness.push(2*j+2)
+        }
+        // The last response ends exactly when the next group begins.
+        start += 10*n+2
+    }
+    (move actions, move visits, move witness)
+}
+
+test "B04 independent reversed votes do not exhaust the whole window's search" {
+    let groups = Vec.new<u64>()
+    for _ in 0u64..32 { groups.push(2) }
+    let (actions, visits, witness) = inverted_votes(groups)
+    let _ = replay_views("nightwire", "quick", actions, visits, witness)?
+    assert read_order("nightwire", "quick", actions, visits)? == witness
+    visits[62].write_end = visits[63].read_begin
+    assert (try read_order("nightwire", "quick", actions, visits)) is .Err(e) &&
+        e.path == "no compatible read order"
+    assert (try replay_views("nightwire", "quick", actions, visits, witness)) is .Err(_)
+}
+
+test "B04 separated groups advance independently but one connected search stays bounded" {
+    let (actions, visits, witness) = inverted_votes([4u64, 2, 4, 3])
+    assert read_order("nightwire", "quick", actions, visits)? == witness
+    let _ = replay_views("nightwire", "quick", actions, visits, witness)?
+    // All five writes overlap. The correct permutation falls beyond
+    // the search limit, even though a supplied witness verifies.
+    let (many, pages, order) = inverted_votes([5u64])
+    let _ = replay_views("nightwire", "quick", many, pages, order)?
+    assert (try read_order("nightwire", "quick", many, pages)) is .Err(e) && e.path == "unresolved read order"
+}
+
+test "B04 frozen Nightwire trace tolerates independent vote inversions throughout a minute" {
+    let actions = Vec.new<Action>()
+    for block in 0u64..20 {
+        let batch = trace_block("nightwire", scale("quick"), SEED, block)
+        for a in move batch { actions.push(move a) }
+    }
+    let visits = Vec.new<Visit>()
+    let state = night_start("quick")
+    let pairs = 0u64
+    while visits.len() < actions.len() {
+        let i = visits.len()
+        let a = actions[i]
+        let t = arrival_ns(a.slot, actions.len())
+        // Slots are 30 ms apart. When two distinct votes are adjacent,
+        // the later request can commit and read before the first commits.
+        if i + 1 < actions.len() && a.kind == "vote" && a.race == 0 {
+            let b = actions[i+1]
+            if b.kind == "vote" && b.race == 0 && a.target == b.target {
+                assert night_apply(mut state, b, false, 0)
+                let earlier = night_expect(state, b, false, 0)
+                assert night_apply(mut state, a, false, 0)
+                visits.push(Visit { write_begin: t+1, write_end: t+44_000_000,
+                    read_begin: t+47_000_000, read_end: t+52_000_000, page: night_expect(state, a, false, 0) })
+                visits.push(Visit { write_begin: t+30_000_001, write_end: t+33_000_000,
+                    read_begin: t+34_000_000, read_end: t+39_000_000, page: earlier })
+                pairs += 1
+                continue
+            }
+        }
+        let id = if a.kind == "reply" { state.next_comment } else { 0u64 }
+        let write = a.method == "POST"
+        if write { assert night_apply(mut state, a, false, id) }
+        visits.push(Visit { write_begin: if write { t+1 } else { 0 },
+            write_end: if write { t+2_000_000 } else { 0 }, generated: id,
+            read_begin: t+3_000_000, read_end: t+5_000_000, page: night_expect(state, a, false, id) })
+    }
+    assert pairs >= 32
+    let order = read_order("nightwire", "quick", actions, visits)?
+    let _ = replay_views("nightwire", "quick", actions, visits, order)?
+}
+
 test "B04 retry an overlapping writer order when a later follow-up reveals who voted first" {
     let first = vision_vote(1, 11)
     let second = vision_vote(2, 22)

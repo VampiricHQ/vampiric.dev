@@ -54,8 +54,9 @@ priv fn moments(actions: [Action], visits: [Visit]) -> Vec<Moment> fails { std.s
     move events
 }
 
-// Track only alternative writer choices. Retrying a path starts from the
-// fixture. No copy of a large database is needed at each arrival.
+// Keep choices indexed by write depth across passes. Each interval group
+// contains a fixed set of writes, so its start depth is independent of
+// the order selected within any earlier group.
 @derive(Copy)
 priv struct Alternative { depth: u64, next: u64 }
 
@@ -64,32 +65,37 @@ priv struct Search {
     alternatives: Vec<Alternative> = [],
 }
 
-priv fn next_path(mut search: Search) -> bool {
+priv fn next_path(mut search: Search, depth: u64) -> bool {
     let last = search.alternatives.pop() ?? return false
-    search.choices.truncate(last.depth)
-    search.choices.push(last.next)
+    search.choices[last.depth] = last.next
+    // Reset the changed suffix of this group. Later groups can keep
+    // their own progress, including choices made on the previous pass.
+    for i in last.depth + 1..depth { search.choices[i] = 0 }
     search.alternatives.clear()
     true
 }
 
 priv fn choose_event(mut state: World, active: [Moment], actions: [Action], visits: [Visit],
-                     depth: u64, mut search: Search) -> Option<u64> {
+                     depth: u64, mut search: Search, discarded: bool) -> Option<u64> {
     // Compatible reads can always go first. They change no records and
     // each active operation starts before the first outstanding deadline.
     for i in 0..active.len() {
         if active[i].token % 2 != 0 { continue }
+        if discarded { return .Some(i) }
         let j = (active[i].token - 1)/2
         let v = visits[j]
         if project(state, actions[j], v.matched, v.generated) == v.page { return .Some(i) }
     }
-    let start = if depth < search.choices.len() { search.choices[depth] } else { 0u64 }
+    let start = if !discarded && depth < search.choices.len() { search.choices[depth] } else { 0u64 }
     for i in start..active.len() {
         if active[i].token % 2 == 0 { continue }
         let j = (active[i].token - 1)/2
         let v = visits[j]
         if !apply_view_write(mut state, actions[j], v.matched, v.generated) { continue }
-        if depth == search.choices.len() { search.choices.push(i) }
-        else { search.choices[depth] = i }
+        let choice = if discarded { 0u64 } else { i }
+        if depth == search.choices.len() { search.choices.push(choice) }
+        else { search.choices[depth] = choice }
+        if discarded { return .Some(i) }
         for other in (i+1)..active.len() {
             if active[other].token % 2 == 1 {
                 search.alternatives.push(Alternative { depth, next: other })
@@ -107,7 +113,17 @@ priv fn history_path(mut state: World, events: [Moment], actions: [Action], visi
     let active = Vec.new<Moment>()
     let cursor = 0u64
     let depth = 0u64
-    while order.len() < events.len() {
+    let frontier = 0u64
+    let discarded = false
+    let retry = false
+    while cursor < events.len() || !active.is_empty() {
+        // An earlier long interval can still span the next start even
+        // when the active queue happens to be empty. Only a gap in the
+        // union of the half-open intervals separates independent groups.
+        if active.is_empty() && events[cursor].begin >= frontier {
+            search.alternatives.clear()
+            discarded = false
+        }
         // Sweep by start time. An event can go next exactly when no
         // remaining interval ends before (or at) its start.
         let end = std.u64.MAX
@@ -115,20 +131,37 @@ priv fn history_path(mut state: World, events: [Moment], actions: [Action], visi
         while cursor < events.len() && events[cursor].begin < end {
             let e = events[cursor]
             active.push(e)
+            frontier = std.num.max(frontier, e.end)
             end = std.num.min(end, e.end)
             cursor += 1
         }
-        let pick = choose_event(mut state, active, actions, visits, depth, mut search) ?? return []
+        let pick = choose_event(mut state, active, actions, visits, depth, mut search, discarded) ?? {
+            if discarded {
+                // Even ignoring reads we cannot advance through this
+                // branch. Rebuild from the fixture with the next choice.
+                search.choices.truncate(depth)
+                return []
+            }
+            if !next_path(mut search, depth) { fail std.sys.io(.Invalid, "no compatible read order") }
+            // This entire pass is ineligible. Finish just the writes in
+            // this group to look for independent conflicts farther on.
+            // Vote keys and edges form sets, while replies and posts
+            // carry fixed IDs. All legal orders leave the same records.
+            order.clear()
+            retry = true
+            discarded = true
+            continue
+        }
         let e = active.remove(pick) ?? fail std.sys.io(.Invalid, "invalid history choice")
         if e.token % 2 == 1 { depth += 1 }
-        order.push(e.token)
+        if !retry { order.push(e.token) }
     }
     move order
 }
 
 // Token 2*i-1 is action i's POST, 2*i its GET. Return a complete
-// serial order as evidence. A failure to find one always excludes a run.
-// The bounded search can leave a valid but ambiguous history unresolved.
+// serial order as evidence. One pass can advance several independent
+// choices. Only a pass verifying every event can succeed.
 pub fn read_order(app: str, size: str, actions: [Action], visits: [Visit]) -> Vec<u64>
     fails { std.sys.IoError } {
     let events = moments(actions, visits)?
@@ -136,8 +169,7 @@ pub fn read_order(app: str, size: str, actions: [Action], visits: [Visit]) -> Ve
     for _ in 0..32 {
         let state = initial_world(app, size)?
         let tokens = history_path(mut state, events, actions, visits, mut search)?
-        if !tokens.is_empty() { return move tokens }
-        if !next_path(mut search) { fail std.sys.io(.Invalid, "no compatible read order") }
+        if tokens.len() == events.len() { return move tokens }
     }
     fail std.sys.io(.Invalid, "unresolved read order")
 }
