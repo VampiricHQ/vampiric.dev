@@ -1,0 +1,32 @@
+namespace db_host
+
+test "B04 Coven chart groups runs by build and reports both execution orders and all exclusions" {
+    let counts = [429u64, 600, 581, 434]
+    let svg = coven_chart(counts)
+    assert svg == coven_chart(counts)
+    assert svg.contains("role='img'") && svg.contains("aria-labelledby='title' aria-describedby='desc'")
+    assert svg.contains("Hemocortex Server") && svg.contains("indexed IN lookups")
+    assert svg.contains("10 actions per second") && svg.contains("60 seconds")
+    assert svg.contains("Longer is better") && !svg.contains("faster")
+    assert svg.contains("1.40× as many actions succeeded") && svg.contains("1.34× as many actions succeeded")
+    assert svg.contains("Before, 429 of 600 succeeded, 171 failed. Excluded.")
+    assert svg.contains("After, 600 of 600 succeeded, 0 failed.")
+    assert svg.count(">Excluded<") == 3 && svg.count(">0 failed<") == 1
+    let pair = svg.split_once("Updated build first")?
+    let before = pair.after.split_once(">434 / 600<")?
+    assert before.after.contains(">581 / 600<") && before.after.contains(">19 failed<")
+    assert !before.before.contains(">581 / 600<")
+}
+
+test "B04 Coven chart fixes both scales at zero to 600 and never clips bad inputs" {
+    let svg = coven_chart([0, 600, 599, 300])
+    assert svg.count("×") == 1 && svg.contains("2.00× as many actions succeeded")
+    assert svg.count(">0<") == 2 && svg.count(">600<") == 2
+    for width in [0u64, 300, 599, 600] {
+        assert svg.count("class='success' width='$width' height='32'") == 1
+    }
+    assert svg.contains(">600 failed<") && svg.contains(">1 failed<")
+    assert coven_chart([599, 600, 600]).is_empty()
+    assert coven_chart([0, 600, 601, 600]).is_empty()
+    assert coven_chart([600, 600, 600, 600]).count(">Excluded<") == 0
+}

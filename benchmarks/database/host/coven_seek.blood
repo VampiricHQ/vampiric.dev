@@ -1,0 +1,47 @@
+namespace db_host
+
+// Rerun the schedule, visibility and disk checks before reporting even a
+// completion count. A refused request can never be credited as a success.
+priv fn verify_coven_seek(dir: str, pin: str, chart: bool)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let c = Config { app: "coven", root: "", dir: "", unit: "", mode: "server", first: 0,
+                     profile: "small-vps", size: "scored", offered: 600 }
+    let work = database_benchmark.prepare(c.app, c.size, 1, c.offered, temp.join("coven.csv")?)?
+    let hashes = Map.new<str, str>()
+    let sum = std.crypto.Sha256.new()
+    let counts = Vec.new<u64>()
+    let summary = "trial,verified_history,successes,errors,retries,p95_ns,cpu_us,peak_bytes,rows\n"
+    let environment = ""
+    for (label, pair) in [("before", "1"), ("after", "1"), ("after", "2"), ("before", "2")] {
+        let name = "$label-$pair"
+        let sample = archive_read(dir, "$name.json", mut sum)?
+        let valid = confirm_control(sample, c, work)?
+        let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+        bind_build(mut hashes, "host", report.host_sha256)?
+        bind_build(mut hashes, "coven", report.app_sha256)?
+        bind_build(mut hashes, label, report.db_sha256)?
+        let machine = std.json.encode(sample.host)
+        require(sample.host.driver_cpu == "8" && sample.host.filesystem == "btrfs" &&
+                (environment.is_empty() || environment == machine), "changed trial environment")?
+        environment = move machine
+        require(report.warm_views.len() == 100 && report.warmup_reads == 100, "missing warmups")?
+        database_benchmark.check_warmup(c.app, c.size, work.warm, report.warm_views)?
+        let rows = if valid {
+            let disk = verify_witness(sample, c, work)?
+            require(report.successes == c.offered && report.errors == 0, "incomplete control")?
+            bind_build(mut hashes, "complete inventory", disk.sha256)?
+            disk.rows
+        } else {
+            let audit = sample.records ?? fail std.sys.io(.Invalid, "missing excluded audit")
+            verify_failed_coven(work, report, audit)?.rows
+        }
+        counts.push(report.successes)
+        summary.push("$name,$valid,${report.successes},${report.errors},${report.retries},${report.p95_ns},${sample.cpu_us},${sample.peak_bytes},$rows\n")
+    }
+    require((hashes.get("after") ?? "") != (hashes.get("before") ?? ""), "unchanged server executable")?
+    archive_pin(mut sum, pin)?
+    if chart { std.sys.Stdio.write_out(coven_chart(counts))? }
+    else { std.sys.Stdio.write_out(summary)? }
+}

@@ -1,0 +1,67 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1440' height='800' viewBox='0 0 1440 800' font-family='Dank Mono, DejaVu Sans Mono, monospace' role='img' aria-labelledby='title' aria-describedby='desc'>
+<title id='title'>Hemocortex Server on Coven before and after indexed IN lookups</title>
+<desc id='desc'>Each trial offered 10 actions per second for 60 seconds. Longer bars show more successful actions on a scale of zero to 600. Pair 1 ran the original build first. Before, 439 of 600 succeeded, 161 failed. Excluded. After, 600 of 600 succeeded, 0 failed. Pair 2 ran the updated build first. After, 600 of 600 succeeded, 0 failed. Before, 433 of 600 succeeded, 167 failed. Excluded.</desc>
+<rect width='1440' height='800' fill='#221f27'/>
+<text x='56' y='51' font-size='25' fill='#ff6188' text-anchor='start' font-weight='700'>HEMOCORTEX  /  SERVER</text>
+<text x='1384' y='51' font-size='25' fill='#d3cdd4' text-anchor='end' font-weight='400'>10 actions per second  ·  60 seconds</text>
+<text x='54' y='115' font-size='48' fill='#fff7d9' text-anchor='start' font-weight='700'>Coven before and after indexed IN lookups</text>
+<text x='56' y='166' font-size='26' fill='#d3cdd4' text-anchor='start' font-weight='400'>Successful actions out of 600 scheduled per run</text>
+<text x='1384' y='166' font-size='29' fill='#ffd866' text-anchor='end' font-weight='700'>Longer is better</text>
+<rect x='28' y='195' width='1384' height='240' rx='16' fill='#302c36'/>
+<text x='56' y='240' font-size='30' fill='#fff7d9' text-anchor='start' font-weight='700'>Pair 1  ·  Original build first</text>
+<text x='1378' y='240' font-size='26' fill='#ff90ab' text-anchor='end' font-weight='700'>1.37× as many actions succeeded</text>
+<rect x='204' y='273' width='600' height='32' fill='#443e4b'/>
+<rect x='204' y='334' width='600' height='32' fill='#443e4b'/>
+<path d='M204 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='204' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>0</text>
+<path d='M304 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='304' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>100</text>
+<path d='M404 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='404' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>200</text>
+<path d='M504 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='504' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>300</text>
+<path d='M604 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='604' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>400</text>
+<path d='M704 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='704' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>500</text>
+<path d='M804 263v113' stroke='#655b6f' stroke-width='2'/>
+<text x='804' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>600</text>
+<text x='56' y='298' font-size='28' fill='#d3cdd4' text-anchor='start' font-weight='400'>Before</text>
+<rect x='204' y='273' class='success' width='439' height='32' fill='#d3cdd4'/>
+<text x='1004' y='298' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='700'>439 / 600</text>
+<text x='1200' y='298' font-size='25' fill='#d3cdd4' text-anchor='end' font-weight='400'>161 failed</text>
+<text x='1378' y='298' font-size='25' fill='#ffd866' text-anchor='end' font-weight='700'>Excluded</text>
+<text x='56' y='359' font-size='28' fill='#ff6188' text-anchor='start' font-weight='400'>After</text>
+<rect x='204' y='334' class='success' width='600' height='32' fill='#ff6188'/>
+<text x='1004' y='359' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='700'>600 / 600</text>
+<text x='1200' y='359' font-size='25' fill='#d3cdd4' text-anchor='end' font-weight='400'>0 failed</text>
+<rect x='28' y='451' width='1384' height='240' rx='16' fill='#302c36'/>
+<text x='56' y='496' font-size='30' fill='#fff7d9' text-anchor='start' font-weight='700'>Pair 2  ·  Updated build first</text>
+<text x='1378' y='496' font-size='26' fill='#ff90ab' text-anchor='end' font-weight='700'>1.39× as many actions succeeded</text>
+<rect x='204' y='529' width='600' height='32' fill='#443e4b'/>
+<rect x='204' y='590' width='600' height='32' fill='#443e4b'/>
+<path d='M204 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='204' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>0</text>
+<path d='M304 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='304' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>100</text>
+<path d='M404 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='404' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>200</text>
+<path d='M504 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='504' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>300</text>
+<path d='M604 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='604' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>400</text>
+<path d='M704 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='704' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>500</text>
+<path d='M804 519v113' stroke='#655b6f' stroke-width='2'/>
+<text x='804' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>600</text>
+<text x='56' y='554' font-size='28' fill='#d3cdd4' text-anchor='start' font-weight='400'>Before</text>
+<rect x='204' y='529' class='success' width='433' height='32' fill='#d3cdd4'/>
+<text x='1004' y='554' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='700'>433 / 600</text>
+<text x='1200' y='554' font-size='25' fill='#d3cdd4' text-anchor='end' font-weight='400'>167 failed</text>
+<text x='1378' y='554' font-size='25' fill='#ffd866' text-anchor='end' font-weight='700'>Excluded</text>
+<text x='56' y='615' font-size='28' fill='#ff6188' text-anchor='start' font-weight='400'>After</text>
+<rect x='204' y='590' class='success' width='600' height='32' fill='#ff6188'/>
+<text x='1004' y='615' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='700'>600 / 600</text>
+<text x='1200' y='615' font-size='25' fill='#d3cdd4' text-anchor='end' font-weight='400'>0 failed</text>
+<text x='56' y='752' font-size='23' fill='#d3cdd4' text-anchor='start' font-weight='400'>Runs with failed actions are excluded from performance comparisons.</text>
+</svg>

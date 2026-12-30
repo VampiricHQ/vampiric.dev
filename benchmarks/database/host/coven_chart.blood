@@ -1,0 +1,59 @@
+namespace db_host
+
+// These are action counts at a fixed offer, not an estimate of capacity.
+// With 600 units in each track, the width is exactly the success count.
+priv fn coven_caption(name: str, ok: u64) -> str {
+    let status = if ok < 600 { " Excluded." } else { "" }
+    "$name, $ok of 600 succeeded, ${600 - ok} failed.$status"
+}
+
+priv fn coven_panel(top: u64, heading: str, before: u64, after: u64) -> str {
+    let svg = "<rect x='28' y='$top' width='1384' height='240' rx='16' fill='#302c36'/>\n"
+    svg.push(rank_label(56, top+45, 30, "#fff7d9", heading, "start", 700))
+    if before > 0 {
+        let n = (after * 100 + before / 2) / before
+        let ratio = "${n / 100}.${n / 10 % 10}${n % 10}×"
+        svg.push(rank_label(1378, top+45, 26, "#ff90ab", "$ratio as many actions succeeded", "end", 700))
+    }
+    for cy in [top+94, top+155] {
+        svg.push("<rect x='204' y='${cy-16}' width='600' height='32' fill='#443e4b'/>\n")
+    }
+    for tick in 0u64..7 {
+        let x = 204 + tick * 100
+        svg.push("<path d='M$x ${top+68}v113' stroke='#655b6f' stroke-width='2'/>\n")
+        svg.push(rank_label(x, top+215, 22, "#d3cdd4", "${tick*100}", "middle"))
+    }
+    for (cy, name, ok, color) in [(top+94, "Before", before, "#d3cdd4"), (top+155, "After", after, "#ff6188")] {
+        svg.push(rank_label(56, cy+9, 28, color, name))
+        svg.push("<rect x='204' y='${cy-16}' class='success' width='$ok' height='32' fill='$color'/>\n")
+        svg.push(rank_label(1004, cy+9, 28, "#fff7d9", "$ok / 600", "end", 700))
+        svg.push(rank_label(1200, cy+9, 25, "#d3cdd4", "${600 - ok} failed", "end"))
+        if ok < 600 {
+            svg.push(rank_label(1378, cy+9, 25, "#ffd866", "Excluded", "end", 700))
+        }
+    }
+    move svg
+}
+
+// Input order follows execution. Both panels put the original build on
+// top so that row positions, colors and labels always identify the build.
+priv fn coven_chart(successes: [u64]) -> str {
+    if successes.len() != 4 { return "" }
+    for ok in successes { if ok > 600 { return "" } }
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1440' height='800' viewBox='0 0 1440 800' font-family='Dank Mono, DejaVu Sans Mono, monospace' role='img' aria-labelledby='title' aria-describedby='desc'>\n"
+    svg.push("<title id='title'>Hemocortex Server on Coven before and after indexed IN lookups</title>\n")
+    svg.push("<desc id='desc'>Each trial offered 10 actions per second for 60 seconds. Longer bars show more successful actions on a scale of zero to 600. ")
+    svg.push("Pair 1 ran the original build first. ${coven_caption("Before", successes[0])} ${coven_caption("After", successes[1])} ")
+    svg.push("Pair 2 ran the updated build first. ${coven_caption("After", successes[2])} ${coven_caption("Before", successes[3])}</desc>\n")
+    svg.push("<rect width='1440' height='800' fill='#221f27'/>\n")
+    svg.push(rank_label(56, 51, 25, "#ff6188", "HEMOCORTEX  /  SERVER", "start", 700))
+    svg.push(rank_label(1384, 51, 25, "#d3cdd4", "10 actions per second  ·  60 seconds", "end"))
+    svg.push(rank_label(54, 115, 48, "#fff7d9", "Coven before and after indexed IN lookups", "start", 700))
+    svg.push(rank_label(56, 166, 26, "#d3cdd4", "Successful actions out of 600 scheduled per run"))
+    svg.push(rank_label(1384, 166, 29, "#ffd866", "Longer is better", "end", 700))
+    svg.push(coven_panel(195, "Pair 1  ·  Original build first", successes[0], successes[1]))
+    svg.push(coven_panel(451, "Pair 2  ·  Updated build first", successes[3], successes[2]))
+    svg.push(rank_label(56, 752, 23, "#d3cdd4", "Runs with failed actions are excluded from performance comparisons."))
+    svg.push("</svg>\n")
+    move svg
+}

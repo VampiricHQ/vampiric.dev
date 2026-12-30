@@ -6,7 +6,7 @@ test "B04 archived reopen checks reject a forged inventory and altered POST evid
         defer temp.close_quiet()
         let work = database_benchmark.prepare("nightwire", "quick", 1, 100, temp.join("nightwire.csv")?)?
         let expected = database_benchmark.first_block_inventory("nightwire")?
-        let source = read("reopen/micro-nightwire-postgres.json")?
+        let source = read(archive_fixture("reopen/micro-nightwire-postgres.json")?)?
         let sample = std.json.decode<Sample>(source) ?? fail std.sys.io(.Invalid, "archive")
         let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "postgres", first: 0,
                          profile: "micro", size: "quick", exercise: true }
@@ -34,7 +34,7 @@ test "B04 large archives preserve the failed export and replay the full Fangmate
         defer temp.close_quiet()
         let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "server", first: 0,
                          profile: "small-vps", size: "scored" }
-        let failed = std.json.decode<Sample>(read("reopen-large/nightwire-before.json")?) ??
+        let failed = std.json.decode<Sample>(read(archive_fixture("reopen-large/nightwire-before.json")?)?) ??
             fail std.sys.io(.Invalid, "missing failure")
         let plan = database_benchmark.prepare("nightwire", "scored", 1, 100, temp.join("nightwire.csv")?)?
         assert confirm_control(failed, c, plan)?
@@ -44,7 +44,7 @@ test "B04 large archives preserve the failed export and replay the full Fangmate
         assert (try confirm_reopen(failed, c, plan, expected)) is .Err(_)
         c.app = "fangmates"
         let second = database_benchmark.prepare("fangmates", "scored", 1, 100, temp.join("fangmates.csv")?)?
-        let sample = std.json.decode<Sample>(read("reopen-large/fangmates.json")?) ??
+        let sample = std.json.decode<Sample>(read(archive_fixture("reopen-large/fangmates.json")?)?) ??
             fail std.sys.io(.Invalid, "missing archive")
         let result = database_benchmark.first_block_inventory("fangmates", "scored")?
         assert result.matches == 10_001 && result.decisions == 240_030

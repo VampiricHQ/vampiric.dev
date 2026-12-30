@@ -132,3 +132,39 @@ pub fn read_order(app: str, size: str, actions: [Action], visits: [Visit]) -> Ve
     }
     fail std.sys.io(.Invalid, "unresolved read order")
 }
+
+// Check the proposed witness independently of the search. Place each event
+// at the earliest time consistent with its predecessors. A read at or past
+// its response boundary, a missing event or a repeated token is impossible.
+// The verified order also binds generated IDs to a full expected inventory.
+pub fn replay_views(app: str, size: str, actions: [Action], visits: [Visit], order: [u64]) -> Inventory
+    fails { std.sys.IoError } {
+    let w = initial_world(app, size)?
+    if order.len() != moments(actions, visits)?.len() { fail std.sys.io(.Invalid, "incomplete transaction order") }
+    let rows = seed_records(app, size)
+    let stories = scale(size).related / 5
+    let seen = Set.new<u64>()
+    let now = 0u64
+    for token in order {
+        if token == 0 || token > 2 * actions.len() || !seen.insert(token) {
+            fail std.sys.io(.Invalid, "invalid transaction token")
+        }
+        let i = (token - 1)/2
+        let a = actions[i]
+        let v = visits[i]
+        if token % 2 == 1 {
+            now = std.num.max(now, v.write_begin)
+            if a.method != "POST" || now >= v.write_end || !apply_view_write(mut w, a, v.matched, v.generated) {
+                fail std.sys.io(.Invalid, "invalid transaction order")
+            }
+            let next = v.generated
+            apply_action(a, mut rows, mut next, stories)
+        } else {
+            now = std.num.max(now, v.read_begin)
+            if now >= v.read_end || project(w, a, v.matched, v.generated) != v.page {
+                fail std.sys.io(.Invalid, "invalid projected page")
+            }
+        }
+    }
+    inventory(rows)
+}

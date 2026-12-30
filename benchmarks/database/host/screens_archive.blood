@@ -1,0 +1,134 @@
+namespace db_host
+
+priv fn verify_witness(sample: Sample, c: Config, work: database_benchmark.Plan)
+    -> database_benchmark.Inventory fails { std.sys.IoError } {
+    let data = sample.driver ?? fail std.sys.io(.Invalid, "missing driver evidence")
+    require(data.state_checked && data.state_error.is_empty() && !data.read_order.is_empty() &&
+            data.warm_views.len() == 100, "missing screen evidence")?
+    let audit = sample.records ?? fail std.sys.io(.Invalid, "missing recorded rows")
+    let expected = audit.expected ?? fail std.sys.io(.Invalid, "missing expected inventory")
+    let observed = audit.observed ?? fail std.sys.io(.Invalid, "missing observed inventory")
+    let pages = visits(work, data, audit)?
+    let replay = database_benchmark.replay_views(c.app, c.size, work.actions, pages, data.read_order)?
+    let reference = std.json.encode(replay)
+    require(audit.matched && std.json.encode(expected) == reference &&
+            std.json.encode(observed) == reference, "read order disagrees with disk")?
+    move replay
+}
+
+@derive(Copy)
+priv struct Allocation { id: u64, start: u64, end: u64 }
+
+// A 503 cannot establish rollback. For this excluded control reconstruct
+// the database from 303 receipts alone, and compare that prediction with
+// both saved inventories. This is intentionally not a read-order witness.
+priv fn verify_failed_coven(work: database_benchmark.Plan, report: Report, audit: RecordAudit)
+    -> database_benchmark.Inventory fails { std.sys.IoError } {
+    require(!report.valid && !report.state_checked && report.read_order.is_empty() &&
+            report.state_error == "unsuccessful or unbound read" && report.observations.len() == work.actions.len(),
+            "expected excluded Coven traffic")?
+    let writes = Vec.new<database_benchmark.TimedWrite>()
+    let allocations = Vec.new<Allocation>()
+    let post = 0u64
+    let rejected = 0u64
+    let failed = 0u64
+    for i in 0..work.actions.len() {
+        let a = work.actions[i]
+        let row = report.observations[i]
+        require(a.id == row.id && a.kind == row.kind && !row.matched &&
+                ((row.status == 200 && row.successful && row.page is .Some(_)) ||
+                 (row.status == 503 && !row.successful && row.page is .None)), "unexpected Coven response")?
+        if !row.successful { failed += 1 }
+        if a.method != "POST" { continue }
+        let receipt = write_receipt(a, row)?
+        require(row.post_started_ns < row.post_finished_ns, "empty Coven write interval")?
+        if receipt.acknowledged {
+            require(row.successful && row.follow_status == 200, "unexpected Coven follow-up")?
+        } else {
+            require(receipt.uncertain && row.post_status == 503 && !row.successful &&
+                    row.follow_status == 0 && row.read_started_ns == 0 && row.read_finished_ns == 0,
+                    "unexplained Coven rejection")?
+            rejected += 1
+        }
+        if a.kind == "publish" {
+            require(post < audit.post_ids.len(), "missing publication attempt")?
+            if receipt.acknowledged {
+                allocations.push(Allocation { id: audit.post_ids[post], start: row.post_started_ns,
+                                              end: row.post_finished_ns })
+            }
+            post += 1
+        }
+        writes.push(receipt)
+    }
+    require(rejected > 0 && failed == report.errors && report.successes == work.actions.len() - failed,
+            "missing Coven failures")?
+    allocations.sort_by(|a: Allocation, b: Allocation| -> std.Ordering { order(a.id, b.id) })
+    let now = 0u64
+    for slot in allocations {
+        now = std.num.max(now, slot.start)
+        require(now < slot.end, "impossible Coven allocation order")?
+    }
+    let replay = database_benchmark.acknowledged_coven_inventory("scored", work.actions, writes, audit.post_ids)?
+    let expected = audit.expected ?? fail std.sys.io(.Invalid, "missing Coven prediction")
+    let observed = audit.observed ?? fail std.sys.io(.Invalid, "missing Coven disk inventory")
+    let reference = std.json.encode(replay)
+    require(audit.matched && audit.error.is_empty() && audit.missing == 0 && audit.extra == 0 &&
+            std.json.encode(expected) == reference && std.json.encode(observed) == reference,
+            "Coven acknowledgements disagree with disk")?
+    move replay
+}
+
+priv fn verify_screens(dir: str, pin: str, large: bool)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let sum = std.crypto.Sha256.new()
+    let builds = Map.new<str, str>()
+    let checked = 0u64
+    let actions = 0u64
+    let operations = 0u64
+    let excluded = 0u64
+    let size = if large { "scored" } else { "quick" }
+    let offered = if large { 600u64 } else { 100u64 }
+    let profile = if large { "small-vps" } else { "micro" }
+    for app in ["nightwire", "coven", "fangmates"] {
+        let work = database_benchmark.prepare(app, size, 1, offered, temp.join("$app.csv")?)?
+        let canonical = ""
+        for mode in ["embedded", "server", "sqlite", "postgres", "mysql", "mongodb"] {
+            if large && mode != "server" { continue }
+            let name = "$app-$mode.json"
+            let sample = archive_read(dir, name, mut sum)?
+            let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: mode.clone(), first: 0,
+                             profile: profile.clone(), size: size.clone(), offered, exercise: !large }
+            let valid = confirm_control(sample, c, work)?
+            let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+            bind_build(mut builds, "host", report.host_sha256)?
+            bind_build(mut builds, "$app-${executable(mode)}", report.app_sha256)?
+            if sample.processes.db_pid != 0 { bind_build(mut builds, mode, report.db_sha256)? }
+            require(report.warm_views.len() == 100 && report.warmup_reads == 100, "missing warmups")?
+            database_benchmark.check_warmup(app, size, work.warm, report.warm_views)?
+            if !valid {
+                require(large, "invalid quick control")?
+                std.sys.Stdio.write_out("Excluded $name\n")?
+                excluded += 1
+            }
+            if report.state_checked {
+                let inventory = verify_witness(sample, c, work)?
+                if !large {
+                    require(canonical.is_empty() || canonical == inventory.sha256, "different quick results")?
+                    canonical = inventory.sha256.clone()
+                }
+                checked += 1
+                operations += report.read_order.len()
+                actions += offered
+            } else {
+                require(!valid && large && app == "coven", "unexplained missing history")?
+                let audit = sample.records ?? fail std.sys.io(.Invalid, "missing excluded Coven audit")
+                let rows = verify_failed_coven(work, report, audit)?
+                std.sys.Stdio.write_out("Replayed ${rows.rows} Coven rows from acknowledged writes only. Exclusion retained.\n")?
+            }
+        }
+    }
+    archive_pin(mut sum, pin)?
+    std.sys.Stdio.write_out("Verified $checked complete histories, $actions actions, $operations transactions, $excluded excluded, no scores.\n")?
+}

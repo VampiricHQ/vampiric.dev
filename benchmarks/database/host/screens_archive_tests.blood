@@ -1,0 +1,111 @@
+namespace db_host
+
+test "B04 archived responses require every warmup, final GET and generated key" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        for app in ["nightwire", "coven", "fangmates"] {
+            let work = database_benchmark.prepare(app, "quick", 1, 100, temp.join("$app.csv")?)?
+            let sample = std.json.decode<Sample>(read(archive_fixture("views/$app-embedded.json")?)?) ?? fail std.sys.io(.Invalid, "missing views")
+            let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: "embedded", first: 0,
+                             profile: "micro", size: "quick", exercise: true }
+            assert confirm_control(sample, c, work)?
+            let reads = verify_witness(sample, c, work)?
+            assert reads.sha256 == database_benchmark.first_block_inventory(app)?.sha256
+            let original = sample.driver.clone() ?? fail std.sys.io(.Invalid, "missing report")
+            let report = original.clone()
+            report.warm_views[0].count += 1
+            assert (try verify_views(c, work, sample.records, report)) is .Err(_)
+            report = original.clone()
+            report.observations[0].page = .None
+            assert (try verify_views(c, work, sample.records, report)) is .Err(_)
+            report = original.clone()
+            report.observations[1].read_started_ns = report.observations[1].finished_ns
+            assert (try verify_views(c, work, sample.records, report)) is .Err(_)
+            report = original.clone()
+            let page = report.observations[3].page.clone() ?? fail std.sys.io(.Invalid, "missing screen")
+            page.count += 100
+            report.observations[3].page = .Some(move page)
+            assert (try verify_views(c, work, sample.records, report)) is .Err(_)
+            report = original.clone()
+            report.read_order[0] = report.read_order[1]
+            sample.driver = .Some(move report)
+            assert (try verify_witness(sample, c, work)) is .Err(_)
+            assert (try confirm_control(sample, c, work)) is .Err(_)
+            let audit = sample.records.clone() ?? fail std.sys.io(.Invalid, "missing audit")
+            audit.post_ids.push(0)
+            assert (try verify_views(c, work, .Some(move audit), original)) is .Err(_)
+        }
+    }
+}
+
+test "B04 successful status and complete disk audit cannot upgrade historical controls" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let work = database_benchmark.prepare("nightwire", "quick", 1, 100, temp.join("nightwire.csv")?)?
+        let sample = std.json.decode<Sample>(read(archive_fixture("reopen/micro-nightwire-server.json")?)?) ??
+            fail std.sys.io(.Invalid, "missing archive")
+        let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "server", first: 0,
+                         profile: "micro", size: "quick", exercise: true }
+        assert confirm_control(sample, c, work)?
+        assert (try verify_witness(sample, c, work)) is .Err(_)
+        let report = sample.driver.clone() ?? fail std.sys.io(.Invalid, "missing old report")
+        report.state_checked = true
+        sample.driver = .Some(move report)
+        assert (try confirm_control(sample, c, work)) is .Err(_)
+    }
+}
+
+@timeout(ms: 180_000)
+test "B04 excluded Coven traffic reconstructs disk without credit for a failed write or read" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let work = database_benchmark.prepare("coven", "scored", 1, 600, temp.join("coven.csv")?)?
+        let sample = std.json.decode<Sample>(read(archive_fixture("traffic/coven-server.json")?)?) ??
+            fail std.sys.io(.Invalid, "missing Coven traffic")
+        let report = sample.driver ?? fail std.sys.io(.Invalid, "missing driver report")
+        let audit = sample.records ?? fail std.sys.io(.Invalid, "missing disk inventory")
+        let rows = verify_failed_coven(work, report, audit)?
+        assert rows.rows == 260_092 && rows.posts == 230_040 && rows.friendships == 20_052
+        assert report.errors == 171 && report.successes == 429 && !report.state_checked && !report.valid
+        let refused = 0u64
+        for row in report.observations {
+            if row.post_status == 503 { refused += 1 }
+        }
+        assert refused == 28 && audit.post_ids.len() == 60 && audit.post_ids[2] == 0
+
+        // Both saved summaries can agree with each other and still be wrong.
+        let forged = audit.clone()
+        let changed = rows.clone()
+        changed.sha256 = std.text.repeat("0", 64)
+        forged.expected = .Some(changed.clone())
+        forged.observed = .Some(move changed)
+        assert (try verify_failed_coven(work, report, forged)) is .Err(_)
+
+        let wrong = audit.clone()
+        wrong.post_ids[2] = 230_041
+        assert (try verify_failed_coven(work, report, wrong)) is .Err(_)
+        wrong = audit.clone()
+        wrong.post_ids[1] = wrong.post_ids[0]
+        assert (try verify_failed_coven(work, report, wrong)) is .Err(_)
+        wrong = audit.clone()
+        wrong.post_ids.swap(0, 3)
+        assert (try verify_failed_coven(work, report, wrong)) is .Err(e) && e.path == "impossible Coven allocation order"
+        wrong = audit.clone()
+        let _ = wrong.post_ids.pop()?
+        assert (try verify_failed_coven(work, report, wrong)) is .Err(_)
+
+        assert report.observations[23].post_status == 503 && report.observations[11].status == 503
+        report.observations[23].successful = true
+        assert (try verify_failed_coven(work, report, audit)) is .Err(_)
+        report.observations[23].successful = false
+        report.observations[11].successful = true
+        assert (try verify_failed_coven(work, report, audit)) is .Err(_)
+        report.observations[11].successful = false
+        report.observations[23].post_status = 0
+        report.observations[23].post_disposition = "unknown"
+        assert (try verify_failed_coven(work, report, audit)) is .Err(_)
+    }
+}

@@ -1,0 +1,38 @@
+namespace database_benchmark
+
+// Reconstruct only the effects a Coven client saw acknowledged. This
+// inventory makes no assertion about a failed request. If one did commit,
+// its row will be absent here and the saved inventory must disagree.
+pub fn acknowledged_coven_inventory(size: str, actions: [Action], writes: [TimedWrite], post_ids: [u64])
+    -> Inventory fails { std.sys.IoError } {
+    let outcomes = timed_writes(size, actions, writes)?
+    let s = scale(size)
+    let initial = s.related - 2 * s.members
+    let ids = Set.new<u64>()
+    let last = initial
+    let post = 0u64
+    let rows = seed_records("coven", size)
+    for a in actions {
+        if a.method == "GET" { continue }
+        let receipt = outcomes.get(a.id) ?? fail std.sys.io(.Invalid, "missing Coven receipt")
+        let generated = 0u64
+        if a.kind == "publish" {
+            if post >= post_ids.len() { fail std.sys.io(.Invalid, "missing Coven allocation") }
+            generated = post_ids[post]
+            post += 1
+            if receipt.acknowledged {
+                if generated <= initial || !ids.insert(generated) {
+                    fail std.sys.io(.Invalid, "duplicate or reused Coven allocation")
+                }
+                last = std.num.max(last, generated)
+            } else if generated != 0 { fail std.sys.io(.Invalid, "unacknowledged Coven allocation") }
+        } else if a.kind != "friendship" { fail std.sys.io(.Invalid, "unexpected Coven write") }
+        if receipt.acknowledged { apply_action(a, mut rows, mut generated) }
+    }
+    // One entry per publication attempt. Positive IDs must cover exactly
+    // the next contiguous range, in any order allowed by overlapping POSTs.
+    if post != post_ids.len() || last - initial != ids.len() {
+        fail std.sys.io(.Invalid, "incomplete Coven allocations")
+    }
+    inventory(rows)
+}

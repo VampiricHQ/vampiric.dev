@@ -6,7 +6,7 @@ priv fn write_config() -> Config {
 }
 
 priv fn reply_action() -> database_benchmark.Action {
-    database_benchmark.Action { id: 1, slot: 0, actor: 22, kind: "reply", target: 1, method: "POST",
+    database_benchmark.Action { id: 1, slot: 0, actor: 22, kind: "reply", target: 72, method: "POST",
         path: "/stories/42/comments", follow: "/stories/42", value: "Reply 1" }
 }
 
@@ -60,10 +60,22 @@ test "B04 a validated write survives a lost or retried follow-up without leaking
     provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
         let timing = "X-Bench-Calls: 1\r\nX-Bench-Ns: 250\r\n\r\n"
         let ack = "303 See Other\r\nLocation: /stories/42#comment-805\r\n$timing"
-        let html = "<h2>Reading as Sol</h2><article class=\"comment\" id=\"comment-805\">\n<h3>Sol</h3> <p>Reply 1</p></article>"
+        let html = r#"<h2>Reading as Sol</h2>
+            <article class="story"><p class="kicker">Shared by Mira</p>
+            <h1><a href="/stories/42">The Moon, mapped in a year of changing light</a></h1>
+            <a href="https://science.nasa.gov/moon/" class="source">science.nasa.gov ↗</a>
+            <form action="/stories/42/vote"><button class="vote">▲ Upvote · 0</button></form>
+            <a href="/stories/42#discussion">5 comments</a></article>
+            <h2>Discussion</h2>
+            <article class="comment" id="comment-72"><h3>Ren</h3><p>Comment 72</p>
+            <article class="comment" id="comment-805"><h3>Sol</h3><p>Reply 1</p></article></article>
+            <article class="comment" id="comment-272"><h3>Sol</h3><p>Comment 272</p></article>
+            <article class="comment" id="comment-472"><h3>Mira</h3><p>Comment 472</p></article>
+            <article class="comment" id="comment-672"><h3>Ren</h3><p>Comment 672</p></article>"#
         let row = observe_reply([ack.clone(), "503 Busy\r\n$timing", "200 OK\r\n$timing$html"])?
         assert row.post_disposition == "acknowledged" && row.post_status == 303 && row.comment_id == 805
         assert row.redirected && row.status == 200 && row.follow_status == 200 && row.successful
+        assert row.page is .Some(page) && page.subject == 42 && page.ids == [0u64, 5]
         assert row.dispatched_ns <= row.post_started_ns && row.post_started_ns < row.post_finished_ns
         assert row.post_finished_ns <= row.follow_started_ns && row.follow_started_ns < row.finished_ns
         assert row.retries == 1 && row.db_calls == 3 && row.db_ns == 750 && row.timing_complete
@@ -78,7 +90,7 @@ test "B04 a validated write survives a lost or retried follow-up without leaking
         assert failed.post_status == 303 && failed.follow_status == 503 && failed.retries == 1
         assert !failed.successful && failed.comment_id == 805
         for wrong in [html.replace("805", "8050"), html.replace("Reply 1", "Reply 10"),
-                      html.replace("<h3>Sol", "<h3>Mira"), "$html$html"] {
+                      html.replace("<h3>Sol", "<h3>Mira"), html.replace("5 comments", "4 comments"), "$html$html"] {
             let mismatch = observe_reply([ack.clone(), "200 OK\r\n$timing$wrong"])?
             assert mismatch.post_disposition == "acknowledged" && !mismatch.successful
         }
