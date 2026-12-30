@@ -44,6 +44,22 @@ priv fn postgres_trial(c: Config) -> PgTrial needs { std.sys.Fs, std.sys.Random 
     PgTrial { dir: c.dir.clone(), key }
 }
 
+// A relocated PostgreSQL distribution can carry its own shared libraries
+// beside bin. Only PostgreSQL children get this search path, including the
+// read-only reopen outside the trial service. Ordinary installs inherit the
+// original environment unless a command already has a restricted one.
+priv fn pg_env(c: Config, move variables: Vec<str>) -> Option<Vec<str>>
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let runtime = "${c.native_bin}/../runtime"
+    if std.sys.Fs.exists(runtime)? {
+        let path = std.sys.Fs.resolve(runtime)?
+        require(std.sys.Fs.stat(path)?.kind == .Dir && !path.contains(":") && !path.contains(";"),
+                "invalid PostgreSQL runtime directory")?
+        variables.push("LD_LIBRARY_PATH=$path")
+    }
+    if variables.is_empty() { .None } else { .Some(move variables) }
+}
+
 priv fn pg_init(c: Config) -> str needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let tmp = pg_parent(c)?
     let pw = "$tmp/pw"
@@ -52,6 +68,7 @@ priv fn pg_init(c: Config) -> str needs { std.sys.Fs, std.sys.Process } fails { 
     require(key.len() == 48 && std.enc.is_lower_hex(key) && (std.sys.Fs.lstat(pw)?.mode & 511) == 384,
             "private PostgreSQL password")?
     let init = std.sys.command("${c.native_bin}/initdb")
+    init.env = pg_env(c, [])?
     init.args = ["-D", "${c.dir}/data", "-U", "postgres", "--encoding=UTF8", "--locale=C",
                  "--auth=scram-sha-256", "--pwfile=$pw", "--data-checksums"]
     init.timeout_ns = 60_000_000_000
@@ -64,8 +81,10 @@ priv fn pg_init(c: Config) -> str needs { std.sys.Fs, std.sys.Process } fails { 
 
 // setpriv execs postgres in place. Request a fast shutdown on parent
 // death as well as keeping an owned child handle for normal cleanup.
-priv fn pg_command(c: Config, port: u16, readonly: bool) -> std.sys.Command {
+priv fn pg_command(c: Config, port: u16, readonly: bool) -> std.sys.Command
+    needs { std.sys.Fs } fails { std.sys.IoError } {
     let cmd = std.sys.command("/usr/bin/setpriv")
+    cmd.env = pg_env(c, [])?
     cmd.args = ["--pdeathsig", "INT", "--", "${c.native_bin}/postgres",
         "-D", "${c.dir}/data", "-p", "$port", "-h", "127.0.0.1", "-k", "",
         "-c", "logging_collector=on", "-c", "log_directory=log", "-c", "fsync=on",
@@ -114,7 +133,7 @@ priv fn pg_inspect(c: Config, port: u16, key: str, readonly: bool) -> (str, str)
     let passfile = "${pg_parent(c)?}/inspect.pgpass"
     let client = "${c.native_bin}/psql"
     let cmd = std.sys.command(if std.sys.Fs.exists(client)? { client.clone() } else { "/usr/bin/psql" })
-    cmd.env = .Some(["PGPASSFILE=$passfile", "LC_ALL=C"])
+    cmd.env = pg_env(c, ["PGPASSFILE=$passfile", "LC_ALL=C"])?
     let query = "SELECT current_setting('server_version_num'), current_setting('fsync'), current_setting('synchronous_commit'), current_setting('full_page_writes'), current_setting('transaction_isolation'); SELECT current_setting('data_checksums'), current_setting('transaction_read_only'), pg_is_in_recovery(), host(inet_server_addr()), inet_server_port(), current_setting('data_directory');"
     cmd.args = ["-XAtw", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-p", "$port",
                 "-U", "postgres", "-d", "postgres", "-c", query]
@@ -136,7 +155,7 @@ priv fn pg_closed_id(c: Config) -> u64 needs { std.sys.Process, std.sys.Fs } fai
     require(!std.sys.Fs.exists("$data/postmaster.pid")?, "PostgreSQL still owned")?
     check_file(c)?
     let control = std.sys.command("${c.native_bin}/pg_controldata")
-    control.env = .Some(["LC_ALL=C"])
+    control.env = pg_env(c, ["LC_ALL=C"])?
     control.args = [move data]
     control.timeout_ns = 5_000_000_000
     let result = std.sys.Process.run_status(control)?
@@ -165,7 +184,7 @@ priv fn pg_export(c: Config, pg: PgTrial, app_sha256: str) -> str
     let hash = binary_digest("${c.native_bin}/postgres")?
     require(read("$tmp/pg.closed")? == "$id $hash", "different PostgreSQL cluster or binary")?
     let port = port_number()?
-    let db = std.sys.spawn_io(pg_command(c, port, true), std.sys.SpawnOptions.piped())?
+    let db = std.sys.spawn_io(pg_command(c, port, true)?, std.sys.SpawnOptions.piped())?
     defer db.abort()
     pg_wait(c, mut db, port)?
     let result = try {
@@ -188,7 +207,7 @@ priv fn postgres(c: Config, b: Budget, group: str, mut info: Started)
     let tmp = pg_parent(c)?
     let key = pg_init(c)?
     let port = port_number()?
-    let cmd = pg_command(c, port, false)
+    let cmd = pg_command(c, port, false)?
     let meter = begin_peak(group)?
     defer std.sys.Fs.close_quiet(move meter)
     info.before_database_bytes = number(read("$group/memory.current")?)?

@@ -1,0 +1,94 @@
+namespace db_host
+
+priv fn load_name(key: str) -> str fails { std.sys.IoError } {
+    match key {
+        "hemocortex-embedded" | "hemocortex-server" => "Hemocortex",
+        "sqlite" => "SQLite", "postgresql" => "PostgreSQL", "mysql" => "MySQL", "mongodb" => "MongoDB",
+        _ => fail std.sys.io(.Invalid, "unknown chart provider"),
+    }
+}
+
+priv fn load_duration(row: LoadRow) -> u64 {
+    let a = row.window ?? return 0
+    if !row.failure.is_empty() || !a.history_verified || a.metrics.errors != 0 { return 0 }
+    a.metrics.p95_ns
+}
+
+priv fn load_multiple(ns: u64, reference: u64) -> str {
+    if reference == 0 || ns == 0 { return "" }
+    let n = (100 * ns + reference / 2) / reference
+    if n == 0 { return "&lt;0.01×" }
+    "${n / 100}.${n / 10 % 10}${n % 10}×"
+}
+
+// Both groups start at zero on the same scale. Do not draw a zero bar
+// for a failed attempt or calculate any ratios against an excluded build.
+priv fn load_panel(report: LoadReport, y: u64, title: str, positions: [u64], maximum: u64)
+    -> str fails { std.sys.IoError } {
+    let height = 112 + 63 * positions.len()
+    let svg = "<rect x='32' y='$y' width='1376' height='$height' rx='18' fill='#252134'/>\n"
+    svg.push(rank_label(59, y + 48, 29, "#fff9ff", title, "start", 700))
+    for (x, label) in [(59u64, "DATABASE"), (280u64, "P95 DURATION"), (788u64, "TIME"),
+                       (963u64, "TIME RATIO"), (1154u64, "PEAK MEMORY"), (1376u64, "COMPLETED")] {
+        svg.push(rank_label(x, y + 91, 18, "#cdc5d9", label, if x < 700 { "start" } else { "end" }))
+    }
+    let base = load_duration(report.rows[positions[0]])
+    for i in 0..positions.len() {
+        let row = report.rows[positions[i]]
+        let name = load_name(row.provider)?
+        let ns = load_duration(row)
+        let cy = y + 131 + 63 * i
+        let color = if i == 0 { "#ff80c1" } else { "#b7a3ff" }
+        svg.push(rank_label(59, cy + 7, 24, color, name, "start", 700))
+        if ns == 0 {
+            svg.push(rank_label(280, cy + 7, 22, "#ffce86", "Excluded · ${row.failure}"))
+        } else if row.window is .Some(a) {
+            let width = std.num.max(1u64, (361 * ns + maximum / 2) / maximum)
+            let tenth = (a.metrics.peak_bytes * 10 + 524_288) / 1_048_576
+            svg.push("<rect x='280' y='${cy-10}' width='361' height='20' rx='5' fill='#3b354e'/>\n")
+            svg.push("<rect class='duration' x='280' y='${cy-10}' width='$width' height='20' rx='5' fill='$color'/>\n")
+            svg.push(rank_label(788, cy + 7, 22, "#fff9ff", rank_ms(ns), "end", 700))
+            let ratio = if i == 0 { "baseline" } else { load_multiple(ns, base) }
+            svg.push(rank_label(963, cy + 7, 21, "#cdc5d9", ratio, "end"))
+            svg.push(rank_label(1154, cy + 7, 21, "#fff9ff", "${tenth/10}.${tenth%10} MiB", "end"))
+        }
+        let total = if row.window is .Some(w) { "${w.metrics.successes} / 600" } else { "no sample" }
+        svg.push(rank_label(1376, cy + 7, 21, "#fff9ff", total, "end"))
+    }
+    move svg
+}
+
+priv fn load_chart(report: LoadReport) -> str fails { std.sys.IoError } {
+    let providers = database_benchmark.preflight_providers()
+    require(report.exploratory && !report.scored && report.rows.len() == 6 &&
+        report.offered == 600 && report.window_ns == 60_000_000_000, "expected fixed load")?
+    let maximum = 1u64
+    for i in 0..providers.len() {
+        let row = report.rows[i]
+        require(row.provider == providers[i] && (row.failure.is_empty() || database_benchmark.failure_code(row.failure)),
+                "wrong chart row")?
+        let ns = load_duration(row)
+        require(ns < 86_400_000_000_000 && (ns > 0 || !row.failure.is_empty()), "invalid measured duration")?
+        maximum = std.num.max(maximum, ns)
+    }
+    let app = match report.app {
+        "coven" => "Coven", "fangmates" => "Fangmates", "nightwire" => "Nightwire",
+        _ => fail std.sys.io(.Invalid, "unknown chart app"),
+    }
+    let b = budget(report.profile, 0)?
+    let cpu = if b.cores == 1 { "1 CPU" } else { "2 CPUs" }
+    let heading = "$app · 10 actions per second"
+    let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='1440' height='940' viewBox='0 0 1440 940' font-family='Dank Mono, DejaVu Sans Mono, monospace' role='img' aria-labelledby='title desc'>\n"
+    svg.push("<title id='title'>$heading</title><desc id='desc'>One minute per database, shared app and database limits. Shorter bars mean faster responses. Each time ratio compares p95 with Hemocortex in the same group. Missing bars indicate excluded attempts.</desc>\n")
+    svg.push("<rect width='1440' height='940' fill='#151223'/>\n")
+    svg.push(rank_label(56, 59, 38, "#fff9ff", heading, "start", 700))
+    svg.push(rank_label(1380, 56, 23, "#8be9fd", "$cpu · ${b.memory_bytes / 1_048_576} MiB · no swap", "end"))
+    svg.push(rank_label(56, 108, 23, "#ddd4ed", "Shorter bars are better. Lower peak memory is better. More completed actions are better."))
+    svg.push(load_panel(report, 145, "Comparing Embedded Databases", [0u64, 2u64], maximum)?)
+    svg.push(load_panel(report, 405, "Comparing Server Databases", [1u64, 3u64, 4u64, 5u64], maximum)?)
+    svg.push(rank_label(56, 822, 21, "#fff9ff", "P95 covers 95% of scheduled actions. A time of 2.00× means twice the Hemocortex p95."))
+    svg.push(rank_label(56, 862, 21, "#ddd4ed", "One 60-second trial each · 10,000 members · 250,000 related records · 100 warmup reads"))
+    svg.push(rank_label(56, 902, 21, "#ffce86", "Exploratory only. Capacity and repeatability are unmeasured. Exclusions · ${report.excluded} / 6"))
+    svg.push("</svg>\n")
+    move svg
+}

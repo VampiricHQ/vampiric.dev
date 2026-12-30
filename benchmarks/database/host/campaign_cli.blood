@@ -5,7 +5,7 @@ priv fn campaign_option(name: str) -> bool {
         "--audit-window" | "--environment" | "--build-template" | "--seal-pins" |
         "--campaign-next" | "--freeze-campaign" | "--capture-window" | "--record-failure" |
         "--window-receipt" | "--verify-progress" | "--verify-run" | "--export-run" |
-        "--audit-controls" | "--run-windows" => true,
+        "--audit-controls" | "--run-windows" | "--audit-load" | "--load-chart" => true,
         _ => false,
     }
 }
@@ -14,6 +14,14 @@ priv fn campaign_cli(args: Vec<str>) -> u8
     needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock,
             std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
     let op = args[0]
+    if op == "--audit-load" || op == "--load-chart" {
+        if args.len() != 5 { return 2 }
+        let report = audit_load(.{ dir: args[1].clone(), app: args[2].clone(), profile: args[3].clone(),
+                                   pin: args[4].clone() })?
+        let output = if op == "--load-chart" { load_chart(report)? } else { "${std.json.encode(report)}\n" }
+        std.sys.Stdio.write_out(output)?
+        return 0
+    }
     if op == "--verify-progress" {
         if args.len() != 3 || !hex_value(args[2]) { return 2 }
         let run = open_campaign(args[1], args[2])?

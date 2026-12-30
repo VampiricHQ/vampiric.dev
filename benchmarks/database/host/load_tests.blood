@@ -1,0 +1,38 @@
+namespace db_host
+
+@timeout(ms: 90_000)
+test "B04 fixed load binds executable, host, profile, fixture and action timing without issuing a score" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let bytes = exact_text(archive_fixture("pinned-readers/repeat.json")?)?
+        let s = std.json.decode<Sample>(bytes)?
+        let d = s.driver ?? fail std.sys.io(.Invalid, "missing known window")
+        let env = mock_environment()
+        env.host = s.host.clone()
+        env.host.core_ids.push("0/1")
+        let b = CampaignBuild { app: "nightwire", provider: "hemocortex-server",
+            configuration: database_benchmark.configuration("hemocortex-server", "nightwire"),
+            app_sha256: d.app_sha256.clone(), db_sha256: d.db_sha256.clone(), version: "0.0.1", settings: "" }
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let work = database_benchmark.prepare("nightwire", "scored", 1, 600, temp.join("fixture.csv")?)?
+        let row = load_row(bytes, "sample.json", b, d.host_sha256, env, "micro", work)?
+        assert row.failure.is_empty() && row.sha256 == hash_bytes(bytes)
+        let w = row.window ?? fail std.sys.io(.Invalid, "expected measured window")
+        assert w.exploratory && w.history_verified && w.reopened_rows == .Some(260_174)
+        assert w.metrics.successes == 600 && w.metrics.p95_ns == 76_307_588
+        assert (try load_row(bytes, "", b, d.host_sha256, env, "small-vps", work)) is .Err(_)
+        assert (try load_row(bytes, "", b, hash_bytes("wrong driver"), env, "micro", work)) is .Err(_)
+        let wrong = bytes.replace("76307588", "76500000")
+        assert (try load_row(wrong, "", b, d.host_sha256, env, "micro", work)) is .Err(_)
+        let other = b.clone()
+        other.app_sha256 = hash_bytes("wrong app")
+        assert (try load_row(bytes, "", other, d.host_sha256, env, "micro", work)) is .Err(_)
+        let changed = bytes.replace(d.trace_sha256, hash_bytes("different arrivals"))
+        assert (try load_row(changed, "", b, d.host_sha256, env, "micro", work)) is .Err(_)
+        let missing = load_row("{\"failure\":\"oom\"}\n", "", b, d.host_sha256, env, "micro", work)?
+        assert missing.window.is_none() && missing.failure == "oom"
+        for bad in ["", "{}", "{\"failure\":\"slow\"}\n", "{\"failure\":\"oom\"}", "{\"failure\":\"oom\",\"p95_ns\":0}\n"] {
+            assert (try load_row(bad, "", b, d.host_sha256, env, "micro", work)) is .Err(_)
+        }
+    }
+}

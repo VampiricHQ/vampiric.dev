@@ -6,6 +6,8 @@ The Blood runner tests the same three Vampiric applications with embedded Hemoco
 
 ## Prepare a new run
 
+To match the preflight version exactly, see [the PostgreSQL 18.6 setup](POSTGRES.md) and [native MySQL and MongoDB](NATIVE.md).
+
 Use a quiet, isolated Linux machine, Blood 0.0.24 and a disk-backed private directory. Review the [cgroup and CPU requirements](README.md#run-a-disposable-case) and [protocol v3](../protocol.json). A complete plan has 972 one-minute measurements, or at least 16 hours and 12 minutes before pilots, fresh imports, warmups and recovery. Do not use public traffic.
 
 1. Check the [three-person reference workflows](../README.md) independently. Build the [release binaries and recovery helpers](../profiles/README.md#build-the-applications) for the chosen candidate on clean checkouts. Keep the same application revisions and framework across the six providers. Use a short checkout path for the MySQL socket.

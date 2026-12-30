@@ -25,14 +25,30 @@ test "B04 PostgreSQL credentials bind to a fresh private trial and stay out of s
 }
 
 test "B04 PostgreSQL reopens on a dedicated loopback port with read-only transactions" {
-    let c = pg_test_config("/tmp/private/trial")
-    let cmd = pg_command(c, 45123, true)
-    assert cmd.program == "/usr/bin/setpriv"
-    assert cmd.args[0] == "--pdeathsig" && cmd.args[1] == "INT"
-    assert cmd.args.contains("/pg/bin/postgres") && cmd.args.contains("/tmp/private/trial/data")
-    assert cmd.args.contains("45123") && cmd.args.contains("127.0.0.1")
-    assert cmd.args.contains("default_transaction_read_only=on")
-    assert !pg_command(c, 45123, false).args.contains("default_transaction_read_only=on")
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = pg_test_config("/tmp/private/trial")
+        c.native_bin = temp.join("bin")?
+        std.sys.Fs.create_dir_mode(c.native_bin, 448)?
+        let cmd = pg_command(c, 45123, true)?
+        assert cmd.program == "/usr/bin/setpriv"
+        assert cmd.args[0] == "--pdeathsig" && cmd.args[1] == "INT"
+        assert cmd.args.contains("${c.native_bin}/postgres") && cmd.args.contains("/tmp/private/trial/data")
+        assert cmd.args.contains("45123") && cmd.args.contains("127.0.0.1")
+        assert cmd.args.contains("default_transaction_read_only=on")
+        assert !pg_command(c, 45123, false)?.args.contains("default_transaction_read_only=on")
+        assert cmd.env is .None
+        assert pg_env(c, ["LC_ALL=C"])? is .Some(values) && values == ["LC_ALL=C"]
+        let runtime = temp.join("runtime")?
+        std.sys.Fs.create_dir_mode(runtime, 448)?
+        let library = "LD_LIBRARY_PATH=${std.sys.Fs.resolve(runtime)?}"
+        for readonly in [false, true] {
+            let local = pg_command(c, 45123, readonly)?
+            assert local.env is .Some(values) && values == [library.clone()]
+        }
+        assert pg_env(c, ["LC_ALL=C"])? is .Some(values) && values == ["LC_ALL=C", library.clone()]
+    }
 }
 
 test "B04 PostgreSQL readback binds settings to the private primary and a numeric 18 release" {
@@ -89,7 +105,7 @@ test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and
         let key = pg_init(c)?
         assert key == pg.key && !std.sys.Fs.exists(temp.join("pw")?)?
         let port = port_number()?
-        let db = std.sys.spawn_io(pg_command(c, port, true), std.sys.SpawnOptions.piped())?
+        let db = std.sys.spawn_io(pg_command(c, port, true)?, std.sys.SpawnOptions.piped())?
         defer db.abort()
         pg_wait(c, mut db, port)?
         let (version, settings) = pg_inspect(c, port, key, true)?
@@ -102,7 +118,7 @@ test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and
         let id = pg_closed_id(c)?
 
         let port2 = port_number()?
-        let writer = std.sys.spawn_io(pg_command(c, port2, false), std.sys.SpawnOptions.piped())?
+        let writer = std.sys.spawn_io(pg_command(c, port2, false)?, std.sys.SpawnOptions.piped())?
         defer writer.abort()
         pg_wait(c, mut writer, port2)?
         let (writer_version, writer_settings) = pg_inspect(c, port2, key, false)?

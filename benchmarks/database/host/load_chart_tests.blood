@@ -1,0 +1,30 @@
+namespace db_host
+
+test "B05 chart compares within each mode and hides ratios for a missing baseline" {
+    let r = LoadReport { run_id: "illustration", app: "nightwire", profile: "micro", pins_sha256: "",
+        protocol_sha256: "", fixture_sha256: "", trace_sha256: "", warmup_sha256: "" }
+    for name in database_benchmark.preflight_providers() {
+        let duration = if name == "hemocortex-embedded" { 10_000_000u64 }
+            else if name == "hemocortex-server" { 50_000_000u64 }
+            else { 20_000_000u64 }
+        let metrics = database_benchmark.WindowStats { offered: 600, successes: 600,
+            p95_ns: duration, peak_bytes: 268_435_456 }
+        let w = WindowAudit { exploratory: true, app: r.app.clone(), profile: r.profile.clone(),
+            mode: window_mode(name)?, round: 1, window_ns: r.window_ns, evidence_sha256: "",
+            failure: "", history_verified: true, reopened_rows: .Some(260174), metrics }
+        r.rows.push(.{ provider: name.clone(), file: "", sha256: "", window: .Some(move w) })
+    }
+    let svg = load_chart(r)?
+    assert svg.contains("Comparing Embedded Databases") && svg.contains("Comparing Server Databases")
+    assert svg.contains(">2.00×</text>") && svg.contains(">0.40×</text>") && svg.contains(">256.0 MiB</text>")
+    assert svg.split("class='duration'").len() == 7
+    r.rows[1].window = .None
+    r.rows[1].failure = "oom"
+    r.excluded = 1
+    let partial = load_chart(r)?
+    assert partial.contains("Excluded · oom") && partial.contains("no sample")
+    assert !partial.contains(">0.40×</text>") && partial.contains(">2.00×</text>")
+    assert partial.split("class='duration'").len() == 6
+    r.rows.swap(0, 1)
+    assert (try load_chart(r)) is .Err(_)
+}

@@ -1,0 +1,102 @@
+namespace db_host
+
+// This is one fixed offer on six providers. Keep it separate from
+// adaptive pilots and paired capacity rounds, even when the counts match.
+@derive(std.Json)
+priv struct LoadRow {
+    provider: str, file: str, sha256: str, failure: str = "",
+    window: Option<WindowAudit> = .None,
+}
+
+@derive(std.Json)
+priv struct LoadReport {
+    exploratory: bool = true, scored: bool = false,
+    run_id: str, app: str, profile: str, pins_sha256: str, protocol_sha256: str,
+    fixture_sha256: str, trace_sha256: str, warmup_sha256: str,
+    window_ns: u64 = 60_000_000_000, offered: u64 = 600,
+    excluded: u64 = 0, rows: Vec<LoadRow> = [],
+}
+
+@derive(std.Json)
+priv struct LoadFailure { failure: str }
+
+priv fn load_row(source: str, file: str, b: CampaignBuild, driver: str, env: CampaignEnvironment,
+                 profile: str, work: database_benchmark.Plan) -> LoadRow fails { std.sys.IoError } {
+    let row = LoadRow { provider: b.provider.clone(), file: file.clone(), sha256: hash_bytes(source) }
+    if source.len() < 128 {
+        let bad = std.json.decode<LoadFailure>(source) ?? fail std.sys.io(.Invalid, "missing measurement")
+        require(source == "${std.json.encode(bad)}\n" && database_benchmark.failure_code(bad.failure),
+                "bad failure record")?
+        row.failure = bad.failure.clone()
+        return move row
+    }
+    let sample = std.json.decode<Sample>(source) ?? fail std.sys.io(.Invalid, "unreadable sample")
+    let data = sample.driver ?? fail std.sys.io(.Invalid, "missing measurements")
+    let c = Config { app: b.app.clone(), mode: window_mode(b.provider)?, profile: profile.clone(),
+        first: env.first_cpu, size: "scored", offered: 600, round: 1, root: "", unit: "", dir: "" }
+    require(sample.exploratory && sample.ticket_sha256.is_empty() && sample.app == b.app &&
+            sample.mode == c.mode && data.host_sha256 == driver && data.app_sha256 == b.app_sha256 &&
+            data.db_sha256 == b.db_sha256 && data.fixture_sha256 == work.fixture_sha256 &&
+            data.trace_sha256 == work.trace_sha256 && data.warmup_sha256 == work.warmup_sha256 &&
+            data.offered == c.offered && data.round == 1 && data.window_ns == 60_000_000_000 &&
+            std.json.encode(sample.budget) == std.json.encode(budget(profile, c.first)?) &&
+            std.json.encode(sample.host) == std.json.encode(expected_host(env, profile)?), "load identity")?
+    if native_provider(c.mode) {
+        require(sample.processes.db_version == b.version && sample.processes.db_settings == b.settings,
+                "server differs from recovery preflight")?
+    }
+    let reason = capture_failure(sample, b)
+    // Preserve genuine loss of a process or of its monitoring evidence.
+    // Ordinary memory.max events can still have a complete HTTP history.
+    if !reason.is_empty() && !(reason == "memory-limit" && no_pressure(sample.before) &&
+       sample.after.high == 0 && sample.after.max > 0 && sample.peak_bytes <= sample.budget.memory_bytes) {
+        row.failure = reason.clone()
+        return move row
+    }
+    let window = audit_measurement(sample, c, work, row.sha256, "")?
+    row.failure = window.failure.clone()
+    row.window = .Some(move window)
+    move row
+}
+
+priv struct LoadInput { dir: str, app: str, profile: str, pin: str }
+
+// The checksum file is reproducible with sha256sum from the run root.
+// Validate every file before returning any aggregate. No caller-supplied
+// rows, medians, ratios or substituted zeroes enter this report.
+priv fn audit_load(input: LoadInput) -> LoadReport
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let LoadInput { dir, app, profile, pin } = input
+    require(database_benchmark.preflight_apps().contains(app) && hex_value(pin), "invalid load or digest")?
+    let _ = budget(profile, 0)?
+    let folder = "$app-$profile"
+    let sums = exact_text("$dir/$folder.sha256")?
+    require(hash_bytes(sums) == pin, "changed load manifest")?
+    let source = exact_text("$dir/pins.json")?
+    let pins = database_benchmark.campaign_pins(source, checked_inputs(true)?)?
+    let env = load_environment(dir, pins.environment_sha256)?
+    let builds = campaign_builds(dir, pins)?
+    let entries = std.sys.Fs.list_lossless("$dir/$folder")?
+    let providers = database_benchmark.preflight_providers()
+    require(entries.invalid.is_empty() && entries.entries.len() == providers.len(), "expected six files")?
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let work = database_benchmark.prepare(app, "scored", 1, 600, temp.join("fixture.csv")?)?
+    let result = LoadReport { run_id: pins.run_id.clone(), app: app.clone(), profile: profile.clone(),
+        pins_sha256: hash_bytes(source), protocol_sha256: pins.protocol_sha256.clone(),
+        fixture_sha256: work.fixture_sha256.clone(), trace_sha256: work.trace_sha256.clone(),
+        warmup_sha256: work.warmup_sha256.clone() }
+    let expected = "${result.pins_sha256}  pins.json\n"
+    for build in builds {
+        if build.app != app { continue }
+        let file = "$folder/${build.provider}.json"
+        require(std.sys.Fs.lstat("$dir/$file")?.kind == .File, "expected regular load report")?
+        let raw = exact_text("$dir/$file")?
+        let row = load_row(raw, file, build, pins.driver_sha256, env, profile, work)?
+        expected.push("${row.sha256}  $file\n")
+        if !row.failure.is_empty() { result.excluded += 1 }
+        result.rows.push(move row)
+    }
+    require(sums == expected && result.rows.len() == providers.len(), "changed load file or order")?
+    move result
+}
