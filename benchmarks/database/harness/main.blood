@@ -8,6 +8,7 @@ priv fn digest(text: str) -> str {
 
 priv fn usage() -> u8 needs { std.sys.Stdio } {
     std.sys.Stdio.eprintln("database_benchmark --verify | --matrix | --fixture APP SIZE | --trace APP SIZE [BLOCKS [SEED]] | --warmup APP SIZE [SEED] | --pilot APP LOWER UPPER | --account APP ROUND OFFERED FILE | --score FILE SHA256")
+    std.sys.Stdio.eprintln("database_benchmark --pin-template | --next-pilot PINS JOURNAL | --record-pilot PINS JOURNAL RECEIPT | --freeze PINS JOURNAL")
     return 2
 }
 
@@ -67,6 +68,18 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Fs } fails { std
     if (try std.json.decode<std.json.Value>(protocol)) is .Err(_) {
         std.sys.Stdio.eprintln("Invalid protocol JSON")
         return 1
+    }
+    if args[0] == "--pin-template" || args[0] == "--next-pilot" || args[0] == "--record-pilot" || args[0] == "--freeze" {
+        return try { schedule_file(args)? } catch {
+            std.sys.IoError { path, .. } => {
+                std.sys.Stdio.eprintln("Schedule unavailable, $path")
+                1
+            },
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("Schedule inputs must be UTF-8")
+                1
+            },
+        }
     }
     if args[0] == "--matrix" && args.len() == 1 {
         std.sys.Stdio.write_out("${std.json.encode(matrix())}\n")?

@@ -1,0 +1,338 @@
+namespace database_benchmark
+
+// Offline plans only. A receipt points to independently archived evidence.
+// Neither this command nor the summary evaluator attests to a live run.
+@derive(std.Json)
+priv struct PilotRecord {
+    pins_sha256: str,
+    app: str, profile: str, provider: str, offered: u64,
+    evidence_sha256: str,
+    trial: Option<Trial>,
+    failure: str,
+}
+
+@derive(std.Json)
+priv struct Offers {
+    cell: Cell, lower: u64 = 0, upper: u64 = 0, common: u64 = 0,
+    failure: str = "",
+}
+
+priv struct PilotBook {
+    cases: Vec<Offers> = [],
+    next: Option<PilotRecord> = .None,
+    last_outcome: str = "",
+}
+
+priv fn sha256_id(value: str) -> bool {
+    value.len() == 64 && std.enc.is_lower_hex(value)
+}
+
+// Only the workload thresholds can move an upper bound. Retire an invalid
+// cell explicitly and keep the previously measured bounds for inspection.
+priv fn pilot_failure(row: PilotRecord, cell: Cell) -> str fails { std.sys.IoError } {
+    if row.trial is .Some(t) {
+        if !row.failure.is_empty() || t.offered != row.offered {
+            fail std.sys.io(.Invalid, "contradictory pilot receipt")
+        }
+        if valid_trial(t, cell, SEED) { return "" }
+        if !t.reconciled { return "correctness" }
+        if !t.durable { return "durability" }
+        if !t.budget_enforced { return "budget" }
+        if t.peak_bytes > cell.memory_bytes { return "memory-limit" }
+        if t.max_lag_ns > MAX_LAG_NS { return "generator-overload" }
+        return "invalid-trial"
+    }
+    match row.failure {
+        "unsupported" | "oom" | "memory-limit" | "missing-process" | "correctness" |
+        "generator-overload" | "interrupted" | "missing-evidence" | "durability" |
+        "budget" | "invalid-trial" => row.failure.clone(),
+        _ => fail std.sys.io(.Invalid, "missing pilot or unknown failure"),
+    }
+}
+
+priv fn replay_pilots(pins: str, records: [PilotRecord]) -> PilotBook fails { std.sys.IoError } {
+    let book = PilotBook {}
+    let used = Set.new<str>()
+    let index = 0u64
+    for cell in matrix() {
+        let bounds = Offers { cell: cell.clone() }
+        loop {
+            let offer = match pilot_step(cell.app, bounds.lower, bounds.upper) {
+                .Try { offered } => offered,
+                .Bracketed => break,
+                .Unresolved => {
+                    bounds.failure = "unresolved"
+                    book.last_outcome = "unresolved"
+                    break
+                },
+                .Invalid => fail std.sys.io(.Invalid, "invalid pilot bounds"),
+            }
+            if index == records.len() {
+                book.next = .Some(PilotRecord {
+                    pins_sha256: pins.clone(), app: cell.app.clone(), profile: cell.profile.clone(),
+                    provider: cell.provider.clone(), offered: offer, evidence_sha256: "", trial: .None, failure: "",
+                })
+                return move book
+            }
+            let row = records[index]
+            index += 1
+            if row.pins_sha256 != pins || row.app != cell.app || row.profile != cell.profile ||
+               row.provider != cell.provider || row.offered != offer {
+                fail std.sys.io(.Invalid, "unexpected pilot at line $index")
+            }
+            if !sha256_id(row.evidence_sha256) || !used.insert(row.evidence_sha256.clone()) {
+                fail std.sys.io(.Invalid, "bad or repeated evidence digest at line $index")
+            }
+            bounds.failure = pilot_failure(row, cell)?
+            if !bounds.failure.is_empty() {
+                book.last_outcome = "ineligible (${bounds.failure})"
+                break
+            }
+            let t = row.trial ?? fail std.sys.io(.Invalid, "missing measurement")
+            if passes(t) {
+                bounds.lower = offer
+                book.last_outcome = "pass"
+            } else {
+                bounds.upper = offer
+                book.last_outcome = "overload"
+            }
+        }
+        book.cases.push(move bounds)
+    }
+    if index != records.len() { fail std.sys.io(.Invalid, "extra pilot after final cell") }
+    move book
+}
+
+@derive(std.Json)
+priv struct ScheduledTrial {
+    app: str, profile: str, provider: str,
+    round: u64, seed: u64, position: u64, kind: str, offered: u64,
+}
+
+// Failed positions stay empty. Compressing a round around them would change
+// the provider order relative to the complete protocol matrix.
+priv fn freeze_offers(mut book: PilotBook) -> Vec<ScheduledTrial> fails { std.sys.IoError } {
+    let cells = matrix()
+    if book.next is .Some || book.cases.len() != cells.len() {
+        fail std.sys.io(.Invalid, "unrecorded pilot, run --next-pilot")
+    }
+    let trials = Vec.new<ScheduledTrial>()
+    let width = providers().len()
+    for group in 0..(cells.len() / width) {
+        let start = group * width
+        let lowest = MAX_OFFER
+        for i in start..start + width {
+            let item = book.cases[i]
+            if !same_cell(item.cell, cells[i]) { fail std.sys.io(.Invalid, "wrong matrix order") }
+            if item.failure.is_empty() {
+                if !(pilot_step(item.cell.app, item.lower, item.upper) is .Bracketed) {
+                    fail std.sys.io(.Invalid, "unconfirmed capacity")
+                }
+                lowest = std.num.min(lowest, item.lower)
+            }
+        }
+        let common = floor_offer(cells[start].app, lowest / 2)
+        for i in start..start + width {
+            if !book.cases[i].failure.is_empty() { continue }
+            if common == 0 { book.cases[i].failure = "unresolved-common" }
+            else { book.cases[i].common = common }
+        }
+        for round in 0..ROUNDS {
+            for place in 0..width {
+                let item = book.cases[start + (place + round) % width]
+                if !item.failure.is_empty() { continue }
+                for kind in ["common", "lower", "upper"] {
+                    let offered = match kind { "common" => common, "lower" => item.lower, _ => item.upper }
+                    trials.push(ScheduledTrial {
+                        app: item.cell.app.clone(), profile: item.cell.profile.clone(), provider: item.cell.provider.clone(),
+                        round: round + 1, seed: SEED + round, position: place + 1, kind: kind.clone(), offered,
+                    })
+                }
+            }
+        }
+    }
+    move trials
+}
+
+@derive(std.Json)
+priv struct AppPin {
+    app: str,
+    revision: str = "",
+    builds_sha256: str = "",
+}
+
+@derive(std.Json)
+priv struct BackendPin {
+    provider: str,
+    database_revision: str = "",
+    connector_revision: str = "",
+    artifact_sha256: str = "",
+}
+
+@derive(std.Json)
+priv struct RunPins {
+    run_id: str,
+    protocol_sha256: str,
+    inputs_sha256: str,
+    toolchain: str,
+    candidate_revision: str,
+    framework_revision: str,
+    driver_revision: str,
+    driver_sha256: str,
+    environment_sha256: str,
+    preflight_sha256: str,
+    app_revisions: Vec<AppPin>,
+    provider_revisions: Vec<BackendPin>,
+}
+
+priv fn pin_template(inputs: str) -> RunPins {
+    let result = RunPins {
+        run_id: "", protocol_sha256: PROTOCOL_SHA256, inputs_sha256: digest(inputs), toolchain: "Blood 0.0.24",
+        candidate_revision: "", framework_revision: "", driver_revision: "", driver_sha256: "",
+        environment_sha256: "", preflight_sha256: "", app_revisions: [], provider_revisions: [],
+    }
+    for app in apps() { result.app_revisions.push(.{ app: app.clone() }) }
+    for provider in providers() { result.provider_revisions.push(.{ provider: provider.clone() }) }
+    move result
+}
+
+priv fn git_id(value: str) -> bool { value.len() == 40 && std.enc.is_lower_hex(value) }
+
+priv fn valid_pins(p: RunPins, inputs: str) -> bool {
+    if p.run_id.is_empty() || p.run_id.len() > 80 || p.toolchain != "Blood 0.0.24" ||
+       p.protocol_sha256 != PROTOCOL_SHA256 || p.inputs_sha256 != digest(inputs) ||
+       !git_id(p.candidate_revision) || !git_id(p.framework_revision) || !git_id(p.driver_revision) ||
+       !sha256_id(p.driver_sha256) || !sha256_id(p.environment_sha256) || !sha256_id(p.preflight_sha256) { return false }
+    for i in 0..p.run_id.len() {
+        let b = p.run_id.byte(i)
+        if !std.text.is_ascii_alnum(b) && b != '-' && b != '_' { return false }
+    }
+    let names = apps()
+    let engines = providers()
+    if p.app_revisions.len() != names.len() || p.provider_revisions.len() != engines.len() { return false }
+    for i in 0..names.len() {
+        let a = p.app_revisions[i]
+        if a.app != names[i] || !git_id(a.revision) || !sha256_id(a.builds_sha256) { return false }
+    }
+    for i in 0..engines.len() {
+        let b = p.provider_revisions[i]
+        if b.provider != engines[i] || !sha256_id(b.artifact_sha256) ||
+           (!git_id(b.database_revision) && !sha256_id(b.database_revision)) ||
+           (!git_id(b.connector_revision) && !sha256_id(b.connector_revision)) { return false }
+        if i < 2 && b.database_revision != p.candidate_revision { return false }
+    }
+    true
+}
+
+@derive(std.Json)
+priv struct PrefixDigest { offered: u64, trace_sha256: str }
+
+@derive(std.Json)
+priv struct RoundInputs {
+    app: str, seed: u64, warmup_sha256: str, prefixes: Vec<PrefixDigest>,
+}
+
+// Hash the longest trace once per app and seed. Finalize a copy of the
+// running digest at each distinct cutoff, including partial blocks, so a
+// high offer never requires materializing millions of actions together.
+priv fn round_inputs(app: str, seed: u64, move counts: Vec<u64>) -> RoundInputs {
+    let s = scale("scored")
+    let row = RoundInputs {
+        app: app.clone(), seed, warmup_sha256: digest(trace_lines(warmup(app, s, seed))), prefixes: [],
+    }
+    if counts.is_empty() { return move row }
+    counts.sort()
+    let hash = std.crypto.Sha256.new()
+    let next = 0u64
+    for block in 0..((counts[counts.len() - 1] + 99) / 100) {
+        for action in trace_block(app, s, seed, block) {
+            hash.update(std.json.encode(action))
+            hash.update("\n")
+            if action.id != counts[next] { continue }
+            let snapshot = hash
+            row.prefixes.push(.{ offered: action.id, trace_sha256: std.enc.hex_32(snapshot.finish()) })
+            while next < counts.len() && counts[next] == action.id { next += 1 }
+            if next == counts.len() { return move row }
+        }
+    }
+    move row
+}
+
+@derive(std.Json)
+priv struct FrozenSchedule {
+    protocol_sha256: str, dataset: str, warmup_reads: u64, window_ns: u64, pilot_seed: u64,
+    pins: RunPins, pins_sha256: str, pilots_sha256: str, pilot_count: u64, complete: bool,
+    inputs: Vec<RoundInputs>, cases: Vec<Offers>, trials: Vec<ScheduledTrial>,
+}
+
+priv fn freeze_schedule(move pins: RunPins, pins_sha256: str, journal: str, pilots: [PilotRecord], move book: PilotBook)
+    -> FrozenSchedule fails { std.sys.IoError } {
+    let trials = freeze_offers(mut book)?
+    let complete = trials.len() == book.cases.len() * ROUNDS * 3
+    let inputs = Vec.new<RoundInputs>()
+    for app in apps() {
+        for round in 0..ROUNDS {
+            let counts = Vec.new<u64>()
+            if round == 0 {
+                for pilot in pilots { if pilot.app == app { counts.push(pilot.offered) } }
+            }
+            for t in trials {
+                if t.app == app && t.round == round + 1 { counts.push(t.offered) }
+            }
+            inputs.push(round_inputs(app, SEED + round, move counts))
+        }
+    }
+    FrozenSchedule {
+        protocol_sha256: PROTOCOL_SHA256, dataset: "scored", warmup_reads: 100,
+        window_ns: WINDOW_NS, pilot_seed: SEED, pins, pins_sha256: pins_sha256.clone(),
+        pilots_sha256: digest(journal), pilot_count: pilots.len(), complete, inputs,
+        cases: move book.cases, trials,
+    }
+}
+
+priv fn read_receipts(text: str) -> Vec<PilotRecord> fails { std.sys.IoError } {
+    if !text.is_empty() && !text.ends_with("\n") { fail std.sys.io(.Invalid, "incomplete pilot line") }
+    let rows = Vec.new<PilotRecord>()
+    for line in text.lines() {
+        let record = std.json.decode<PilotRecord>(line) ?? fail std.sys.io(.Invalid, "invalid pilot line ${rows.len() + 1}")
+        rows.push(move record)
+    }
+    move rows
+}
+
+// Read files only. The caller appends stdout to the journal. Send the pilot
+// decision to stderr so no status messages enter the evidence file.
+priv fn schedule_file(args: [str]) -> u8
+    needs { std.sys.Stdio, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let inputs = std.sys.Fs.read_text("../inputs.sha256")?
+    if args[0] == "--pin-template" {
+        if args.len() != 1 { return usage() }
+        std.sys.Stdio.write_out("${std.json.encode(pin_template(inputs))}\n")?
+        return 0
+    }
+    if args.len() != (if args[0] == "--record-pilot" { 4 } else { 3 }) { return usage() }
+    let source = std.sys.Fs.read_text(args[1])?
+    let pins = std.json.decode<RunPins>(source) ?? fail std.sys.io(.Invalid, "invalid pin file")
+    if !valid_pins(pins, inputs) { fail std.sys.io(.Invalid, "missing or inconsistent run pins") }
+    let key = digest(source)
+    let journal = std.sys.Fs.read_text(args[2])?
+    let records = read_receipts(journal)?
+    if args[0] == "--record-pilot" {
+        let row = std.json.decode<PilotRecord>(std.sys.Fs.read_text(args[3])?) ?? fail std.sys.io(.Invalid, "invalid pilot receipt")
+        records.push(row.clone())
+        let updated = replay_pilots(key, records)?
+        std.sys.Stdio.eprintln("${row.app}/${row.profile}/${row.provider} · ${row.offered} actions per minute · ${updated.last_outcome}")
+        std.sys.Stdio.write_out("${std.json.encode(row)}\n")?
+        return 0
+    }
+    let book = replay_pilots(key, records)?
+    if args[0] == "--next-pilot" {
+        std.sys.Stdio.write_out("${std.json.encode(book.next)}\n")?
+        return 0
+    }
+    if book.next is .Some { fail std.sys.io(.Invalid, "missing pilot, run --next-pilot") }
+    if inputs != input_digests() { fail std.sys.io(.Invalid, "input digest mismatch") }
+    let plan = freeze_schedule(move pins, key, journal, records, move book)?
+    std.sys.Stdio.write_out("${std.json.encode(plan)}\n")?
+    if plan.complete { 0 } else { 1 }
+}

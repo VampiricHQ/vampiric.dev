@@ -1,0 +1,255 @@
+namespace database_benchmark
+
+// Unit tests only. No requests, trial files or performance reports.
+test "B04 resumes the exact pilot and distinguishes overload from a broken measurement" {
+    let pin = digest("pinned inputs")
+    let journal = Vec.new<PilotRecord>()
+    let first = replay_pilots(pin, journal)?.next ?? fail std.sys.io(.Invalid, "missing pilot")
+    assert first.app == "nightwire" && first.profile == "micro" && first.provider == "hemocortex-embedded"
+    assert first.offered == 600 && first.pins_sha256 == pin
+    let row = first.clone()
+    row.evidence_sha256 = digest("pilot")
+    row.trial = .Some(trial(600, MAX_P95_NS + 1, 1))
+    journal.push(move row)
+    let overloaded = replay_pilots(pin, journal)?
+    assert overloaded.last_outcome == "overload"
+    let retry = overloaded.next ?? fail std.sys.io(.Invalid, "missing pilot")
+    assert retry.offered == 300 && retry.provider == first.provider
+    let invalid = trial(600, MAX_P95_NS + 1, 1)
+    invalid.reconciled = false
+    journal[0].trial = .Some(invalid)
+    let skipped = replay_pilots(pin, journal)?
+    assert skipped.last_outcome == "ineligible (correctness)"
+    assert skipped.cases[0].failure == "correctness" && skipped.cases[0].upper == 0
+    assert (skipped.next ?? fail std.sys.io(.Invalid, "missing pilot")).provider == "hemocortex-server"
+}
+
+priv fn test_run_pins() -> RunPins {
+    let p = pin_template("inputs")
+    let revision = digest("revision")[0..40].clone()
+    p.run_id = "unit-test"
+    p.candidate_revision = revision.clone()
+    p.framework_revision = revision.clone()
+    p.driver_revision = revision.clone()
+    p.driver_sha256 = digest("driver")
+    p.environment_sha256 = digest("environment")
+    p.preflight_sha256 = digest("preflight")
+    for i in 0..p.app_revisions.len() {
+        p.app_revisions[i].revision = revision.clone()
+        p.app_revisions[i].builds_sha256 = digest("builds-$i")
+    }
+    for i in 0..p.provider_revisions.len() {
+        p.provider_revisions[i].database_revision = revision.clone()
+        p.provider_revisions[i].connector_revision = revision.clone()
+        p.provider_revisions[i].artifact_sha256 = digest("artifact-$i")
+    }
+    move p
+}
+
+test "B04 pins bind protocol, workload and both builds to the same candidate" {
+    assert !valid_pins(pin_template("inputs"), "inputs")
+    let p = test_run_pins()
+    assert valid_pins(p, "inputs") && !valid_pins(p, "changed")
+    p.provider_revisions[0].database_revision = digest("wrong")[0..40].clone()
+    assert !valid_pins(p, "inputs")
+    p = test_run_pins()
+    p.app_revisions.swap(1, 2)
+    assert !valid_pins(p, "inputs")
+    p = test_run_pins()
+    p.provider_revisions.truncate(5)
+    assert !valid_pins(p, "inputs")
+    p = test_run_pins()
+    p.framework_revision = "main"
+    assert !valid_pins(p, "inputs")
+}
+
+test "B04 rejects duplicate evidence, incomplete suffixes, wrong offers, reordered cells and contradictory records" {
+    let pin = digest("pins")
+    let row = replay_pilots(pin, [])?.next ?? fail std.sys.io(.Invalid, "first receipt")
+    row.evidence_sha256 = digest("first")
+    row.trial = .Some(trial(600, MAX_P95_NS, 1))
+    let source = std.json.encode(row)
+    assert (try read_receipts(source)) is .Err(_)
+    let rows = read_receipts("$source\n")?
+    let partial = replay_pilots(pin, rows)?
+    assert (try freeze_offers(mut partial)) is .Err(_)
+    let next = partial.next ?? fail std.sys.io(.Invalid, "second receipt")
+    assert next.offered == 1200
+    next.evidence_sha256 = row.evidence_sha256.clone()
+    next.failure = "interrupted"
+    rows.push(move next)
+    assert (try replay_pilots(pin, rows)) is .Err(_)
+    rows[1].evidence_sha256 = digest("different")
+    let halted = replay_pilots(pin, rows)?
+    assert halted.cases[0].failure == "interrupted" && halted.cases[0].upper == 0
+    assert (try replay_pilots(digest("changed pins"), rows)) is .Err(_)
+    row.offered = 599
+    assert (try replay_pilots(pin, [row.clone()])) is .Err(_)
+    row.offered = 600
+    row.failure = "oom"
+    assert (try replay_pilots(pin, [row.clone()])) is .Err(_)
+    row.trial = .None
+    row.provider = "sqlite"
+    assert (try replay_pilots(pin, [row])) is .Err(_)
+}
+
+priv fn test_journal(pin: str, incomplete: bool) -> str {
+    let text = ""
+    let line = 0u64
+    for cell in matrix() {
+        let lower = 0u64
+        let upper = 0u64
+        while pilot_step(cell.app, lower, upper) is .Try { offered } {
+            let row = PilotRecord {
+                app: cell.app.clone(), profile: cell.profile.clone(), provider: cell.provider.clone(),
+                offered, pins_sha256: pin.clone(), evidence_sha256: digest("line-$line"), trial: .None, failure: "",
+            }
+            line += 1
+            if incomplete && cell.provider == "sqlite" { row.failure = "oom" }
+            else {
+                let pass = offered <= (if cell.provider == "sqlite" { 600 } else { 1200 })
+                row.trial = .Some(trial(offered, if pass { MAX_P95_NS } else { MAX_P95_NS + 1 }, 1))
+                if pass { lower = offered } else { upper = offered }
+            }
+            text.push("${std.json.encode(row)}\n")
+            if !row.failure.is_empty() { break }
+        }
+    }
+    move text
+}
+
+test "B04 all 54 cases share a race-safe common load and rotate 972 trials in order" {
+    let pin = digest("pins")
+    let rows = read_receipts(test_journal(pin, false))?
+    let book = replay_pilots(pin, rows)?
+    assert book.next is .None && book.cases.len() == 54
+    let jobs = freeze_offers(mut book)?
+    assert jobs.len() == 972
+    let kinds = ["common", "lower", "upper"]
+    for i in 0..jobs.len() {
+        let t = jobs[i]
+        let r = (i / 18) % 6
+        let place = (i / 3) % 6
+        let item = book.cases[(i / 108) * 6 + (place + r) % 6]
+        assert t.app == item.cell.app && t.provider == item.cell.provider && t.profile == item.cell.profile
+        assert t.round == r + 1 && t.position == place + 1 && t.seed == SEED + r
+        assert t.kind == kinds[i % 3] && complete_window(t.app, t.seed, t.offered)
+        assert item.common == 300 && item.failure.is_empty()
+        if i % 3 == 0 { assert t.offered == item.common }
+        if i % 3 == 1 { assert t.offered == item.lower }
+        if i % 3 == 2 { assert t.offered == item.upper }
+    }
+    let again = replay_pilots(pin, rows)?
+    assert std.json.encode(jobs) == std.json.encode(freeze_offers(mut again)?)
+}
+
+test "B04 an unavailable baseline cannot authorize comparisons or change the other positions" {
+    let p = test_run_pins()
+    let pin = digest(std.json.encode(p))
+    let journal = test_journal(pin, true)
+    let rows = read_receipts(journal)?
+    let book = replay_pilots(pin, rows)?
+    let plan = freeze_schedule(move p, pin, journal, rows, move book)?
+    assert !plan.complete && plan.trials.len() == 810
+    assert plan.cases[2].failure == "oom" && plan.cases[2].common == 0
+    assert plan.cases[1].common == 600 && plan.trials[6].position == 4
+    assert plan.inputs.len() == 18 && plan.inputs[0].prefixes.len() > plan.inputs[1].prefixes.len()
+    let text = std.json.encode(plan)
+    assert validate(text, digest(text)).comparisons.is_empty()
+    let summary = eligible()
+    summary.cases[2].failure = plan.cases[2].failure.clone()
+    summary.cases[2].rounds.clear()
+    assert check_summary(summary).comparisons.is_empty()
+}
+
+test "B04 streamed digests agree with host JSONL for full and partial trace blocks" {
+    let s = scale("scored")
+    for app in apps() {
+        let limit = floor_offer(app, 173)
+        let seed = SEED + 4
+        let row = round_inputs(app, seed, [limit, 100, limit])
+        assert row.prefixes.len() == 2 && row.prefixes[0].offered == 100
+        let block = trace_block(app, s, seed, 0)
+        assert row.prefixes[0].trace_sha256 == digest(trace_lines(block))
+        for item in move trace_block(app, s, seed, 1) {
+            if item.id <= limit { block.push(move item) }
+        }
+        assert row.prefixes[1].trace_sha256 == digest(trace_lines(block))
+        assert row.warmup_sha256 == digest(trace_lines(warmup(app, s, seed)))
+    }
+}
+
+test "B04 the command resumes a journal without overwriting evidence and refuses premature freeze" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("../inputs.sha256", "inputs")?
+        let source = std.json.encode(test_run_pins())
+        std.sys.write_text("pins.json", source)?
+        std.sys.write_text("pilots.jsonl", "")?
+        let row = provide { std.sys.Stdio.Capture } {
+            assert schedule_file(["--next-pilot", "pins.json", "pilots.jsonl"])? == 0
+            let text = std.sys.Stdio.CaptureControl.stdout_text()?
+            let record = std.json.decode<PilotRecord>(text)?
+            assert record.pins_sha256 == digest(source) && record.trial is .None && record.offered == 600
+            move record
+        }
+        row.failure = "unsupported"
+        row.evidence_sha256 = digest("test failure")
+        std.sys.write_text("receipt.json", std.json.encode(row))?
+        provide { std.sys.Stdio.Capture } {
+            assert schedule_file(["--record-pilot", "pins.json", "pilots.jsonl", "receipt.json"])? == 0
+            assert std.sys.Fs.read_text("pilots.jsonl")?.is_empty()
+            std.sys.write_text("pilots.jsonl", std.sys.Stdio.CaptureControl.stdout_text()?)?
+        }
+        provide { std.sys.Stdio.Capture } {
+            assert schedule_file(["--next-pilot", "pins.json", "pilots.jsonl"])? == 0
+            let second = std.json.decode<PilotRecord>(std.sys.Stdio.CaptureControl.stdout_text()?)?
+            assert second.provider == "hemocortex-server" && second.offered == 600
+            let premature: Option<u8> = try schedule_file(["--freeze", "pins.json", "pilots.jsonl"])
+            assert premature is .None
+        }
+    }
+}
+
+test "B04 lag, resource violations and lost durability cannot lower a pilot bound" {
+    let pin = digest("pins")
+    let row = replay_pilots(pin, [])?.next ?? fail std.sys.io(.Invalid, "first receipt")
+    row.evidence_sha256 = digest("trial")
+    let cell = matrix()[0].clone()
+    let measurement = trial(600, MAX_P95_NS + 1, 1)
+    measurement.max_lag_ns = MAX_LAG_NS + 1
+    row.trial = .Some(measurement)
+    assert pilot_failure(row, cell)? == "generator-overload"
+    measurement.peak_bytes = cell.memory_bytes + 1
+    row.trial = .Some(measurement)
+    assert pilot_failure(row, cell)? == "memory-limit"
+    measurement.budget_enforced = false
+    row.trial = .Some(measurement)
+    assert pilot_failure(row, cell)? == "budget"
+    measurement.durable = false
+    row.trial = .Some(measurement)
+    assert pilot_failure(row, cell)? == "durability"
+}
+
+test "B04 the freeze command reproduces every schedule byte from the same pins and journal" {
+    provide { std.sys.MemFs } {
+        let inputs = input_digests()
+        let pins = test_run_pins()
+        pins.inputs_sha256 = digest(inputs)
+        let source = std.json.encode(pins)
+        let journal = test_journal(digest(source), false)
+        std.sys.write_text("../inputs.sha256", inputs)?
+        std.sys.write_text("pins.json", source)?
+        std.sys.write_text("pilots.jsonl", journal)?
+        let expected = ""
+        for i in 0..2 {
+            provide { std.sys.Stdio.Capture } {
+                assert schedule_file(["--freeze", "pins.json", "pilots.jsonl"])? == 0
+                let text = std.sys.Stdio.CaptureControl.stdout_text()?
+                let plan = std.json.decode<FrozenSchedule>(text)?
+                assert plan.complete && plan.cases.len() == 54 && plan.trials.len() == 972
+                assert plan.pins_sha256 == digest(source) && plan.pilots_sha256 == digest(journal)
+                if i == 0 { expected = move text } else { assert expected == text }
+            }
+        }
+    }
+}

@@ -96,6 +96,56 @@ Pilot in matrix order. Use `--pilot APP LOWER UPPER` with whole action counts ov
 
 Freeze all offers before scoring. Rotate the listed providers left once per round, starting from matrix order, using seeds 1729 through 1734. For each provider run common, lower and upper in order. Restore the fixture and start fresh processes for every pilot and trial. `--warmup APP SIZE [SEED]` emits exactly the first hundred reads in order. Check them serially outside timing, reset counters and start the measured trace from ID 1. Common and lower must pass, upper must fail on workload limits, in every paired round. A disputed bracket requires a documented schedule revision and a repeat.
 
+### Record pilots and reproduce the run order
+
+From `harness/`, create a new directory for each run. Start with the actual release builds, environment record and preflight evidence. Keep their bytes alongside the [pins and receipts](harness/run.blood).
+
+```sh
+run=$(mktemp -d)
+blood run --frozen -- --pin-template > "$run/pins.json"
+touch "$run/pilots.jsonl"
+```
+
+Fill every blank in `pins.json` before the first pilot. Use an alphanumeric run ID with optional hyphens or underscores and full lowercase Git revisions. Both Hemocortex database revisions must match the candidate. External database and connector revisions also accept immutable SHA-256 digests. Keep the generated app and provider order. Use 64 lowercase hex digits for each SHA-256.
+
+| Pin | File to hash |
+| --- | --- |
+| `environment_sha256` | Public build flags, host, filesystem, CPU affinity, swap and provider settings |
+| `preflight_sha256` | Reference and quick checks for all 18 pairs, including recovery evidence |
+| `driver_sha256` | Release driver binary |
+| `app_revisions[].builds_sha256` | Per-app inventory of the six builds, locks and executable digests |
+| `provider_revisions[].artifact_sha256` | Database binary, library or image |
+
+Ask for the next pilot. An empty journal starts with 600 Nightwire actions on micro using embedded Hemocortex. Every pilot uses the scored fixture and seed 1729. Run each measurement separately on the isolated host.
+
+```sh
+blood run --frozen -- --next-pilot "$run/pins.json" "$run/pilots.jsonl" > "$run/receipt.json"
+```
+
+The command prints a receipt template like this one, or `null` when the journal covers the matrix.
+
+```json
+{"pins_sha256":"<digest of pins.json>","app":"nightwire","profile":"micro","provider":"hemocortex-embedded","offered":600,"evidence_sha256":"","trial":null,"failure":""}
+```
+
+Keep the requested fields unchanged. Set `evidence_sha256` to the digest of that pilot's unique evidence index or failure record. For a measured window, set `trial` to the [Trial](harness/score.blood) object described below and leave `failure` empty. Only a valid measurement exceeding the latency or error limit sets an upper bound. A broken budget, lost durability, failed reconciliation or overloaded generator disqualifies the cell.
+
+If there is no usable measurement, leave `trial` as `null` and set `failure` to `unsupported`, `oom`, `memory-limit`, `missing-process`, `correctness`, `generator-overload`, `interrupted`, `missing-evidence`, `durability`, `budget` or `invalid-trial`. Include a reason and relevant observations in the failure record. Use one writer. The following command checks the whole journal and prints a single accepted line for append.
+
+```sh
+blood run --frozen -- --record-pilot "$run/pins.json" "$run/pilots.jsonl" "$run/receipt.json" >> "$run/pilots.jsonl"
+```
+
+Repeat from `--next-pilot` until it prints `null`. Archive the exact pins and journal bytes. Freeze before scoring.
+
+```sh
+blood run --frozen -- --freeze "$run/pins.json" "$run/pilots.jsonl" > "$run/schedule.json"
+```
+
+The schedule lists 54 cases and up to 972 trials in execution order. Each app and seed has one warmup digest and a digest for each distinct trace prefix, including pilots. Use the pinned `inputs.sha256` for fixture hashes. Repeating the command with the same inputs reproduces the schedule bytes. Missing pilots, reordered cells, changed pins and duplicate evidence digests fail before output. Explicit failures or unresolved bounds leave their original positions vacant. The command emits a partial plan with `complete: false` and exits 1. Continue independent cases and retain the failures. An incomplete run cannot support scores.
+
+These commands plan work offline. They trust the supplied summaries and evidence references. Preserve raw data separately and verify it against the frozen plan before drawing conclusions.
+
 ## Account for a window offline
 
 `blood run -- --account APP ROUND OFFERED FILE` reads an observation array for one scored window. Supply the one-based round, the scheduled number of logical actions over 60 seconds, and a JSON path. Use the [Observation](harness/driver.blood) fields in ID order.
