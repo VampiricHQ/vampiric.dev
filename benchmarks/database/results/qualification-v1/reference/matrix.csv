@@ -1,0 +1,36 @@
+start,nightwire,embedded,6389018e1dd8e1dabe64f8e74413cbc033a81923,0.0.1,private-fixture-v1
+pass,nightwire,embedded,22,reopened,verified,keyboard+touch
+start,nightwire,server,6389018e1dd8e1dabe64f8e74413cbc033a81923,0.0.1,private-fixture-v1
+pass,nightwire,server,22,reopened,verified,keyboard+touch
+start,nightwire,sqlite,6389018e1dd8e1dabe64f8e74413cbc033a81923,3.55.0,private-fixture-v1
+pass,nightwire,sqlite,22,reopened,verified,keyboard+touch
+start,nightwire,postgres,6389018e1dd8e1dabe64f8e74413cbc033a81923,18.6 (Debian 18.6-1.pgdg13+2),private-fixture-v1
+pass,nightwire,postgres,22,reopened,verified,keyboard+touch
+start,nightwire,mysql,6389018e1dd8e1dabe64f8e74413cbc033a81923,8.4.13,private-fixture-v1
+pass,nightwire,mysql,22,reopened,verified,keyboard+touch
+start,nightwire,mongodb,6389018e1dd8e1dabe64f8e74413cbc033a81923,8.0.40,private-fixture-v1
+pass,nightwire,mongodb,22,reopened,verified,keyboard+touch
+start,coven,embedded,30bdb7869bc525cc85ea3aab72632fc7973d9edf,0.0.1,private-fixture-v1
+pass,coven,embedded,29,reopened,verified,keyboard+touch
+start,coven,server,30bdb7869bc525cc85ea3aab72632fc7973d9edf,0.0.1,private-fixture-v1
+pass,coven,server,29,reopened,verified,keyboard+touch
+start,coven,sqlite,30bdb7869bc525cc85ea3aab72632fc7973d9edf,3.55.0,private-fixture-v1
+pass,coven,sqlite,29,reopened,verified,keyboard+touch
+start,coven,postgres,30bdb7869bc525cc85ea3aab72632fc7973d9edf,18.6 (Debian 18.6-1.pgdg13+2),private-fixture-v1
+pass,coven,postgres,29,reopened,verified,keyboard+touch
+start,coven,mysql,30bdb7869bc525cc85ea3aab72632fc7973d9edf,8.4.13,private-fixture-v1
+pass,coven,mysql,29,reopened,verified,keyboard+touch
+start,coven,mongodb,30bdb7869bc525cc85ea3aab72632fc7973d9edf,8.0.40,private-fixture-v1
+pass,coven,mongodb,29,reopened,verified,keyboard+touch
+start,fangmates,embedded,f7f93d5d2b042ef10fac5a3d99d2af949bda7c92,0.0.1,private-fixture-v1
+pass,fangmates,embedded,33,reopened,verified,keyboard+touch
+start,fangmates,server,f7f93d5d2b042ef10fac5a3d99d2af949bda7c92,0.0.1,private-fixture-v1
+pass,fangmates,server,33,reopened,verified,keyboard+touch
+start,fangmates,sqlite,f7f93d5d2b042ef10fac5a3d99d2af949bda7c92,3.55.0,private-fixture-v1
+pass,fangmates,sqlite,33,reopened,verified,keyboard+touch
+start,fangmates,postgres,f7f93d5d2b042ef10fac5a3d99d2af949bda7c92,18.6 (Debian 18.6-1.pgdg13+2),private-fixture-v1
+pass,fangmates,postgres,33,reopened,verified,keyboard+touch
+start,fangmates,mysql,f7f93d5d2b042ef10fac5a3d99d2af949bda7c92,8.4.13,private-fixture-v1
+pass,fangmates,mysql,33,reopened,verified,keyboard+touch
+start,fangmates,mongodb,f7f93d5d2b042ef10fac5a3d99d2af949bda7c92,8.0.40,private-fixture-v1
+pass,fangmates,mongodb,33,reopened,verified,keyboard+touch
