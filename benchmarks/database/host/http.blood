@@ -15,12 +15,17 @@ priv fn remaining(deadline: u64) -> u64 needs { std.sys.Clock } fails { std.sys.
     deadline - now
 }
 
+priv fn connect_http(port: u16, end: u64) -> std.os.Fd
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let left = remaining(end)?
+    std.sys.Net.connect(std.sys.SocketAddr.localhost(port),
+        .Some(.{ sec: (left / 1_000_000_000).to_i64(), nsec: (left % 1_000_000_000).to_i64() }))?
+}
+
 priv fn exchange(port: u16, path: str, cookie: str, fields: str, deadline: u64 = 0) -> Reply
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
     let end = if deadline == 0 { std.sys.Clock.now() + 2_000_000_000 } else { deadline }
-    let left = remaining(end)?
-    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port),
-        .Some(.{ sec: (left / 1_000_000_000).to_i64(), nsec: (left % 1_000_000_000).to_i64() }))?
+    let fd = connect_http(port, end)?
     defer std.sys.Net.close_quiet(move fd)
     request(fd, port, path, cookie, fields)?
     response_from(fd, path, cookie, end)?
@@ -62,6 +67,7 @@ priv fn response_from(fd: std.os.Fd, path: str, cookie: str, end: u64) -> Reply
     let status = lines[0].split(" ")
     require(status.len() >= 2 && status[0] == "HTTP/1.1", "invalid HTTP status line")?
     let code = std.num.parse_u16(status[1]) ?? fail std.sys.io(.Invalid, "invalid HTTP status")
+    require(status[1].len() == 3 && code >= 100 && code <= 599, "invalid HTTP status")?
     require(code != 200 || path == "/ready" || !split.after.is_empty(), "empty response body")?
     let reply = Reply { status: code, body: split.after.clone() }
     for line in lines {

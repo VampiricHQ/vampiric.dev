@@ -139,7 +139,7 @@ priv fn check_config(c: Config) fails { std.sys.IoError } {
 }
 
 priv fn supervise(c: Config)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Random, std.sys.Net } fails { std.sys.IoError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Net } fails { std.sys.IoError } {
     check_config(c)?
     let b = budget(c.profile, c.first)?
     let pid = std.sys.Process.pid().to_u64()

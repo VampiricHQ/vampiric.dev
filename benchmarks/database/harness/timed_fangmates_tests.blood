@@ -1,0 +1,114 @@
+namespace database_benchmark
+
+priv fn racing_likes() -> Vec<Action> {
+    let pair = Vec.new<Action>()
+    for id in 1u64..=2 {
+        let item = scheduled_action("fangmates", scale("quick"), 0, 0, id, 0, SEED, id == 2)
+        item.race = 1
+        pair.push(move item)
+    }
+    move pair
+}
+
+priv fn decision_reply(id: u64, acknowledged: bool = true, uncertain: bool = false) -> TimedWrite {
+    TimedWrite { id, acknowledged, uncertain, comment_id: 0 }
+}
+
+priv const MIRA_LIKE: str = "{\"entity\":\"decision\",\"actor\":11,\"target\":22,\"value\":\"like\"}\n"
+priv const SOL_LIKE: str = "{\"entity\":\"decision\",\"actor\":22,\"target\":11,\"value\":\"like\"}\n"
+priv const MUTUAL: str = "{\"entity\":\"match\",\"actor\":11,\"target\":22}\n"
+
+test "timed Fangmates resolves a lost reply by directed key and requires the whole mutual outcome" {
+    let pair = racing_likes()
+    let base = sorted_rows(seed_records("fangmates"))
+    let both = "$SOL_LIKE$MUTUAL$MIRA_LIKE$base"
+    let replies = [decision_reply(2, false, true), decision_reply(1)]
+    let committed = check_timed_fangmates("quick", pair, replies, both)?
+    assert committed.reason.is_empty() && committed.observed.matches == 101
+    let rollback = check_timed_fangmates("quick", pair, replies, "$base$MIRA_LIKE")?
+    assert rollback.reason.is_empty() && rollback.observed.decisions == 901 && rollback.observed.matches == 100
+    assert check_timed_fangmates("quick", pair, replies, "$base$MIRA_LIKE$MUTUAL")?.reason == "unexpected match"
+    assert check_timed_fangmates("quick", pair, replies, "$base$MIRA_LIKE$SOL_LIKE")?.reason == "missing acknowledged match"
+    replies[0] = decision_reply(2, false)
+    assert check_timed_fangmates("quick", pair, replies, both)?.reason == "unexpected decision"
+    assert check_timed_fangmates("quick", pair, replies, "$base$MIRA_LIKE")?.reason.is_empty()
+    replies[1] = decision_reply(1, false, true)
+    assert check_timed_fangmates("quick", pair, replies, base)?.reason.is_empty()
+    replies[0] = decision_reply(2, false, true)
+    assert check_timed_fangmates("quick", pair, replies, base)?.reason.is_empty()
+    assert check_timed_fangmates("quick", pair, replies, both)?.reason.is_empty()
+    let wrong = SOL_LIKE.replace("like", "pass")
+    assert check_timed_fangmates("quick", pair, replies, "$base$wrong")?.reason == "changed decision"
+    replies[0] = decision_reply(2)
+    assert check_timed_fangmates("quick", pair, replies, "$base$SOL_LIKE")?.reason.is_empty()
+    assert check_timed_fangmates("quick", pair, replies, both)?.reason.is_empty()
+}
+
+test "timed Fangmates read-only prefixes leave every seeded choice and match intact" {
+    let reads = [scheduled_action("fangmates", scale("quick"), 0, 30, 1, 0, SEED, false)]
+    let rows = seed_records("fangmates")
+    assert check_timed_fangmates("quick", reads, [], sorted_rows(rows))?.reason.is_empty()
+    let partial = rows.clone()
+    partial.truncate(partial.len() - 1)
+    assert check_timed_fangmates("quick", reads, [], sorted_rows(partial))?.reason == "missing acknowledged decision"
+    for i in 0..rows.len() {
+        if rows[i].entity == "match" { rows[i].actor = 0; break }
+    }
+    assert check_timed_fangmates("quick", reads, [], sorted_rows(rows))?.reason == "unexpected match"
+}
+
+test "timed Fangmates checks duplicate and missing edges, altered profiles and private diagnostics" {
+    let pair = racing_likes()
+    let replies = [decision_reply(1), decision_reply(2)]
+    let base = sorted_rows(seed_records("fangmates"))
+    let both = "$base$SOL_LIKE$MIRA_LIKE$MUTUAL"
+    assert check_timed_fangmates("quick", pair, replies, "$both$MUTUAL")?.reason == "duplicate match"
+    assert check_timed_fangmates("quick", pair, replies, "$both$MIRA_LIKE")?.reason == "duplicate decision"
+    assert check_timed_fangmates("quick", pair, replies, "$base$MIRA_LIKE$MUTUAL")?.reason == "missing acknowledged decision"
+    let wrong = SOL_LIKE.replace("like", "pass")
+    assert check_timed_fangmates("quick", pair, replies, "$base$MIRA_LIKE$wrong$MUTUAL")?.reason == "changed decision"
+    let changed = check_timed_fangmates("quick", pair, replies, both.replace("Pipe organs", "private fixture"))?
+    assert changed.reason == "changed member" && !std.json.encode(changed).contains("private fixture")
+    assert (try check_timed_fangmates("quick", pair, replies, both.replace("match", "private fixture"))) is .Err(_)
+}
+
+test "timed Fangmates rejects a reused pair, a malformed race or incomplete POST evidence" {
+    let pair = racing_likes()
+    let replies = [decision_reply(1), decision_reply(2)]
+    let base = sorted_rows(seed_records("fangmates"))
+    assert (try check_timed_fangmates("quick", pair, [decision_reply(2)], base)) is .Err(_)
+    assert (try check_timed_fangmates("quick", pair, [decision_reply(2), decision_reply(2)], base)) is .Err(_)
+    assert (try check_timed_fangmates("quick", pair, [decision_reply(1, true, true), decision_reply(2)], base)) is .Err(_)
+    pair[1].target = 33
+    assert (try check_timed_fangmates("quick", pair, replies, base)) is .Err(_)
+    pair[1].target = 11
+    pair[1].value = "pass"
+    assert (try check_timed_fangmates("quick", pair, replies, base)) is .Err(_)
+    pair.truncate(1)
+    assert (try check_timed_fangmates("quick", pair, [decision_reply(1)], base)) is .Err(_)
+    pair[0].race = 0
+    pair[0].target = 12
+    assert (try check_timed_fangmates("quick", pair, [decision_reply(1, false, true)], base)) is .Err(_)
+}
+
+@timeout(ms: 120_000)
+test "timed Fangmates replays a partial scored trace including the second block race" {
+    let rows = seed_records("fangmates", "scored")
+    let actions = Vec.new<Action>()
+    let writes = Vec.new<TimedWrite>()
+    let unused = 0u64
+    for block in 0u64..2 {
+        for item in trace_block("fangmates", scale("scored"), SEED, block) {
+            if item.method == "POST" { writes.push(decision_reply(item.id)) }
+            apply_action(item, mut rows, mut unused)
+            let done = block == 1 && item.race != 0 && item.race != item.id
+            actions.push(item.clone())
+            if done { break }
+        }
+    }
+    assert actions.len() > 100 && actions.len() < 200
+    writes.reverse()
+    let result = check_timed_fangmates("scored", actions, writes, sorted_rows(rows))?
+    assert result.reason.is_empty() && result.observed.members == 10_000
+    assert result.observed.matches == 10_002 && result.observed.decisions == 240_000 + writes.len()
+}

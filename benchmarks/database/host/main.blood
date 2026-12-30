@@ -9,6 +9,7 @@ priv struct Sample {
     peak_bytes: u64, disk_live_bytes: u64, disk_final_bytes: u64, disk_allocated_bytes: u64,
     memory_events_clear: bool,
     driver: Option<Report>,
+    records: Option<RecordAudit> = .None,
 }
 
 // There is deliberately no remote host, port, SQL URI or cookie input.
@@ -76,9 +77,10 @@ priv fn executable_digest(pid: u64) -> str needs { std.sys.Fs } fails { std.sys.
 }
 
 priv fn probe(c: Config, omit_memory: bool, driver_path: str) -> Sample
-    needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
+    needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
     check_config(c)?
     let b = budget(c.profile, c.first)?
+    let pg = postgres_trial(c)?
     let parent = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "trial directory")
     let host = metadata(c.first, b, parent)?
     let schedule: Option<database_benchmark.Plan> = if c.size.is_empty() { .None } else {
@@ -135,17 +137,26 @@ priv fn probe(c: Config, omit_memory: bool, driver_path: str) -> Sample
     check_file(c)?
     let clear = no_pressure(before) && no_pressure(after) && peak_bytes <= b.memory_bytes
     require(peak_bytes > 0 && after.cpu_us >= before.cpu_us, "invalid resource counters")?
-    Sample {
+    let sample = Sample {
         app: c.app.clone(), mode: c.mode.clone(), budget: move b, host: move host, service: c.unit.clone(), cpu_max,
         processes: info, threads_before, threads_after, cpu_us: after.cpu_us - before.cpu_us,
         peak_bytes, disk_live_bytes, disk_final_bytes: disk_bytes(c.dir, false)?,
         disk_allocated_bytes: disk_bytes(c.dir, true)?, memory_events_clear: clear,
         before: move before, after: move after, driver,
     }
+    if schedule is .Some(work) {
+        // Return the measurements even if the post-run export fails. The
+        // caller must retain this attempt and mark it ineligible.
+        let report = sample.driver ?? fail std.sys.io(.Invalid, "missing trial observations")
+        let audit = check_reopened(c, work, report, pg) ??
+            RecordAudit { matched: false, error: "reopen or evidence check failed" }
+        sample.records = .Some(move audit)
+    }
+    move sample
 }
 
 priv fn run(args: Vec<str>) -> u8
-    needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
+    needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
     let trial = (args.len() == 9 || (args.len() == 10 && args[5] == "postgres")) &&
                 (args[0] == "--trial" || args[0] == "--exercise")
     let driven = args.len() == 8 && args[6] == "--driver" && args[7].starts_with("/")
@@ -168,6 +179,7 @@ priv fn run(args: Vec<str>) -> u8
     }
     let sample = probe(config, args[0] == "--missing-limit", if driven { args[7] } else { "" })?
     std.sys.Stdio.write_out("${std.json.encode(sample)}\n")?
+    if sample.records is .Some(records) && !records.matched { return 1 }
     if sample.driver is .Some(report) && !report.valid { return 1 }
     if sample.memory_events_clear { 0 } else { 1 }
 }

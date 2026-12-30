@@ -3,6 +3,10 @@ namespace db_host
 @derive(std.Json)
 priv struct PgConfig { user: str, database: str, password: str, port: u16 }
 
+// The driver keeps the password out of Config, argv and reports. initdb's
+// one-use input and the two connection files live outside measured storage.
+priv struct PgTrial { dir: str = "", key: str = "" }
+
 priv fn private_text(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let file = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 384)?
     defer std.sys.Fs.close_quiet(move file)
@@ -24,25 +28,128 @@ priv fn pg_ready(text: str, pid: u64, dir: str, port: u16) -> bool {
         lines[4].is_empty() && lines[5] == "127.0.0.1" && lines[7].trim() == "ready"
 }
 
-priv fn postgres(c: Config, b: Budget, group: str, mut info: Started)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Random, std.sys.Net } fails { std.sys.IoError } {
-    let began = std.sys.Clock.now()
-    let data = "${c.dir}/data"
+priv fn pg_parent(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let tmp = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "missing trial directory")
+    let meta = std.sys.Fs.lstat(tmp)?
+    require(c.mode == "postgres" && meta.kind == .Dir && (meta.mode & 511) == 448, "private trial directory")?
+    tmp.clone()
+}
+
+priv fn postgres_trial(c: Config) -> PgTrial needs { std.sys.Fs, std.sys.Random } fails { std.sys.IoError } {
+    if c.mode != "postgres" { return PgTrial {} }
+    let tmp = pg_parent(c)?
+    require(!std.sys.Fs.exists(c.dir)?, "trial already exists")?
     let key = std.enc.hex_str(std.sys.Random.bytes(24) ?? fail std.sys.io(.Invalid, "trial credentials"))
     private_text("$tmp/pw", "$key\n")?
+    PgTrial { dir: c.dir.clone(), key }
+}
+
+priv fn pg_init(c: Config) -> str needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let tmp = pg_parent(c)?
+    let pw = "$tmp/pw"
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(pw, 49)?
+    let key = bytes.into_str_lossy().trim().clone()
+    require(key.len() == 48 && std.enc.is_lower_hex(key) && (std.sys.Fs.lstat(pw)?.mode & 511) == 384,
+            "private PostgreSQL password")?
     let init = std.sys.command("${c.pg_bin}/initdb")
-    init.args = ["-D", data.clone(), "-U", "postgres", "--encoding=UTF8", "--locale=C",
-                 "--auth=scram-sha-256", "--pwfile=$tmp/pw", "--data-checksums"]
+    init.args = ["-D", "${c.dir}/data", "-U", "postgres", "--encoding=UTF8", "--locale=C",
+                 "--auth=scram-sha-256", "--pwfile=$pw", "--data-checksums"]
     init.timeout_ns = 60_000_000_000
-    require(std.sys.Process.run_status(init)?.status == .Code(0), "initdb failed")?
-    std.sys.Fs.remove("$tmp/pw")?
+    let result = try std.sys.Process.run_status(init)
+    std.sys.Fs.remove(pw)?
+    require(result is .Ok(r) && r.status == .Code(0), "initdb failed")?
     check_file(c)?
-    let port = port_number()?
-    let cmd = std.sys.command("${c.pg_bin}/postgres")
-    cmd.args = ["-D", data.clone(), "-p", "$port", "-h", "127.0.0.1", "-k", "",
+    move key
+}
+
+// setpriv execs postgres in place. Request a fast shutdown on parent
+// death as well as keeping an owned child handle for normal cleanup.
+priv fn pg_command(c: Config, port: u16, readonly: bool) -> std.sys.Command {
+    let cmd = std.sys.command("/usr/bin/setpriv")
+    cmd.args = ["--pdeathsig", "INT", "--", "${c.pg_bin}/postgres",
+        "-D", "${c.dir}/data", "-p", "$port", "-h", "127.0.0.1", "-k", "",
         "-c", "logging_collector=on", "-c", "log_directory=log", "-c", "fsync=on",
         "-c", "synchronous_commit=on", "-c", "full_page_writes=on"]
+    if readonly {
+        cmd.args.push("-c")
+        cmd.args.push("default_transaction_read_only=on")
+    }
+    move cmd
+}
+
+priv fn pg_wait(c: Config, mut db: std.sys.IoChild, port: u16)
+    needs { std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+    let data = "${c.dir}/data"
+    let end = std.sys.Clock.now() + 30_000_000_000
+    loop {
+        require(std.sys.Clock.now() < end && db.try_wait()? is .None, "PostgreSQL startup")?
+        if pg_ready(read("$data/postmaster.pid") ?? "", db.pid().to_u64(), data, port) { return }
+        std.sys.Clock.sleep(std.time.millis(20))
+    }
+}
+
+priv fn pg_closed_id(c: Config) -> u64 needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
+    let data = "${c.dir}/data"
+    for path in [c.dir.clone(), data.clone()] {
+        let meta = std.sys.Fs.lstat(path)?
+        require(meta.kind == .Dir && (meta.mode & 511) == 448, "private cluster directory")?
+    }
+    require(!std.sys.Fs.exists("$data/postmaster.pid")?, "PostgreSQL still owned")?
+    check_file(c)?
+    let control = std.sys.command("${c.pg_bin}/pg_controldata")
+    control.env = .Some(["LC_ALL=C"])
+    control.args = [move data]
+    control.timeout_ns = 5_000_000_000
+    let result = std.sys.Process.run_status(control)?
+    require(result.status == .Code(0) && field(result.stdout, "Database cluster state:")? == "shut down",
+            "PostgreSQL clean shutdown")?
+    let id = number(field(result.stdout, "Database system identifier:")?)?
+    require(id != 0, "missing cluster identity")?
+    id
+}
+
+priv fn pg_finish(c: Config, mut db: std.sys.IoChild)
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let hash = executable_digest(db.pid().to_u64())?
+    stop(mut db)?
+    let id = pg_closed_id(c)?
+    private_text("${pg_parent(c)?}/pg.closed", "$id $hash")?
+}
+
+// The timed service has already exited. Only reopen its own clean cluster,
+// never reuse a server or connect to a port from a caller or old PID file.
+priv fn pg_export(c: Config, pg: PgTrial, app_sha256: str) -> str
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Net } fails { std.sys.IoError } {
+    let tmp = pg_parent(c)?
+    require(pg.dir == c.dir && !pg.key.is_empty(), "different PostgreSQL trial")?
+    let id = pg_closed_id(c)?
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow("${c.pg_bin}/postgres", 134_217_728)?
+    let hash = std.enc.hex_32(std.crypto.sha256(bytes.view_of()))
+    require(read("$tmp/pg.closed")? == "$id $hash", "different PostgreSQL cluster or binary")?
+    let port = port_number()?
+    let db = std.sys.spawn_io(pg_command(c, port, true), std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    pg_wait(c, mut db, port)?
+    let result = try {
+        require(executable_digest(db.pid().to_u64())? == hash, "reopened PostgreSQL executable")?
+        let file = "$tmp/reopen.json"
+        private_text(file, std.json.encode(PgConfig { user: "postgres", database: "postgres", password: pg.key.clone(), port }))?
+        let rows = try run_export(c, "pg:$file", app_sha256)
+        std.sys.Fs.remove(file)?
+        rows?
+    }
+    stop(mut db)?
+    require(pg_closed_id(c)? == id, "PostgreSQL cluster changed")?
+    result?
+}
+
+priv fn postgres(c: Config, b: Budget, group: str, mut info: Started)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Net } fails { std.sys.IoError } {
+    let began = std.sys.Clock.now()
+    let tmp = pg_parent(c)?
+    let key = pg_init(c)?
+    let port = port_number()?
+    let cmd = pg_command(c, port, false)
     let meter = begin_peak(group)?
     defer std.sys.Fs.close_quiet(move meter)
     info.before_database_bytes = number(read("$group/memory.current")?)?
@@ -50,11 +157,7 @@ priv fn postgres(c: Config, b: Budget, group: str, mut info: Started)
     defer db.abort()
     info.db_pid = db.pid().to_u64()
     info.postmaster = info.db_pid
-    let end = std.sys.Clock.now() + 30_000_000_000
-    while !pg_ready(read("$data/postmaster.pid") ?? "", info.db_pid, data, port) {
-        require(std.sys.Clock.now() < end && db.try_wait()? is .None, "PostgreSQL startup")?
-        std.sys.Clock.sleep(std.time.millis(20))
-    }
+    pg_wait(c, mut db, port)?
     info.database_start_ns = std.sys.Clock.now() - began
     let _ = verify_members(group, b.cpus, [info.supervisor, info.db_pid], info.postmaster)?
     let dirty = field(read("/proc/${info.db_pid}/smaps_rollup")?, "Private_Dirty:")?
@@ -63,14 +166,8 @@ priv fn postgres(c: Config, b: Budget, group: str, mut info: Started)
     require(info.with_database_peak_bytes > info.before_database_bytes, "missing PostgreSQL memory charge")?
     let config = PgConfig { user: "postgres", database: "postgres", password: key, port }
     private_text("$tmp/db.json", std.json.encode(config))?
-    run_app(c, b, group, "pg:$tmp/db.json", mut info)?
-    stop(mut db)?
+    let result = try run_app(c, b, group, "pg:$tmp/db.json", mut info)
     std.sys.Fs.remove("$tmp/db.json")?
-    let control = std.sys.command("${c.pg_bin}/pg_controldata")
-    control.env = .Some(["LC_ALL=C"])
-    control.args = [move data]
-    control.timeout_ns = 5_000_000_000
-    let result = std.sys.Process.run_status(control)?
-    require(result.status == .Code(0) && field(result.stdout, "Database cluster state:")? == "shut down",
-            "PostgreSQL clean shutdown")?
+    pg_finish(c, mut db)?
+    result?
 }

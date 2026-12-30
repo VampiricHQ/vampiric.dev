@@ -93,7 +93,7 @@ For `postgres`, substitute the absolute PostgreSQL 18 binary directory containin
 
 The runner prepares the schema, imports the CSV and checks two distinct cookie lanes per actor. It discards the roster file before using authenticated pages to obtain form proofs. The 100 warmup reads run serially. The scheduled requests start again at ID 1. Each request gets a fresh connection. The final GET following a write belongs to that action. The driver follows only the destination specified by the action and permits at most one immediate retry of a GET after HTTP 503. A failed mutation is never replayed automatically.
 
-Sixteen driver tasks claim actions in order and wait for their absolute deadlines. Each action has two seconds from its assigned slot, including dispatch lag and retries. A late completion stays in the distribution. The host records the number of overlapping requests at dispatch and rejects a race if its two requests did not overlap. A driver lag over 10 ms invalidates the run. The service budget, process inventory, CPU placement and driver thread affinity are checked before and after the run and sampled about every 100 ms during it. This is periodic sampling. A short-lived change between samples can escape detection.
+Sixteen driver tasks claim actions in order and wait for their absolute deadlines. Each action has two seconds from its assigned slot, including dispatch lag and retries. A late completion stays in the distribution. The host counts overlapping requests at dispatch. New paired writes must overlap between the start of each POST send and its reply or transport failure. An overlapping follow-up GET alone cannot satisfy this test. The archived controls predate these timestamps and retain their original whole-request check. A driver lag over 10 ms invalidates the run. The service budget, process inventory, CPU placement and driver thread affinity are checked before and after the run and sampled about every 100 ms during it. This is periodic sampling. A short-lived change between samples can escape detection.
 
 ### Read the report
 
@@ -103,7 +103,31 @@ The command writes one JSON object per completed run. Preserve output even on a 
 - `driver` records trace, fixture, warmup, protocol and executable SHA-256 digests, request counts, lag, retries, failures, timeouts and nearest-rank latency percentiles. Offered actions per second equal `offered * 1000000000 / window_ns`. Use `successes` for completed throughput.
 - `observations` records each scheduled action once in ID order. Subtract `due_ns` from `finished_ns` for user-visible latency. The independent `db_ns` value sums elapsed time across the app's outer SQL calls, including waits, redirects and retries. Missing instrumentation is counted. Do not interpret these values as server CPU time.
 - `cpu_us` and `peak_bytes` cover the service, including helpers and charged file cache. `disk_live_bytes` and `disk_final_bytes` cover the entire data directory before and after shutdown. `memory_events_clear` reports limit events. Startup and warmup use the same enforced limits.
-- `driver.valid` here checks the HTTP and scheduling control, with zero tolerated errors. `state_checked` remains false for imported trials until an independent reader verifies the stored outcome. The top-level `exploratory` flag remains true even for a valid 60-second run on the larger fixture.
+- `driver.valid` checks the HTTP and scheduling control, with zero tolerated errors. `records.matched` separately checks persisted rows after restart. `driver.state_checked` remains false because final records cannot prove the visibility or ordering of all responses. The top-level `exploratory` flag remains true even for a valid 60-second run on the larger fixture.
+
+### Check records after shutdown
+
+Both imported commands record `post_status`, `post_disposition` and the POST start and end offsets independently of `follow_started_ns`, `follow_status` and the final action status. A valid 303 confirms a write even if the browser never receives its next page. A Nightwire reply also has to identify its new comment. A failed follow-up remains an HTTP failure.
+
+| POST result | Expected effect in storage |
+| --- | --- |
+| Valid redirect | The write must survive. A duplicate vote still contributes just one point. |
+| Never sent, or HTTP 400, 403, 404, 409 or 422 | No change from this request. |
+| Transport loss after starting the send, or HTTP 503 | Either the whole effect or none. The action still failed. |
+| Malformed redirect or other unexpected response | Reject the audit. |
+
+After the service has stopped and the last resource sample is complete, [the verifier](records.blood) checks the export executable against the measured binary digest. It reopens either Hemocortex file in process, or reads the SQLite store using the same native connector. PostgreSQL also requires `/usr/bin/setpriv` for parent-death handling. The verifier checks the clean cluster identifier and server binary, restarts on a fresh loopback port with read-only transactions by default and checks clean shutdown again. Credentials stay in private temporary files and process memory.
+
+The [common checks](../harness/timed_writes.blood) require a complete set of receipts for the scheduled prefix. The driver regenerates the expected records from the frozen seed and write outcomes. [Nightwire](../harness/timed_nightwire.blood) checks vote keys, totals and reply IDs. A persisted vote with two lost replies and no acknowledgement leaves the race unresolved. [Coven](../harness/timed_coven.blood) checks invitation direction, post authors, audience and dense post IDs. [Fangmates](../harness/timed_fangmates.blood) checks each directed decision and requires a single match when both likes survive. A recovered key can resolve a lost reply. All other business fields must agree independently.
+
+The report contains inventories, canonical digests and discrepancy counts. Exported rows, cookies, passwords and child diagnostics stay out of it. An unmatched or unavailable audit preserves the sample and exits nonzero. Keep these orderly restarts separate from the [crash tests](../profiles/README.md).
+
+Run the opt-in PostgreSQL test with the Fangmates benchmark executable already built. It checks a failed export, successful reopen and rejection of a changed cluster identity.
+
+```sh
+DB_HOST_TEST_PG_BIN=/usr/lib/postgresql/18/bin DB_HOST_TEST_FANGMATES=/work/fangmates \
+  blood test --frozen --engine native postgres_tests.blood
+```
 
 ## Operational evidence and limits
 
@@ -113,4 +137,4 @@ Repeated controls also exposed failures. One of two simultaneous Nightwire votes
 
 A follow-up used Nightwire 5700542 with the [adapter f175c3f](https://github.com/VampiricHQ/vamp_hemocortex/tree/f175c3fa4f2c3822078fd2b5d78f9cb93a18f634) and [engine e4fe600](https://github.com/VampiricHQ/hemocortex/tree/e4fe600bb4f5ba5352139a03119ab190c109e952) pinned for this build. The adapter waits once after an explicit immediate-lock refusal before issuing any application statement. Ten standalone micro controls each completed all ten actions, including both overlapping votes, and verified final state. The fourth control was invalid because the maximum dispatch lag was 13,804,963 ns. This sample cannot establish that contention failures are eliminated.
 
-The [imported workload checks](CONTROLS.md) also cover the two Hemocortex modes, SQLite and PostgreSQL. The host does not yet run MySQL or MongoDB, verify every persisted outcome after reopen, certify a quiet machine or establish hardware durability. Keep these observations separate from scored trials.
+The [imported workload checks](CONTROLS.md) also cover the two Hemocortex modes, SQLite and PostgreSQL. The timed host still needs MySQL and MongoDB integration, read visibility checks and a quiet machine. Orderly reopen cannot establish hardware durability. Keep these observations separate from scored trials.

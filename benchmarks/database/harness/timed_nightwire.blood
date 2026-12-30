@@ -1,0 +1,87 @@
+namespace database_benchmark
+
+@derive(Copy)
+priv struct VoteOutcome {
+    actor: u64, story: u64, acknowledged: bool = false, uncertain: u64 = 0,
+}
+
+// Compare recovered logical state only. The caller separately verifies the
+// frozen trace, response contents, timings and permitted transaction order.
+// Inferring a missing reply's effect never turns it into an HTTP success.
+pub fn check_timed_nightwire(size: str, actions: [Action], replies: [TimedWrite], snapshot: str)
+    -> Reconciliation fails { std.sys.IoError } {
+    let writes = timed_writes(size, actions, replies)?
+    let s = scale(size)
+    let stories = s.related / 5
+    let roots = s.related - stories
+    let actual = timed_snapshot("nightwire", snapshot)?
+    let observed_votes = Set.new<str>()
+    let observed_ids = Map.new<str, u64>()
+    let inserted = 0u64
+    for row in actual {
+        if row.entity == "vote" { observed_votes.insert(business_key(row)) }
+        if row.entity == "comment" && row.id > roots {
+            observed_ids.insert(row.value.clone(), row.id)
+            inserted += 1
+        }
+    }
+
+    let expected = seed_records("nightwire", size)
+    let votes = Map.new<str, VoteOutcome>()
+    let invalid_ids = false
+    for a in actions {
+        if a.method == "GET" {
+            if a.kind != "ranked" || a.target == 0 || a.target > stories {
+                fail std.sys.io(.Invalid, "invalid Nightwire read")
+            }
+            continue
+        }
+        let receipt = writes.get(a.id) ?? fail std.sys.io(.Invalid, "missing Nightwire write")
+        if a.kind == "vote" {
+            if (a.target != 7 && (a.target < 42 || a.target > stories + 40)) || a.value != "up" {
+                fail std.sys.io(.Invalid, "invalid vote")
+            }
+            if a.race != 0 {
+                let first = actions[a.race - 1]
+                if a.actor != first.actor || a.target != first.target { fail std.sys.io(.Invalid, "invalid vote pair") }
+            }
+            let key = "vote/${a.actor}/${a.target}"
+            let effect = votes.get(key) ?? VoteOutcome { actor: a.actor, story: a.target }
+            if receipt.acknowledged { effect.acknowledged = true }
+            if receipt.uncertain { effect.uncertain += 1 }
+            votes.insert(key, effect)
+        } else if a.kind == "reply" {
+            if a.race != 0 || a.target == 0 || a.target > roots || a.value != "Reply ${a.id}" {
+                fail std.sys.io(.Invalid, "invalid reply")
+            }
+            // The application allocates dense IDs inside its transaction.
+            // A lost acknowledgement can be located by its unique fixture
+            // body. Then compare every other field against the action.
+            let id = if receipt.acknowledged { receipt.comment_id }
+                else if receipt.uncertain { observed_ids.get(a.value) ?? continue }
+                else { continue }
+            if id <= roots || id > roots + inserted { invalid_ids = true }
+            expected.push(Record { entity: "comment", id, actor: a.actor, target: story_id((a.target + SEED) % stories),
+                                   value: a.value.clone(), detail: "${a.target}", depth: 1 })
+        } else { fail std.sys.io(.Invalid, "unexpected Nightwire write") }
+    }
+    let ambiguous = false
+    for key in votes.keys() {
+        let effect = votes.get(key) ?? fail std.sys.io(.Invalid, "missing vote key")
+        if !effect.acknowledged {
+            if effect.uncertain == 0 || !observed_votes.contains(key) { continue }
+            // Without any 303 the row alone cannot identify which of the
+            // two unknown submissions committed. Still check its one point.
+            if effect.uncertain > 1 { ambiguous = true }
+        }
+        let index = if effect.story == 7 { 0u64 } else { effect.story - 41 }
+        expected[s.members + index].points += 1
+        expected.push(Record { entity: "vote", actor: effect.actor, target: effect.story, value: "up" })
+    }
+    let result = compare_records(expected, actual)
+    if result.reason.is_empty() {
+        if invalid_ids { result.reason = "invalid comment allocation" }
+        else if ambiguous { result.reason = "unresolved vote race" }
+    }
+    move result
+}

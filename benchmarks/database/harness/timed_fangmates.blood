@@ -1,0 +1,72 @@
+namespace database_benchmark
+
+// Each trace unit owns a fresh unordered pair. Only a race has two
+// directions. Enforce this before using an edge to resolve a lost reply.
+priv fn validate_choices(actions: [Action], initial: [Record], n: u64) fails { std.sys.IoError } {
+    let pairs = std.Set.new<u64>()
+    for row in initial {
+        if row.entity == "decision" {
+            let _ = pairs.insert(std.num.min(row.actor, row.target) * n + std.num.max(row.actor, row.target))
+        }
+    }
+    for a in actions {
+        if a.method == "GET" {
+            if (a.kind != "discover" || a.target != a.actor) && (a.kind != "match" || a.target != 1 + a.actor % n) {
+                fail std.sys.io(.Invalid, "invalid Fangmates read")
+            }
+            continue
+        }
+        if a.kind != "decision" || a.target == 0 || a.target > n || a.actor == a.target ||
+           (a.value != "like" && a.value != "pass") {
+            fail std.sys.io(.Invalid, "invalid Fangmates decision")
+        }
+        if a.race != 0 && a.id != a.race {
+            let first = actions[a.race - 1]
+            if first.actor != a.target || first.target != a.actor || first.value != "like" || a.value != "like" {
+                fail std.sys.io(.Invalid, "invalid reciprocal likes")
+            }
+        } else if !pairs.insert(std.num.min(a.actor, a.target) * n + std.num.max(a.actor, a.target)) {
+            fail std.sys.io(.Invalid, "reused Fangmates pair")
+        }
+    }
+}
+
+// After reopening, an uncertain decision has a unique natural key. Its
+// presence selects the committed branch, but never supplies the expected
+// value or a match. Compare those independently against the original trace.
+pub fn check_timed_fangmates(size: str, actions: [Action], writes: [TimedWrite], snapshot: str)
+    -> Reconciliation fails { std.sys.IoError } {
+    let outcomes = timed_writes(size, actions, writes)?
+    let n = scale(size).members
+    let expected = seed_records("fangmates", size)
+    validate_choices(actions, expected, n)?
+    let actual = timed_snapshot("fangmates", snapshot)?
+    // Bound the lookup by lost replies, independent of the fixture size.
+    let absent = std.Set.new<u64>()
+    for reply in writes {
+        if reply.uncertain {
+            let a = actions[reply.id - 1]
+            let _ = absent.insert(a.actor * n + a.target)
+        }
+    }
+    for row in actual {
+        if absent.is_empty() { break }
+        if row.entity != "decision" || row.actor == 0 || row.actor > n || row.target == 0 || row.target > n { continue }
+        let _ = absent.remove(row.actor * n + row.target)
+    }
+
+    let first_like = 0u64
+    for a in actions {
+        if a.method != "POST" { continue }
+        let reply = outcomes.get(a.id) ?? fail std.sys.io(.Invalid, "missing decision outcome")
+        if !reply.acknowledged && (!reply.uncertain || absent.contains(a.actor * n + a.target)) { continue }
+        expected.push(Record { entity: "decision", actor: a.actor, target: a.target, value: a.value.clone() })
+        if a.race == 0 { continue }
+        if a.id == a.race {
+            first_like = a.race
+        } else if first_like == a.race {
+            expected.push(Record { entity: "match", actor: std.num.min(a.actor, a.target), target: std.num.max(a.actor, a.target) })
+        }
+    }
+    compare_records(expected, actual)
+}

@@ -26,11 +26,53 @@ priv fn concurrency(mut rows: Vec<Observation>) -> u64 {
     peak
 }
 
+// Legacy controls have no write observations at all. Do not mix the old
+// and new formats, or synthesize a POST response from the final status.
+priv fn check_write(row: Observation, action: database_benchmark.Action, tracked: bool) fails { std.sys.IoError } {
+    if action.method == "GET" || !tracked {
+        require(row.post_disposition.is_empty() && row.post_status == 0 && row.comment_id == 0 &&
+            row.post_started_ns == 0 && row.post_finished_ns == 0 && row.follow_started_ns == 0 &&
+            row.follow_status == 0, "unexpected write evidence")?
+        return
+    }
+    let sent = row.post_disposition != "not_sent"
+    require(row.post_finished_ns >= row.dispatched_ns && row.post_finished_ns <= row.finished_ns &&
+            row.post_started_ns <= row.post_finished_ns &&
+            (if sent { row.post_started_ns >= row.dispatched_ns } else { row.post_started_ns == 0 }),
+            "inconsistent POST timing")?
+    if row.post_disposition == "acknowledged" {
+        require(row.post_status == 303 && row.redirected && (action.kind == "reply") == (row.comment_id > 0) &&
+            row.follow_started_ns >= row.post_finished_ns && row.follow_started_ns <= row.finished_ns &&
+            row.follow_status == row.status && (row.status == 0 || (row.status >= 100 && row.status <= 599)) &&
+            (!row.successful || row.status == 200), "inconsistent write redirect or follow-up")?
+        return
+    }
+    let consistent = match row.post_disposition {
+        "not_sent" | "unknown" => row.post_status == 0,
+        "unacknowledged" => row.post_status >= 100 && row.post_status <= 599 && row.post_status != 303,
+        "invalid_redirect" => row.post_status == 303,
+        _ => false,
+    }
+    require(consistent && row.status == row.post_status && !row.redirected && !row.matched &&
+            !row.successful && row.comment_id == 0 && row.follow_started_ns == 0 && row.follow_status == 0,
+            "inconsistent failed write")?
+}
+
+priv fn overlapping_writes(a: Observation, b: Observation, tracked: bool) -> bool {
+    if !tracked { return a.dispatched_ns < b.finished_ns && b.dispatched_ns < a.finished_ns }
+    a.post_disposition != "not_sent" && b.post_disposition != "not_sent" &&
+        a.post_started_ns < b.post_finished_ns && b.post_started_ns < a.post_finished_ns
+}
+
 priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: u64, move rows: Vec<Observation>) -> Report
     fails { std.sys.IoError } {
     let n = c.offered
     require(n > 0 && rows.len() == n && n == work.actions.len(), "missing actions")?
-    for row in rows { require(row.finished_ns > row.dispatched_ns, "nonpositive request duration")? }
+    let tracked = false
+    for row in rows {
+        require(row.finished_ns > row.dispatched_ns, "nonpositive request duration")?
+        if !row.post_disposition.is_empty() { tracked = true }
+    }
     let out = Report {
         trace: if c.exercise { "v3-exercise" } else { "v3" }, window_ns: span, fixture: c.size.clone(),
         round: c.round, offered: n, monitor_checks: polls, valid: true, state_checked: false, observations: [],
@@ -41,6 +83,7 @@ priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: 
     for i in 0..n {
         let row = rows[i]
         let action = work.actions[i]
+        check_write(row, action, tracked)?
         require(row.id == i + 1 && row.id == action.id && row.kind == action.kind &&
             row.retries <= 1 && (row.retries == 0 || action.method == "GET" || row.redirected) &&
             row.due_ns == action.slot * span / n && row.dispatched_ns >= row.due_ns, "inconsistent action")?
@@ -57,7 +100,7 @@ priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: 
         if action.race != 0 && action.id != action.race {
             require(i > 0 && rows[i - 1].id == action.race && rows[i - 1].due_ns == row.due_ns, "incomplete race")?
             let other = rows[i - 1]
-            if row.dispatched_ns >= other.finished_ns || other.dispatched_ns >= row.finished_ns {
+            if !overlapping_writes(row, other, tracked) {
                 out.missed_races += 1
                 out.valid = false
             }

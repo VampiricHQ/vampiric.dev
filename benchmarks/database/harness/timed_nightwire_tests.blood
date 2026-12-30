@@ -1,0 +1,192 @@
+namespace database_benchmark
+
+test "timed Nightwire consumes exactly one outcome per write and refuses a split vote race" {
+    let actions = trace_block("nightwire", scale("quick"), SEED, 0)
+    let receipts = Vec.new<TimedWrite>()
+    for a in actions {
+        if a.method == "GET" { continue }
+        receipts.push(TimedWrite { id: a.id, acknowledged: false, uncertain: false, comment_id: 0 })
+    }
+    assert timed_writes("quick", actions, receipts)?.len() == 30
+    assert (try timed_writes("other", actions, receipts)) is .Err(_)
+    assert (try timed_writes("quick", actions, [])) is .Err(_)
+    let first = receipts[0].id
+    receipts[0].id = receipts[1].id
+    assert (try timed_writes("quick", actions, receipts)) is .Err(_)
+    receipts[0].id = first
+    receipts[0].acknowledged = true
+    receipts[0].uncertain = true
+    assert (try timed_writes("quick", actions, receipts)) is .Err(_)
+    receipts[0].acknowledged = false
+    receipts[0].uncertain = false
+    receipts[0].comment_id = 801
+    assert (try timed_writes("quick", actions, receipts)) is .Err(_)
+    receipts[0].comment_id = 0
+    for action in actions {
+        if action.method == "GET" {
+            let extra = receipts.clone()
+            extra.push(TimedWrite { id: action.id, acknowledged: false, uncertain: false, comment_id: 0 })
+            assert (try timed_writes("quick", actions, extra)) is .Err(_)
+            break
+        }
+    }
+    for i in 0..actions.len() {
+        if actions[i].id == actions[i].race {
+            actions[i+1].race = 0
+            assert (try timed_writes("quick", actions, receipts)) is .Err(_)
+            break
+        }
+    }
+}
+
+// Assign IDs in reverse admission order. Resolve the story from the actual
+// seeded parent, independently of the timed check's story calculation.
+priv fn nightwire_trial(size: str, count: u64) -> (Vec<Action>, Vec<TimedWrite>, Vec<Record>) {
+    let s = scale(size)
+    let actions = Vec.new<Action>()
+    for block in 0..((count + 99) / 100) {
+        for a in trace_block("nightwire", s, SEED, block) {
+            if actions.len() < count { actions.push(a.clone()) }
+        }
+    }
+    let writes = Vec.new<TimedWrite>()
+    let rows = seed_records("nightwire", size)
+    let next = s.related - s.related / 5
+    for i in 0..actions.len() {
+        let a = actions[actions.len() - i - 1]
+        if a.method == "GET" { continue }
+        let evidence = TimedWrite { id: a.id, acknowledged: true, uncertain: false, comment_id: 0 }
+        if a.kind == "reply" {
+            next += 1
+            evidence.comment_id = next
+            let story = rows[s.members + s.related / 5 + a.target - 1].target
+            rows.push(Record { entity: "comment", id: next, actor: a.actor, value: a.value.clone(),
+                               target: story, detail: "${a.target}", depth: 1 })
+        } else { apply_action(a, mut rows, mut next) }
+        writes.push(move evidence)
+    }
+    (move actions, move writes, move rows)
+}
+
+test "timed Nightwire checks six quick blocks with reversed replies and 114 distinct votes" {
+    let (actions, writes, rows) = nightwire_trial("quick", 600)
+    assert writes.len() == 180
+    let out = check_timed_nightwire("quick", actions, writes, sorted_rows(rows))?
+    assert out.reason.is_empty() && out.observed.rows == 1274
+    assert out.observed.votes == 114 && out.observed.points == 114 && out.observed.comments == 860
+    assert out.observed.sha256 == out.expected.sha256
+}
+
+@timeout(ms: 180_000)
+test "timed Nightwire scored prefix retains all 260000 seeded records" {
+    let (actions, writes, rows) = nightwire_trial("scored", 600)
+    let out = check_timed_nightwire("scored", actions, writes, sorted_rows(rows))?
+    assert out.reason.is_empty() && out.observed.rows == 260174
+    assert out.observed.members == 10000 && out.observed.stories == 50000
+    assert out.observed.votes == 114 && out.observed.points == 114 && out.observed.comments == 200060
+}
+
+test "timed Nightwire resolves a replay by vote key but cannot attribute two unknown submissions" {
+    let first = Action { id: 1, slot: 0, race: 1, actor: 22, target: 42, kind: "vote",
+                         method: "POST", path: "/stories/42/vote", value: "up", follow: "/stories/42" }
+    let second = first.clone()
+    second.id = 2
+    let pair: Vec<Action> = [first.clone(), second]
+    let rows = seed_records("nightwire")
+    let absent = sorted_rows(rows)
+    let next = 801u64
+    apply_action(first, mut rows, mut next)
+    let saved = sorted_rows(rows)
+    let writes: Vec<TimedWrite> = [
+        TimedWrite { id: 1, acknowledged: false, uncertain: false, comment_id: 0 },
+        TimedWrite { id: 2, acknowledged: false, uncertain: false, comment_id: 0 },
+    ]
+    assert (try timed_writes("quick", pair[0..1], writes[0..1])) is .Err(_)
+    assert check_timed_nightwire("quick", pair, writes, absent)?.reason.is_empty()
+    assert !check_timed_nightwire("quick", pair, writes, saved)?.reason.is_empty()
+    writes[1].acknowledged = true
+    assert !check_timed_nightwire("quick", pair, writes, absent)?.reason.is_empty()
+    let once = check_timed_nightwire("quick", pair, writes, saved)?
+    assert once.reason.is_empty() && once.expected.points == 1 && once.expected.votes == 1
+    writes[0].uncertain = true
+    assert check_timed_nightwire("quick", pair, writes, saved)?.reason.is_empty()
+    writes[1].acknowledged = false
+    assert check_timed_nightwire("quick", pair, writes, saved)?.reason.is_empty()
+    assert check_timed_nightwire("quick", pair, writes, absent)?.reason.is_empty()
+    writes[1].uncertain = true
+    assert check_timed_nightwire("quick", pair, writes, saved)?.reason == "unresolved vote race"
+    assert check_timed_nightwire("quick", pair, writes, absent)?.reason.is_empty()
+
+    writes[0].uncertain = false
+    writes[0].acknowledged = true
+    let repeat = first.clone()
+    repeat.id = 3
+    repeat.slot = 2
+    repeat.race = 0
+    pair.push(move repeat)
+    writes.push(TimedWrite { id: 3, acknowledged: true, uncertain: false, comment_id: 0 })
+    assert check_timed_nightwire("quick", pair, writes, saved)?.reason.is_empty()
+    rows[101].points = 2
+    assert check_timed_nightwire("quick", pair, writes, sorted_rows(rows))?.reason == "wrong story total"
+    rows[101].points = 1
+    rows.push(Record { entity: "vote", actor: 22, target: 42, value: "up" })
+    assert check_timed_nightwire("quick", pair, writes, sorted_rows(rows))?.reason == "duplicate vote"
+}
+
+test "timed Nightwire binds comment fragments and resolves missing replies by exact persisted content" {
+    let (actions, writes, rows) = nightwire_trial("quick", 100)
+    let all = sorted_rows(rows)
+    let without = Vec.new<Record>()
+    for row in rows {
+        if row.entity != "comment" || row.id != 810 { without.push(row.clone()) }
+    }
+    let absent = sorted_rows(without)
+    let i = for index in 0..writes.len() {
+        if writes[index].comment_id == 810 { break index }
+    } else { fail std.sys.io(.Invalid, "missing test comment") }
+    assert !check_timed_nightwire("quick", actions, writes, absent)?.reason.is_empty()
+    writes[i].comment_id = 809
+    assert !check_timed_nightwire("quick", actions, writes, all)?.reason.is_empty()
+    writes[i].comment_id = 0
+    assert (try check_timed_nightwire("quick", actions, writes, all)) is .Err(_)
+    writes[i].acknowledged = false
+    assert !check_timed_nightwire("quick", actions, writes, all)?.reason.is_empty()
+    assert check_timed_nightwire("quick", actions, writes, absent)?.reason.is_empty()
+    writes[i].uncertain = true
+    assert check_timed_nightwire("quick", actions, writes, all)?.reason.is_empty()
+    assert check_timed_nightwire("quick", actions, writes, absent)?.reason.is_empty()
+    let pos = for j in 0..rows.len() {
+        if rows[j].id == 810 { break j }
+    } else { fail std.sys.io(.Invalid, "missing test row") }
+    for fault in ["actor", "parent", "story", "depth", "text", "gap", "duplicate"] {
+        let changed = rows.clone()
+        match fault {
+            "actor" => changed[pos].actor += 1,
+            "parent" => changed[pos].detail = "0",
+            "story" => changed[pos].target += 1,
+            "depth" => changed[pos].depth = 0,
+            "text" => changed[pos].value = "private-input",
+            "gap" => changed[pos].id = 811,
+            _ => {
+                let extra = rows[pos].clone()
+                extra.id = 811
+                changed.push(move extra)
+            },
+        }
+        let out = check_timed_nightwire("quick", actions, writes, sorted_rows(changed))?
+        assert !out.reason.is_empty() && !std.json.encode(out).contains("private-input")
+    }
+}
+
+test "timed Nightwire compares the full seed and refuses unknown snapshot entities" {
+    let (actions, writes, rows) = nightwire_trial("quick", 600)
+    for pos in [0u64, 101, 1099] {
+        let bad = rows.clone()
+        bad[pos].value = "unrecognized-private-value"
+        let out = check_timed_nightwire("quick", actions, writes, sorted_rows(bad))?
+        assert !out.reason.is_empty() && !std.json.encode(out).contains("unrecognized-private-value")
+    }
+    assert (try timed_snapshot("nightwire", "malformed")) is .Err(_)
+    let private = r#"{"entity":"unknown-private-kind","id":1}"#
+    assert (try timed_snapshot("nightwire", private)) is .Err(_)
+}

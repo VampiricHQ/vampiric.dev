@@ -1,0 +1,93 @@
+namespace database_benchmark
+
+priv fn coven_receipts(actions: [Action]) -> Vec<TimedWrite> {
+    let rows = Vec.new<TimedWrite>()
+    for action in actions {
+        if action.method == "POST" {
+            rows.push(TimedWrite { id: action.id, acknowledged: true, uncertain: false, comment_id: 0 })
+        }
+    }
+    move rows
+}
+
+test "timed Coven checks six blocks, reversed admissions and an incomplete final block" {
+    let actions = Vec.new<Action>()
+    let seed = seed_records("coven")
+    let next = 801u64
+    for block in 0..7 {
+        let batch = trace_block("coven", scale("quick"), SEED + 2, block)
+        for item in move batch {
+            if actions.len() == 627 { break }
+            actions.push(move item)
+        }
+    }
+    let writes = coven_receipts(actions)
+    for i in 0..actions.len() { apply_action(actions[actions.len() - 1 - i], mut seed, mut next) }
+    let result = check_timed_coven("quick", actions, writes, sorted_rows(seed))?
+    assert result.reason.is_empty() && result.observed.posts >= 860 && result.observed.friendships >= 260
+    let changed = seed.clone()
+    for i in 0..changed.len() {
+        if changed[i].entity == "post" && changed[i].id == 801 { changed[i].detail = "everyone" }
+    }
+    assert !check_timed_coven("quick", actions, writes, sorted_rows(changed))?.reason.is_empty()
+    let gap = seed.clone()
+    for i in 0..gap.len() {
+        if gap[i].entity == "post" && gap[i].id == 801 { gap[i].id = 1001 }
+    }
+    assert !check_timed_coven("quick", actions, writes, sorted_rows(gap))?.reason.is_empty()
+    let last = seed[seed.len() - 1].clone()
+    seed.push(last)
+    assert !check_timed_coven("quick", actions, writes, sorted_rows(seed))?.reason.is_empty()
+}
+
+test "timed Coven distinguishes a lost reply from a missing post and a refused invitation" {
+    let actions = trace_block("coven", scale("quick"), SEED, 0)
+    let writes = coven_receipts(actions)
+    let rows = seed_records("coven")
+    let next = 801u64
+    for action in actions { apply_action(action, mut rows, mut next) }
+    let all = sorted_rows(rows)
+    let post = false
+    let edge = false
+    for i in 0..writes.len() {
+        let a = actions[writes[i].id - 1]
+        if a.kind == "publish" { if post { continue }; post = true }
+        else if a.kind == "friendship" { if edge { continue }; edge = true }
+        else { continue }
+        let missing = seed_records("coven")
+        let at = 801u64
+        for action in actions {
+            if action.id != a.id { apply_action(action, mut missing, mut at) }
+        }
+        let absent = sorted_rows(missing)
+        assert !check_timed_coven("quick", actions, writes, absent)?.reason.is_empty()
+        let test_case = writes.clone()
+        test_case[i].acknowledged = false
+        assert !check_timed_coven("quick", actions, test_case, all)?.reason.is_empty()
+        assert check_timed_coven("quick", actions, test_case, absent)?.reason.is_empty()
+        test_case[i].uncertain = true
+        assert check_timed_coven("quick", actions, test_case, absent)?.reason.is_empty()
+        assert check_timed_coven("quick", actions, test_case, all)?.reason.is_empty()
+        if edge && post { break }
+    }
+    assert edge && post
+}
+
+test "timed Coven checks scored posts against 230000 seeded posts and rejects reused pairs" {
+    let s = scale("scored")
+    let actions = trace_block("coven", s, SEED + 5, 0)
+    let writes = coven_receipts(actions)
+    let rows = seed_records("coven", "scored")
+    let next = 230001u64
+    for a in actions { apply_action(a, mut rows, mut next) }
+    let audit = check_timed_coven("scored", actions, writes, sorted_rows(rows))?
+    assert audit.reason.is_empty() && audit.observed.posts == 230010 && audit.observed.friendships == 20010
+    let first = scheduled_action("coven", scale("quick"), 0, 1, 1, 0, SEED, false)
+    let other = first.clone()
+    other.id = 2
+    other.slot = 1
+    other.actor = first.target
+    other.target = first.actor
+    let pair = [first, other]
+    assert (try check_timed_coven("quick", pair, coven_receipts(pair), sorted_rows(seed_records("coven")))) is .Err(_)
+}

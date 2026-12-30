@@ -8,49 +8,96 @@ priv fn wait_until(at: u64) needs { std.sys.Clock } {
     }
 }
 
-priv fn measured(port: u16, path: str, cookie: str, fields: str, deadline: u64, mut row: Observation) -> Reply
+priv fn record_timing(page: Reply, mut row: Observation) {
+    if page.calls is .Some(count) && page.db_ns is .Some(elapsed) &&
+       count <= 1_000_000 && elapsed <= 2_000_000_000 {
+        row.db_calls += count
+        row.db_ns += elapsed
+    } else { row.timing_complete = false }
+}
+
+priv fn measured_get(port: u16, path: str, cookie: str, deadline: u64, mut row: Observation) -> Reply
     needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
     loop {
-        let page = exchange(port, path, cookie, fields, deadline)?
-        if page.calls is .Some(count) && page.db_ns is .Some(elapsed) {
-            require(count <= 1_000_000 && elapsed <= 2_000_000_000, "invalid database instrumentation")?
-            row.db_calls += count
-            row.db_ns += elapsed
-        } else { row.timing_complete = false }
-        if page.status != 503 || !fields.is_empty() || row.retries != 0 || std.sys.Clock.now() >= deadline {
+        let page = exchange(port, path, cookie, "", deadline)?
+        record_timing(page, mut row)
+        if page.status != 503 || row.retries != 0 || std.sys.Clock.now() >= deadline {
             return move page
         }
         row.retries += 1
     }
 }
 
-priv fn destination(action: database_benchmark.Action, location: str) -> str fails { std.sys.IoError } {
+priv fn redirect_target(action: database_benchmark.Action, location: str) -> (str, u64) fails { std.sys.IoError } {
     if action.kind == "reply" {
         let parts = location.split_once("#comment-") ?? fail std.sys.io(.Invalid, "missing comment redirect")
-        require(parts.before == action.follow && number(parts.after)? > 0, "unexpected comment redirect")?
+        let id = number(parts.after)?
+        require(parts.before == action.follow && id > 0 && parts.after == "$id", "unexpected comment redirect")?
+        return (action.follow.clone(), id)
     } else if !action.if_matched.is_empty() && location == action.if_matched {
-        return action.if_matched.clone()
+        return (action.if_matched.clone(), 0)
     } else { require(location == action.follow, "unexpected mutation redirect")? }
-    action.follow.clone()
+    (action.follow.clone(), 0)
+}
+
+priv fn destination(action: database_benchmark.Action, location: str) -> str fails { std.sys.IoError } {
+    let (path, _) = redirect_target(action, location)?
+    move path
+}
+
+// Match this exact article's own author and body before any nested replies.
+priv fn reply_visible(action: database_benchmark.Action, id: u64, body: str) -> bool {
+    let marker = "id=\"comment-$id\""
+    let article = body.split_once("$marker>") ?? return false
+    if article.after.contains(marker) { return false }
+    let header = article.after.split_once("</h3>") ?? return false
+    if header.before.trim() != "<h3>${database_benchmark.member_name(action.actor)}" { return false }
+    let text = header.after.split_once("</p>") ?? return false
+    text.before.trim() == "<p>${action.value}"
 }
 
 priv fn transaction(c: Config, port: u16, action: database_benchmark.Action, cookie: str,
-                    fields: str, deadline: u64, mut row: Observation)
+                    fields: str, start: u64, deadline: u64, mut row: Observation)
     needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
-    let page = measured(port, action.path, cookie, fields, deadline, mut row)?
-    row.status = page.status
     if action.method == "GET" {
+        let page = measured_get(port, action.path, cookie, deadline, mut row)?
+        row.status = page.status
         row.successful = page.status == 200 && signed_in(c.app, action.actor, page.body)
         return
     }
+    // A failed connect cannot have sent the POST. After attempting the
+    // send, any transport failure leaves its completion unknown.
+    row.post_disposition = "not_sent"
+    require(action.method == "POST" && !fields.is_empty(), "missing POST form")?
+    let page = {
+        let fd = connect_http(port, deadline)?
+        defer std.sys.Net.close_quiet(move fd)
+        let now = std.sys.Clock.now()
+        if now >= deadline { fail std.sys.io(.TimedOut, "HTTP write") }
+        row.post_started_ns = now - start
+        row.post_disposition = "unknown"
+        request(fd, port, action.path, cookie, fields)?
+        response_from(fd, action.path, cookie, deadline)?
+    }
+    row.post_finished_ns = std.sys.Clock.now() - start
+    row.post_status = page.status
+    row.status = page.status
+    row.post_disposition = "unacknowledged"
+    record_timing(page, mut row)
     if page.status != 303 { return }
-    let path = destination(action, page.location)?
+    row.post_disposition = "invalid_redirect"
+    let (path, id) = redirect_target(action, page.location)?
+    row.comment_id = id
+    row.post_disposition = "acknowledged"
     row.redirected = true
     row.matched = path != action.follow
-    let result = measured(port, path, cookie, "", deadline, mut row)?
+    row.status = 0
+    row.follow_started_ns = std.sys.Clock.now() - start
+    let result = measured_get(port, path, cookie, deadline, mut row)?
+    row.follow_status = result.status
     row.status = result.status
     row.successful = result.status == 200 && signed_in(c.app, action.actor, result.body)
-    if action.kind == "reply" && !result.body.contains(action.value) { row.successful = false }
+    if action.kind == "reply" && !reply_visible(action, id, result.body) { row.successful = false }
 }
 
 priv fn dispatch(c: Config, port: u16, action: database_benchmark.Action, cookie: str, fields: str,
@@ -60,11 +107,12 @@ priv fn dispatch(c: Config, port: u16, action: database_benchmark.Action, cookie
     wait_until(due_at)
     let row = Observation { id: action.id, kind: action.kind.clone(), due_ns: offset,
         dispatched_ns: std.sys.Clock.now() - start, finished_ns: 0, retries: 0, status: 0, timing_complete: true }
-    if (try transaction(c, port, action, cookie, fields, due_at + 2_000_000_000, mut row)) is .Err(_) {
+    if (try transaction(c, port, action, cookie, fields, start, due_at + 2_000_000_000, mut row)) is .Err(_) {
         row.timing_complete = false
         row.successful = false
     }
     row.finished_ns = std.sys.Clock.now() - start
+    if action.method == "POST" && row.post_finished_ns == 0 { row.post_finished_ns = row.finished_ns }
     row
 }
 

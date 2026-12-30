@@ -1,0 +1,80 @@
+namespace db_host
+
+// Record equality is narrower than full correctness. It does not establish
+// what a reader saw mid-flight. Leave Report.state_checked false.
+@derive(std.Json)
+priv struct RecordAudit {
+    matched: bool,
+    error: str,
+    expected: Option<database_benchmark.Inventory> = .None,
+    observed: Option<database_benchmark.Inventory> = .None,
+    missing: u64 = 0,
+    extra: u64 = 0,
+}
+
+priv fn write_receipt(a: database_benchmark.Action, row: Observation) -> database_benchmark.TimedWrite
+    fails { std.sys.IoError } {
+    require(a.method == "POST" && a.id == row.id && a.kind == row.kind, "write observation binding")?
+    let acknowledged = row.post_disposition == "acknowledged"
+    // An explicit refusal is different from losing the reply after commit.
+    // Unrecognized statuses must not make a persisted write optional.
+    let failed = row.post_disposition == "unacknowledged"
+    let refused = failed && (row.post_status == 400 || row.post_status == 403 ||
+        row.post_status == 404 || row.post_status == 409 || row.post_status == 422)
+    let uncertain = (row.post_disposition == "unknown" && row.post_status == 0) ||
+        (failed && row.post_status == 503)
+    let skipped = row.post_disposition == "not_sent" && row.post_status == 0
+    require(acknowledged || uncertain || refused || skipped, "unverifiable write response")?
+    require((row.post_status == 303) == acknowledged && row.redirected == acknowledged &&
+            (row.comment_id != 0) == (acknowledged && a.kind == "reply"), "invalid POST confirmation")?
+    database_benchmark.TimedWrite { id: row.id, acknowledged, uncertain, comment_id: row.comment_id }
+}
+
+priv fn export_command(c: Config, target: str) -> std.sys.Command fails { std.sys.IoError } {
+    let pg = c.mode == "postgres" && target.starts_with("pg:/")
+    let local = (c.mode == "embedded" || c.mode == "server" || c.mode == "sqlite") && target == journal(c)
+    require(!c.size.is_empty() && (pg || local),
+            "expected a closed local trial")?
+    // After orderly shutdown both Hemocortex modes are readable in process.
+    let cmd = app_command(c, trial_executable(c), ["bench-export", "--database", target.clone()])
+    cmd.timeout_ns = if c.size == "quick" { 60_000_000_000 } else { 900_000_000_000 }
+    move cmd
+}
+
+priv fn run_export(c: Config, target: str, app_sha256: str) -> str
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let cmd = export_command(c, target)?
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(cmd.program, 134_217_728)?
+    require(std.enc.hex_32(std.crypto.sha256(bytes.view_of())) == app_sha256, "export binary changed")?
+    let result = std.sys.Process.run_status(cmd)?
+    require(result.status == .Code(0) && !result.stdout.is_empty(), "closed trial export")?
+    move result.stdout
+}
+
+// The driver invokes this only after the service cgroup has drained and
+// all resource samples are final. Export is a separate offline verification
+// step. Never attach a raw snapshot, cookies or child stderr to the report.
+priv fn check_reopened(c: Config, work: database_benchmark.Plan, report: Report, pg: PgTrial) -> RecordAudit
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Net } fails { std.sys.IoError } {
+    require(report.trace_sha256 == work.trace_sha256 && report.fixture_sha256 == work.fixture_sha256 &&
+            report.observations.len() == work.actions.len() && report.offered == c.offered,
+            "mismatched trace or action count")?
+    let receipts = Vec.new<database_benchmark.TimedWrite>()
+    for i in 0..work.actions.len() {
+        let a = work.actions[i]
+        if a.method == "POST" { receipts.push(write_receipt(a, report.observations[i])?) }
+    }
+    let snapshot = if c.mode == "postgres" { pg_export(c, pg, report.app_sha256)? }
+        else { run_export(c, journal(c), report.app_sha256)? }
+    let compared = match c.app {
+        "nightwire" => database_benchmark.check_timed_nightwire(c.size, work.actions, receipts, snapshot)?,
+        "coven" => database_benchmark.check_timed_coven(c.size, work.actions, receipts, snapshot)?,
+        "fangmates" => database_benchmark.check_timed_fangmates(c.size, work.actions, receipts, snapshot)?,
+        _ => fail std.sys.io(.Invalid, "unsupported timed app"),
+    }
+    RecordAudit {
+        matched: compared.reason.is_empty(), error: if compared.reason.is_empty() { "" } else { "recovered record mismatch" },
+        expected: .Some(compared.expected.clone()), observed: .Some(compared.observed.clone()),
+        missing: compared.missing.len(), extra: compared.extra.len(),
+    }
+}

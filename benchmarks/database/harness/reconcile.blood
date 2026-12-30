@@ -23,8 +23,8 @@ pub struct Reconciliation {
 
 // The frozen generator has two quoted fields, both with comma-space.
 // prepare checks the complete file digest before running an application.
-priv fn seed_records(app: str) -> Vec<Record> {
-    let lines = fixture(app, scale("quick")).trim().split("\n")
+priv fn seed_records(app: str, size: str = "quick") -> Vec<Record> {
+    let lines = fixture(app, scale(size)).trim().split("\n")
     let records = Vec.new<Record>()
     for i in 1..lines.len() {
         let f = lines[i].replace(", ", "\t").replace("\"", "").split(",")

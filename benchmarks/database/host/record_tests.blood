@@ -1,0 +1,50 @@
+namespace db_host
+
+test "recover the write receipt even if the browser never received its final page" {
+    let post = database_benchmark.Action { id: 1, slot: 0, kind: "reply", method: "POST",
+        actor: 11, target: 1, value: "Reply 1", path: "/stories/7/comments" }
+    let row = Observation { id: 1, kind: "reply", status: 0, due_ns: 0, dispatched_ns: 1, finished_ns: 101,
+        retries: 0, redirected: true, post_status: 303, post_disposition: "acknowledged", comment_id: 801 }
+    let known = write_receipt(post, row)?
+    assert known.acknowledged && !known.uncertain && known.comment_id == 801
+    row.comment_id = 0
+    assert (try write_receipt(post, row)) is .Err(_)
+    row.post_status = 0
+    row.post_disposition = "unknown"
+    row.redirected = false
+    let lost = write_receipt(post, row)?
+    assert !lost.acknowledged && lost.uncertain
+    row.post_disposition = "not_sent"
+    assert !write_receipt(post, row)?.uncertain
+    row.post_disposition = "unacknowledged"
+    row.post_status = 503
+    assert write_receipt(post, row)?.uncertain
+    row.post_status = 403
+    let refused = write_receipt(post, row)?
+    assert !refused.acknowledged && !refused.uncertain
+    row.post_status = 200
+    assert (try write_receipt(post, row)) is .Err(_)
+    row.post_status = 503
+    row.post_disposition = ""
+    assert (try write_receipt(post, row)) is .Err(_)
+    row.post_disposition = "invalid_redirect"
+    assert (try write_receipt(post, row)) is .Err(_)
+}
+
+test "the timed export follows the file after both owners shut down" {
+    let c = Config { app: "nightwire", root: "/source", dir: "/scratch/trial", unit: "db-host-run.service",
+                     first: 0, mode: "server", size: "quick", profile: "micro" }
+    for mode in ["embedded", "server", "sqlite"] {
+        c.mode = mode.clone()
+        let cmd = export_command(c, journal(c))?
+        assert cmd.program == "/source/tmp/${executable(mode)}"
+        assert cmd.args == ["bench-export", "--database", journal(c)]
+        assert (try export_command(c, "/another/trial")) is .Err(_)
+    }
+    c.mode = "postgres"
+    assert (try export_command(c, journal(c))) is .Err(_)
+    assert export_command(c, "pg:/scratch/verify.json")?.args[2] == "pg:/scratch/verify.json"
+    c.mode = "embedded"
+    c.size = ""
+    assert (try export_command(c, journal(c))) is .Err(_)
+}

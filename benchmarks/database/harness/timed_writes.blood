@@ -1,0 +1,63 @@
+namespace database_benchmark
+
+// One outcome per logical POST. An acknowledgement means a 303, independent
+// of the follow-up read. Neither a missing reply nor a known rollback counts
+// as an acknowledgement. Only a returned comment fragment carries an ID.
+@derive(Copy, std.Json)
+pub struct TimedWrite {
+    pub id: u64, pub acknowledged: bool, pub uncertain: bool, pub comment_id: u64,
+}
+
+priv fn timed_writes(size: str, actions: [Action], replies: [TimedWrite]) -> Map<u64, TimedWrite>
+    fails { std.sys.IoError } {
+    let s = scale(size)
+    if (size != "quick" && size != "scored") || actions.is_empty() ||
+       actions.len() > s.max_blocks * 100 || replies.len() > actions.len() {
+        fail std.sys.io(.Invalid, "invalid timed prefix")
+    }
+    let outcomes = Map.new<u64, TimedWrite>()
+    for row in replies {
+        if row.id == 0 || row.id > actions.len() || outcomes.contains(row.id) ||
+           (row.acknowledged && row.uncertain) {
+            fail std.sys.io(.Invalid, "invalid timed write")
+        }
+        let a = actions[row.id - 1]
+        if a.method != "POST" || (row.comment_id != 0) != (a.kind == "reply" && row.acknowledged) {
+            fail std.sys.io(.Invalid, "invalid write binding")
+        }
+        outcomes.insert(row.id, row)
+    }
+    for i in 0..actions.len() {
+        let a = actions[i]
+        if a.id != i + 1 || a.actor == 0 || a.actor > s.members ||
+           (a.method != "GET" && a.method != "POST") || (a.method == "POST" && !outcomes.contains(a.id)) {
+            fail std.sys.io(.Invalid, "incomplete timed prefix")
+        }
+        if a.race == 0 {
+            if a.slot != i { fail std.sys.io(.Invalid, "invalid arrival slot") }
+        } else if a.method != "POST" || a.race > i + 1 || a.slot != a.race - 1 ||
+            (a.race == i + 1 && (i + 1 == actions.len() || actions[i + 1].race != a.race)) ||
+            (a.race != i + 1 && (a.race != i || actions[i - 1].race != a.race)) {
+            fail std.sys.io(.Invalid, "invalid or split race")
+        }
+    }
+    move outcomes
+}
+
+// Only trusted entity names can appear in comparison diagnostics. Never
+// include a source row, user-supplied entity or decoder error in evidence.
+priv fn timed_snapshot(app: str, snapshot: str) -> Vec<Record> fails { std.sys.IoError } {
+    let rows = Vec.new<Record>()
+    for line in snapshot.trim().split("\n") {
+        let row = std.json.decode<Record>(line) ?? fail std.sys.io(.Invalid, "invalid timed snapshot row")
+        let allowed = match app {
+            "nightwire" => row.entity == "member" || row.entity == "story" || row.entity == "vote" || row.entity == "comment",
+            "coven" => row.entity == "member" || row.entity == "post" || row.entity == "friendship",
+            "fangmates" => row.entity == "member" || row.entity == "decision" || row.entity == "match",
+            _ => false,
+        }
+        if !allowed || row.points > MAX_OFFER { fail std.sys.io(.Invalid, "unexpected timed snapshot field") }
+        rows.push(move row)
+    }
+    move rows
+}

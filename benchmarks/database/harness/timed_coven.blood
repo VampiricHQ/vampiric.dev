@@ -1,0 +1,68 @@
+namespace database_benchmark
+
+/// Compare persisted facts only. A generated post body contains its action
+/// ID, while the database allocates its numeric ID in commit order. Preserve
+/// that physical ID after checking it is fresh, unique and within the dense
+/// range allocated by the transactional post counter. Do not infer read
+/// visibility, request latency or acknowledgement from a persisted post.
+pub fn check_timed_coven(size: str, actions: [Action], writes: [TimedWrite], snapshot: str)
+    -> Reconciliation fails { std.sys.IoError } {
+    let results = timed_writes(size, actions, writes)?
+    let s = scale(size)
+    let initial = s.related - 2 * s.members
+    let rows = timed_snapshot("coven", snapshot)?
+    let post_ids = Map.new<str, u64>()
+    let invitations = Set.new<str>()
+    let inserted = 0u64
+    for row in rows {
+        if row.entity == "post" && row.id == 0 { fail std.sys.io(.Invalid, "zero post ID") }
+        if row.entity == "post" && row.id > initial {
+            inserted += 1
+            post_ids.insert(row.value.clone(), row.id)
+        }
+        if row.entity == "friendship" && row.value == "pending" {
+            invitations.insert("${row.actor}/${row.target}")
+        }
+    }
+    let expected = seed_records("coven", size)
+    let pairs = Set.new<u64>()
+    for row in expected {
+        if row.entity == "friendship" {
+            pairs.insert(std.num.min(row.actor, row.target) * s.members + std.num.max(row.actor, row.target))
+        }
+    }
+    for action in actions {
+        if action.race != 0 { fail std.sys.io(.Invalid, "unexpected Coven race") }
+        if action.method == "GET" {
+            if (action.kind != "feed" || action.actor != action.target) &&
+               (action.kind != "post" || action.target == 0 || action.target > initial) {
+                fail std.sys.io(.Invalid, "invalid Coven read")
+            }
+            continue
+        }
+        let receipt = results.get(action.id) ?? fail std.sys.io(.Invalid, "missing Coven write")
+        if action.kind == "friendship" {
+            if action.actor == action.target || action.target == 0 || action.target > s.members ||
+               action.value != "invite" || !pairs.insert(std.num.min(action.actor, action.target) * s.members +
+                   std.num.max(action.actor, action.target)) {
+                fail std.sys.io(.Invalid, "invalid or reused Coven invitation")
+            }
+            let key = "${action.actor}/${action.target}"
+            if receipt.acknowledged || (receipt.uncertain && invitations.contains(key)) {
+                expected.push(Record { entity: "friendship", actor: action.actor, target: action.target, value: "pending" })
+            }
+        } else if action.kind == "publish" {
+            if action.actor != action.target || action.value != "Friends post ${action.id}" {
+                fail std.sys.io(.Invalid, "invalid Coven fixture")
+            }
+            let id = post_ids.get(action.value) ?? 0
+            if receipt.acknowledged || (receipt.uncertain && id > initial) {
+                // ID 0 is outside the post domain. It gives a deterministic
+                // missing-key mismatch even if an invalid row copied a body.
+                expected.push(Record { entity: "post", id: if id <= initial + inserted { id } else { 0 },
+                    actor: action.actor, value: action.value.clone(), detail: "friends" })
+            }
+        } else { fail std.sys.io(.Invalid, "unexpected Coven write") }
+    }
+    compare_records(expected, rows)
+}

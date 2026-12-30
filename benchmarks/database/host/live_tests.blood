@@ -75,7 +75,7 @@ test "B02 a read retry retains both call durations under the original deadline" 
             let start = std.sys.Clock.now()
             let row = Observation { id: 1, kind: "feed", due_ns: 0, dispatched_ns: 0,
                 finished_ns: 0, status: 0, retries: 0, timing_complete: true }
-            let received = try measured(port, "/", "", "", start + 2_000_000_000, mut row)
+            let received = try measured_get(port, "/", "", start + 2_000_000_000, mut row)
             assert std.tasks.Task.join_ok(move reply)
             assert received is .Ok(page) && page.status == 200
             assert row.timing_complete && row.db_ns == 6000 && row.db_calls == 4

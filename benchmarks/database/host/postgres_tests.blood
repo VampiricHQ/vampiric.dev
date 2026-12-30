@@ -1,0 +1,96 @@
+namespace db_host
+
+priv fn pg_test_config(dir: str) -> Config {
+    Config { app: "fangmates", root: "/source", dir: dir.clone(), unit: "db-host-pg.service",
+             first: 0, mode: "postgres", pg_bin: "/pg/bin", size: "quick", profile: "micro" }
+}
+
+test "B04 PostgreSQL credentials bind to a fresh private trial and stay out of serialized config" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.Random.Live } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = pg_test_config(temp.join("trial")?)
+        let pg = postgres_trial(c)?
+        let pw = temp.join("pw")?
+        assert pg.key.len() == 48 && read(pw)? == pg.key
+        assert std.sys.Fs.lstat(pw)?.mode & 511 == 384
+        assert !std.json.encode(c).contains(pg.key)
+        assert (try postgres_trial(c)) is .Err(_)
+        std.sys.Fs.remove(pw)?
+        std.sys.Fs.create_dir_mode(c.dir, 448)?
+        assert (try postgres_trial(c)) is .Err(_)
+        c.mode = "embedded"
+        assert postgres_trial(c)?.key.is_empty() && !std.sys.Fs.exists(pw)?
+    }
+}
+
+test "B04 PostgreSQL reopens on a dedicated loopback port with read-only transactions" {
+    let c = pg_test_config("/tmp/private/trial")
+    let cmd = pg_command(c, 45123, true)
+    assert cmd.program == "/usr/bin/setpriv"
+    assert cmd.args[0] == "--pdeathsig" && cmd.args[1] == "INT"
+    assert cmd.args.contains("/pg/bin/postgres") && cmd.args.contains("/tmp/private/trial/data")
+    assert cmd.args.contains("45123") && cmd.args.contains("127.0.0.1")
+    assert cmd.args.contains("default_transaction_read_only=on")
+    assert !pg_command(c, 45123, false).args.contains("default_transaction_read_only=on")
+}
+
+@timeout(ms: 180_000)
+test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and successful exports" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.Random.Live,
+              std.sys.Clock.Live, std.sys.Net.Live } {
+        let bin = std.sys.Env.var("DB_HOST_TEST_PG_BIN") ?? ""
+        let root = std.sys.Env.var("DB_HOST_TEST_FANGMATES") ?? ""
+        if root.is_empty() && bin.is_empty() {
+            std.r#test.skip("set DB_HOST_TEST_PG_BIN and DB_HOST_TEST_FANGMATES for local PostgreSQL 18")
+        }
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = pg_test_config(temp.join("trial")?)
+        c.pg_bin = bin.clone()
+        c.root = root.clone()
+        check_config(c)?
+        let pg = postgres_trial(c)?
+        std.sys.Fs.create_dir_mode(c.dir, 448)?
+        let fixture = temp.join("fixture.csv")?
+        let _ = database_benchmark.prepare("fangmates", "quick", 1, 100, fixture)?
+        let key = pg_init(c)?
+        assert key == pg.key && !std.sys.Fs.exists(temp.join("pw")?)?
+        let port = port_number()?
+        let db = std.sys.spawn_io(pg_command(c, port, true), std.sys.SpawnOptions.piped())?
+        defer db.abort()
+        pg_wait(c, mut db, port)?
+        let pidfile = "${c.dir}/data/postmaster.pid"
+        assert (try pg_closed_id(c)) is .Err(_)
+        stop(mut db)?
+        let id = pg_closed_id(c)?
+
+        let port2 = port_number()?
+        let writer = std.sys.spawn_io(pg_command(c, port2, false), std.sys.SpawnOptions.piped())?
+        defer writer.abort()
+        pg_wait(c, mut writer, port2)?
+        let cfg = temp.join("db.json")?
+        private_text(cfg, std.json.encode(PgConfig { user: "postgres", database: "postgres", password: key, port: port2 }))?
+        let setup = app_command(c, trial_executable(c), ["db", "prepare", "--database", "pg:$cfg"])
+        setup.timeout_ns = 15_000_000_000
+        assert std.sys.Process.run_status(setup)?.status == .Code(0)
+        let load = app_command(c, trial_executable(c), ["bench-import", "--database", "pg:$cfg", "--fixture",
+                               fixture, "--roster", temp.join("roster.jsonl")?])
+        load.timeout_ns = 30_000_000_000
+        assert std.sys.Process.run_status(load)?.status == .Code(0)
+        std.sys.Fs.remove(cfg)?
+        pg_finish(c, mut writer)?
+        let bytes = std.sys.Fs.read_regular_bounded_nofollow(setup.program, 134_217_728)?
+        let digest = std.enc.hex_32(std.crypto.sha256(bytes.view_of()))
+        assert (try pg_export(c, pg, "wrong binary")) is .Err(_)
+        assert !std.sys.Fs.exists(pidfile)? && !std.sys.Fs.exists(temp.join("reopen.json")?)?
+        assert pg_closed_id(c)? == id
+        let rows = pg_export(c, pg, digest)?
+        assert rows.count("\"entity\":\"decision\"") == 900 && rows.count("\"entity\":\"match\"") == 100
+        assert !std.sys.Fs.exists(pidfile)? && !std.sys.Fs.exists(temp.join("reopen.json")?)?
+        assert pg_closed_id(c)? == id
+        std.sys.write_text(temp.join("pg.closed")?, "different cluster")?
+        assert (try pg_export(c, pg, digest)) is .Err(_)
+        assert !std.sys.Fs.exists(pidfile)?
+    }
+}

@@ -1,0 +1,151 @@
+namespace db_host
+
+priv fn write_config() -> Config {
+    Config { app: "nightwire", root: "", dir: "", mode: "sqlite", unit: "", first: 0,
+             profile: "micro", size: "quick", offered: 1 }
+}
+
+priv fn reply_action() -> database_benchmark.Action {
+    database_benchmark.Action { id: 1, slot: 0, actor: 22, kind: "reply", target: 1, method: "POST",
+        path: "/stories/42/comments", follow: "/stories/42", value: "Reply 1" }
+}
+
+// The empty string drops the response after receiving a request. Any second
+// request must be a GET of the expected path without the URL fragment.
+priv fn write_responder(ports: std.sync.Channel<u16>, responses: Vec<str>) -> bool
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), .{})?
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    if !(ports.try_send(std.sys.Net.local_port(listener)?) is .Ok) { return false }
+    let end = std.sys.Clock.now() + 3_000_000_000
+    for i in 0..responses.len() {
+        let socket = loop {
+            if std.sys.Clock.now() >= end { return false }
+            if (try std.sys.Net.accept_nonblocking(listener)) is .Ok(fd) { break move fd }
+            std.sys.Clock.sleep(std.time.millis(1))
+        }
+        defer std.sys.Net.close_quiet(move socket)
+        std.sys.Net.set_nonblocking(socket, false)?
+        let data = std.bytes.Bytes.new()
+        if std.sys.Net.recv_upto(socket, mut data, 4096)? == 0 { return false }
+        let text = data.to_str() ?? return false
+        let method = if i == 0 { "POST /stories/42/comments " } else { "GET /stories/42 " }
+        if !text.starts_with(method) { return false }
+        if !responses[i].is_empty() {
+            std.sys.Net.send(socket, "HTTP/1.1 ${responses[i]}")?
+        }
+    }
+    true
+}
+
+priv fn observe_reply(responses: Vec<str>) -> Observation
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
+    let ports = std.sync.Channel.new<u16>(1)
+    defer ports.release()
+    scope {
+        let reply = fork { write_responder(ports, responses) ?? false }
+        let .Ok(port) = ports.recv_timeout(2_000_000_000) else {
+            let _ = std.tasks.Task.join_ok(move reply)
+            fail std.sys.io(.TimedOut, "test listener")
+        }
+        let row = dispatch(write_config(), port, reply_action(), "private-cookie", "proof=private-field",
+                           std.sys.Clock.now(), 60_000_000_000)
+        require(std.tasks.Task.join_ok(move reply), "unexpected request")?
+        move row
+    }
+}
+
+test "B04 a validated write survives a lost or retried follow-up without leaking its request" {
+    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
+        let timing = "X-Bench-Calls: 1\r\nX-Bench-Ns: 250\r\n\r\n"
+        let ack = "303 See Other\r\nLocation: /stories/42#comment-805\r\n$timing"
+        let html = "<h2>Reading as Sol</h2><article class=\"comment\" id=\"comment-805\">\n<h3>Sol</h3> <p>Reply 1</p></article>"
+        let row = observe_reply([ack.clone(), "503 Busy\r\n$timing", "200 OK\r\n$timing$html"])?
+        assert row.post_disposition == "acknowledged" && row.post_status == 303 && row.comment_id == 805
+        assert row.redirected && row.status == 200 && row.follow_status == 200 && row.successful
+        assert row.dispatched_ns <= row.post_started_ns && row.post_started_ns < row.post_finished_ns
+        assert row.post_finished_ns <= row.follow_started_ns && row.follow_started_ns < row.finished_ns
+        assert row.retries == 1 && row.db_calls == 3 && row.db_ns == 750 && row.timing_complete
+        let saved = std.json.encode(row)
+        for private in ["private-cookie", "private-field", "Location", "/stories", "Reply 1", "X-Bench"] {
+            assert !saved.contains(private)
+        }
+        let lost = observe_reply([ack.clone(), ""])?
+        assert lost.post_disposition == "acknowledged" && lost.post_status == 303 && lost.comment_id == 805
+        assert lost.redirected && lost.follow_status == 0 && !lost.successful && !lost.timing_complete
+        let failed = observe_reply([ack.clone(), "503 Busy\r\n$timing", "503 Busy\r\n$timing"])?
+        assert failed.post_status == 303 && failed.follow_status == 503 && failed.retries == 1
+        assert !failed.successful && failed.comment_id == 805
+        for wrong in [html.replace("805", "8050"), html.replace("Reply 1", "Reply 10"),
+                      html.replace("<h3>Sol", "<h3>Mira"), "$html$html"] {
+            let mismatch = observe_reply([ack.clone(), "200 OK\r\n$timing$wrong"])?
+            assert mismatch.post_disposition == "acknowledged" && !mismatch.successful
+        }
+    }
+}
+
+test "B04 no response, rejection, wrong redirect and an expired slot never imply a commit or trigger replay" {
+    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
+        let unknown = observe_reply([""])?
+        assert unknown.post_disposition == "unknown" && unknown.post_status == 0 && !unknown.successful
+        assert unknown.post_started_ns < unknown.post_finished_ns && unknown.follow_started_ns == 0
+        let unavailable = observe_reply(["503 Busy\r\n\r\n"])?
+        assert unavailable.post_disposition == "unacknowledged" && unavailable.post_status == 503
+        assert !unavailable.redirected && unavailable.retries == 0 && unavailable.follow_status == 0
+        for bad in ["7#comment-805", "42#comment-0", "42#comment-0805", "42#comment-805?other"] {
+            let invalid = observe_reply(["303 See Other\r\nLocation: /stories/$bad\r\n\r\n"])?
+            assert invalid.post_disposition == "invalid_redirect" && invalid.post_status == 303
+            assert !invalid.redirected && invalid.follow_started_ns == 0 && invalid.comment_id == 0
+        }
+        let late = dispatch(write_config(), 0, reply_action(), "", "proof=test", std.sys.Clock.now() - 3_000_000_000, 1)
+        assert late.post_disposition == "not_sent" && late.post_started_ns == 0 && late.post_status == 0
+        assert !late.successful && !late.redirected
+    }
+}
+
+test "B04 only POST overlap counts for new races and legacy observations remain readable" {
+    let c = write_config()
+    c.offered = 2
+    let vote = database_benchmark.Action { id: 1, slot: 0, race: 1, actor: 22, target: 42, kind: "vote",
+                       method: "POST", path: "/stories/42/vote", follow: "/stories/42" }
+    let second = vote.clone()
+    second.id = 2
+    let work = database_benchmark.Plan { members: 100, fixture_sha256: "", trace_sha256: "", warmup_sha256: "",
+                       warm: [], actions: [vote, second] }
+    let legacy = std.json.decode<Observation>("""
+      {"id":1,"kind":"vote","due_ns":0,"dispatched_ns":10,"finished_ns":100,"status":200,"retries":0,
+       "successful":true,"db_calls":2,"db_ns":20,"timing_complete":true,"redirected":true}
+    """) ?? fail std.sys.io(.Invalid, "legacy observation")
+    let other = legacy.clone()
+    other.id = 2
+    assert live_report(c, work, 60_000_000_000, 600, [legacy.clone(), other.clone()])?.valid
+    let a = legacy.clone()
+    a.post_disposition = "acknowledged"
+    a.post_status = 303
+    a.post_started_ns = 15
+    a.post_finished_ns = 30
+    a.follow_started_ns = 40
+    a.follow_status = 200
+    assert (try live_report(c, work, 60_000_000_000, 600, [a.clone(), other])) is .Err(_)
+    let b = a.clone()
+    b.id = 2
+    b.post_started_ns = 30
+    b.post_finished_ns = 50
+    b.follow_started_ns = 60
+    let miss = live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])?
+    assert !miss.valid && miss.missed_races == 1 && miss.max_active == 2
+    b.post_started_ns = 29
+    assert live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])?.valid
+    b.comment_id = 801
+    assert (try live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])) is .Err(_)
+    b.comment_id = 0
+    b.post_finished_ns = 70
+    assert (try live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])) is .Err(_)
+    b.post_finished_ns = 50
+    b.follow_status = 503
+    assert (try live_report(c, work, 60_000_000_000, 600, [a.clone(), b.clone()])) is .Err(_)
+    b.follow_status = 200
+    b.post_disposition = "unknown"
+    assert (try live_report(c, work, 60_000_000_000, 600, [a, b])) is .Err(_)
+}

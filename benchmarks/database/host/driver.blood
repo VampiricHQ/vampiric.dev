@@ -11,6 +11,11 @@ priv struct Observation {
     active: u64 = 0, status: u16, retries: u64, successful: bool = false,
     db_calls: u64 = 0, db_ns: u64 = 0, timing_complete: bool = false,
     matched: bool = false, redirected: bool = false,
+    // Empty on reads and legacy controls. The POST's outcome is separate
+    // from the final GET. Neither a lost response nor a 503 proves rollback.
+    post_disposition: str = "", post_status: u16 = 0, comment_id: u64 = 0,
+    post_started_ns: u64 = 0, post_finished_ns: u64 = 0,
+    follow_started_ns: u64 = 0, follow_status: u16 = 0,
 }
 
 @derive(std.Json)
