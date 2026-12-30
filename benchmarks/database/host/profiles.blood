@@ -157,7 +157,8 @@ priv fn inspect_profiles(dir: str, pinned: str) -> u8
             require(hex_value(hash), "invalid snapshot digest")?
             let snapshot = std.sys.Fs.read_text("$dir/$hash.jsonl") ?? fail std.sys.io(.Invalid, "missing snapshot")
             let (independent, normalized) = database_benchmark.reconcile(app, snapshot)?
-            require(normalized == snapshot && independent.reason.is_empty() &&
+            require(independent.reason.is_empty(), "$name ${independent.reason}")?
+            require(normalized == snapshot &&
                     std.json.encode(independent) == std.json.encode(e.records), "record mismatch in $name")?
         }
     }

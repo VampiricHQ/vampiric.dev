@@ -8,6 +8,8 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 ## Live checks
 
+- The [recovery checks](profiles/README.md) compare the first 100 quick actions on all six providers for each application. The driver exercises real HTTP sessions, stops processes with SIGKILL, opens the recovered store and checks each logical record. The durable SQLite path uses [native SQLite](sqlite/README.md). These checks have no performance scores.
+
 - The [Linux trial host](host/README.md#drive-the-imported-workloads) imports the frozen fixtures for all three applications and drives authenticated HTTP requests against embedded Hemocortex, standalone Hemocortex, SQLite or a new PostgreSQL 18 cluster. The app and database share one resource budget. The driver records each scheduled action, including failures, and separate database timings. All results are exploratory.
 
 - The [HTTP runner](smoke/README.md) exercises the three release builds on SQLite, embedded Hemocortex and standalone Hemocortex. An optional PostgreSQL 18 configuration adds three cases. Every case checks saved state across an app restart.
@@ -125,8 +127,8 @@ A valid summary produces 36 paired rule evaluations and exit code 0 regardless o
 
 ## Work still required
 
-The harness tests use in-memory synthetic observations and summaries. The generated HTTP actions specify route and form contracts. Large-scale replay still needs a benchmark-only importer and session provisioning. The public demo sessions isolate visitors, Fangmates restricts decision targets to the three demo characters, and the ordinary invitation list and discovery card do not expose every fixture target. Provision isolated sessions and matching forms for the entire trial roster before attempting these traces. Keep the public demo restrictions intact.
+The three benchmark builders now import public fixtures and provision two sessions per actor. Keep these builds on loopback. The public demos retain their normal visitor isolation and character restrictions. The quick verifier exercises a complete block, with concurrent requests only at the paired arrival. Timed trials need reconciliation across arbitrary overlapping actions on the larger fixture, including incomplete blocks, timeouts and unknown commit outcomes.
 
-Scored trials also require process and cgroup monitoring, observed pilot runs, live provider verification and independent recovery checks. The accounting command and summary validator are independent. The validator cannot confirm that a summary came from raw actions or that its declarations are true.
+Scored trials still need measured pilots, the frozen multi-round schedule, and the same resource accounting for all six builds. In particular, the earlier cgroup controls used Blood's built-in SQLite configuration. Use the full-sync native build for scored SQLite trials. Include each external server and helper in the same service budget as the app. The accounting command and summary validator are independent. The validator cannot confirm that a summary came from raw actions or that its declarations are true.
 
 Each run needs a separate `manifest.json` with the protocol digest, immutable revisions and every field in the protocol's manifest section. Archive raw measurements and failure records without private paths, cookies or secrets. Recalculate successful actions per second at confirmed capacity, then per-action percentiles, CPU time per success, peak memory, disk including logs, failures and retries at common load. Keep database-call timings separate. Report the six paired values, median and range. A matching digest alone cannot establish any of these facts. The offline rule output cannot authorize publication or a release.

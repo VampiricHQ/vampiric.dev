@@ -1,5 +1,7 @@
 # Linux trial host and HTTP controls
 
+For crash recovery on the 100-member fixtures use [the six-provider preflight](../profiles/README.md). Its commands run independently of the resource controls below. The earlier SQLite controls used the standard Blood connector. The preflight loads native SQLite with full synchronization.
+
 This Blood 0.0.24 package exercises resource enforcement and admission timing for the [database study](../README.md). Every reported sample has `exploratory: true`. The one-second controls use private demo records. They cannot be scored against [protocol v3](../protocol.json).
 
 ## Run a disposable case
