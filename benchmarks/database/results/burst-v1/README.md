@@ -50,9 +50,10 @@ cmp "$out/latency.svg" "$archive/latency.svg"
 
 ## Repeat the experiment
 
-For a regular app, use [Nightwire’s local instructions](https://github.com/VampiricHQ/nightwire#run-locally). The experiment needs the [Linux benchmark prerequisites](../../host/README.md). Keep this directory’s absolute path in `burst`. Follow [the earlier build procedure](../seek-v1/#repeat-with-a-local-build) in Bash **through the build of `"$work/standard"`**, stopping before the allocator patch. That pins the app, driver and local packages. The engine source at `d4f8193` is identical to `d329e18`, which added documentation. Continue in the same shell.
+For a regular app, use [Nightwire’s local instructions](https://github.com/VampiricHQ/nightwire#run-locally). The experiment needs the [Linux benchmark prerequisites](../../host/README.md). From `../seek-v1`, follow [the earlier build procedure](../seek-v1/#repeat-with-a-local-build) in Bash **through the build of `"$work/standard"`**, stopping before the allocator patch. That pins the app, driver and local packages. The engine source at `d4f8193` is identical to `d329e18`, which added documentation. Continue in the same shell.
 
 ```sh
+burst="$archive/../burst-v1"
 revision=7ccfb44930301f1f5a12ae958d774cfc13458770
 local_app="$work/nightwire/tmp/local"
 git -C "$work/nightwire" apply --directory=tmp/local --unidiff-zero -p0 "$burst/launcher.patch"
@@ -66,12 +67,23 @@ do
   cp "$file" vendor/engine/
 done
 blood build demo_db.main --release --frozen -o "$work/optimized"
+cd "$work/vampiric.dev/benchmarks/database/host"
 for name in direct-first optimized-first optimized-second direct-repeat
 do
   cp "$work/${name%-*}" "$work/nightwire/tmp/demo_db"
+  status=0
   taskset -c 8 "$work/standard" --trial micro 0 nightwire "$work/nightwire" server scored 1 600 \
-    > "$work/$name.json" 2> "$work/$name.log"
+    > "$work/$name.json" 2> "$work/$name.log" || status=$?
+  printf '%s exit %s\n' "$name" "$status"
 done
 ```
 
-To reproduce the diagnosis alone, use a fresh build from the same starting point before the launcher patch. Replace `TRACE_DESTINATION` in [trace.patch](diagnosis/trace.patch) with an absolute path inside the private working directory. Apply it in place of `launcher.patch`, rebuild only `demo_db.main` with the original engine, and run the same server trial once. The trace is written on shutdown. Keep the resulting files separate from the four timed runs.
+To reproduce the diagnosis alone, use a fresh build from the same starting point before the launcher patch. Replace `TRACE_DESTINATION` in [trace.patch](diagnosis/trace.patch) with an absolute path inside the private working directory. Apply it in place of `launcher.patch` and rebuild only `demo_db.main` at `"$work/nightwire/tmp/demo_db"` with the original engine. Run one trial from the host directory so the driver can read `../protocol.json` and `../inputs.sha256`. An HTTP failure is an expected possible outcome. Keep the trace written on shutdown separate from the timed runs.
+
+```sh
+cd "$work/vampiric.dev/benchmarks/database/host"
+status=0
+taskset -c 8 "$work/standard" --trial micro 0 nightwire "$work/nightwire" server scored 1 600 \
+  > "$work/traced.json" 2> "$work/traced.log" || status=$?
+printf 'diagnosis exit %s\n' "$status"
+```
