@@ -158,7 +158,9 @@ priv fn serve_driver()
 
 priv fn check_driver(pid: u64, group: str, driver_cpu: str)
     needs { std.sys.Fs } fails { std.sys.IoError } {
-    require(cgroup_for(pid)? != group && affinity(pid)? == driver_cpu, "driver placement")?
+    let current = cgroup_for(pid)?
+    let placed = if group == BOX_ROOT { pid == 1 && current == group } else { current != group }
+    require(placed && affinity(pid)? == driver_cpu, "driver placement")?
     for thread in std.sys.Fs.list("/proc/$pid/task")? {
         require(affinity(number(thread.name)?)? == driver_cpu, "driver thread moved")?
     }

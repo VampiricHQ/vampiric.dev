@@ -194,13 +194,15 @@ priv fn check_config(c: Config) fails { std.sys.IoError } {
     require(c.unit.starts_with("db-host-") && c.unit.ends_with(".service") && !c.unit.contains("/"), "transient trial service")?
 }
 
-priv fn supervise(c: Config)
+priv fn supervise(c: Config, container: bool = false)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Random } fails { std.sys.IoError } {
     check_config(c)?
     let b = budget(c.profile, c.first)?
     let pid = std.sys.Process.pid().to_u64()
     let group = cgroup_for(pid)?
-    require(group.ends_with("/${c.unit}"), "unexpected service cgroup")?
+    if container {
+        require(group == BOX_ROOT && field(read("/proc/self/status")?, "PPid:")? == "1", "expected container child")?
+    } else { require(group.ends_with("/${c.unit}"), "unexpected service cgroup")? }
     verify_budget(group, b)?
     let _ = verify_members(group, b.cpus, [pid])?
     // Exclusive creation prevents taking over an existing directory.

@@ -39,6 +39,9 @@ priv fn no_pressure(c: Counters) -> bool {
 // The memory.peak reset applies to subsequent reads on this open descriptor.
 // Opening another file to read the value would include startup and warmup.
 priv fn begin_peak(group: str) -> std.os.Fd needs { std.sys.Fs } fails { std.sys.IoError } {
+    // The Docker exercise reports the lifetime peak, including the driver
+    // and import. Its cgroup filesystem stays read-only.
+    if group == BOX_ROOT { return std.sys.Fs.open("$group/memory.peak", .ReadNonBlockNoFollow)? }
     let fd = std.sys.Fs.open("$group/memory.peak", .ReadWriteNoFollow)?
     errdefer std.sys.Fs.close_quiet(move fd)
     std.sys.Fs.write_all(fd, b"0")?

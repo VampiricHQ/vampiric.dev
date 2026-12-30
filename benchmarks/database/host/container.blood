@@ -1,0 +1,99 @@
+namespace db_host
+
+// With private PID and cgroup namespaces the driver is PID 1 in the root
+// cgroup. Keep these measurements out of Sample, tickets and scored replay.
+priv const BOX_ROOT: str = "/sys/fs/cgroup/"
+
+@derive(std.Json)
+priv struct ContainerCheck {
+    exploratory: bool = true
+    scope: str = "container including driver and import"
+    app: str
+    mode: str
+    budget: Budget
+    cpu_max: str
+    swap_max: str
+    filesystem: str
+    peak_bytes_through_reopen: u64
+    pressure_clear: bool
+    before: Counters
+    after: Counters
+    processes: Started
+    driver: Report
+    records: Option<RecordAudit>
+}
+
+priv fn container_config(args: [str], dir: str) -> Config fails { std.sys.IoError } {
+    require(args.len() == 8, "usage: --container-check APP MODE quick|large burst|minute ROUND ACTIONS FIRST_CPU")?
+    let app = args[1]
+    let mode = args[2]
+    let provider = if mode == "postgres" { "postgresql" } else { mode }
+    require(args[3] == "quick" || args[3] == "large", "unknown container fixture")?
+    require(args[4] == "burst" || args[4] == "minute", "unknown duration")?
+    let c = Config {
+        app: app.clone(), root: "/apps/$app", dir: dir.clone(), mode: mode.clone(),
+        unit: "db-host-docker.service", profile: "standard-vps", first: number(args[7])?,
+        size: if args[3] == "quick" { "quick" } else { "scored" },
+        round: number(args[5])?, offered: number(args[6])?, exercise: args[4] == "burst",
+        native_bin: if native_provider(mode) { "/native/$provider/bin" } else { "" },
+    }
+    check_config(c)?
+    move c
+}
+
+priv fn container_check(args: Vec<str>) -> u8
+    needs { std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.tasks.Tasks }
+    fails { std.sys.IoError } {
+    let group = BOX_ROOT
+    require(std.sys.Process.pid() == 1 && cgroup_for(1)? == group, "expected private Docker namespaces")?
+    let temp = std.r#test.TempDir.new_in("/data", "run")?
+    defer temp.close_quiet()
+    let c = container_config(args.view_of(), temp.join("trial")?)?
+    let b = budget(c.profile, c.first)?
+    verify_budget(group, b)?
+    check_driver(1, group, b.cpus)?
+    require(physical_core(c.first)? != physical_core(c.first + 1)?, "choose two physical cores")?
+    let fs = tool("/usr/bin/stat", ["--file-system", "--format=%T", "--", temp.path()])?
+    check_trial_storage(fs)?
+    let work = database_benchmark.prepare(c.app, c.size, c.round, c.offered, temp.join("fixture.csv")?)?
+    let pg = postgres_trial(c)?
+    let command = std.sys.command(std.sys.Fs.read_link("/proc/self/exe")?)
+    command.args = ["--container-worker", std.json.encode(c)]
+    let child = std.sys.spawn_io(command, std.sys.SpawnOptions.piped())?
+    defer child.abort()
+    let line = startup(mut child, 920_000_000_000)?
+    let info = std.json.decode<Started>(line) ?? fail std.sys.io(.Invalid, "invalid service announcement")
+    require(info.supervisor == child.pid().to_u64(), "unexpected service owner")?
+    check_processes(c.mode, info)?
+    let _ = get(info.port, "/ready", "")?
+    if info.second_port != 0 { let _ = get(info.second_port, "/ready", "")? }
+    check_file(c)?
+    let cookies = load_sessions(temp.join("roster.jsonl")?, c.app, work.members)?
+    let warm = Vec.new<database_benchmark.Screen>()
+    let fields = forms(info.port, c.app, work, cookies, mut warm, info.second_port)?
+    let window = live_window(c, info, work, cookies, fields, move warm, group, b.cpus, b)?
+    let report = window.driver ?? fail std.sys.io(.Invalid, "missing observations")
+    let _ = verify_members(group, b.cpus, members(info), info.postmaster)?
+    child.write_all(b"x")?
+    child.close_stdin()
+    require(child.wait_within(60_000_000_000)? == .Some(.Code(0)), "unclean service shutdown")?
+    require(read("$group/cgroup.procs")? == "1", "live service after shutdown")?
+    check_file(c)?
+    let records: Option<RecordAudit> = match try check_reopened(c, work, report, pg) {
+        .Ok(audit) => .Some(move audit),
+        .Err(err) => { std.sys.Stdio.eprintln("Reopen failed at ${err.path} (${err.kind})"); .None },
+    }
+    bind_views(c, work, records, mut report)
+    verify_budget(group, b)?
+    let high = number(read("$group/memory.peak")?)?
+    let clear = high > 0 && high <= b.memory_bytes && no_pressure(snapshot(group)?)
+    let ok = clear && report.valid && report.state_checked
+    let result = ContainerCheck {
+        app: c.app.clone(), mode: c.mode.clone(), budget: move b, cpu_max: read("$group/cpu.max")?,
+        swap_max: read("$group/memory.swap.max")?, filesystem: fs,
+        peak_bytes_through_reopen: high, pressure_clear: clear, before: window.before, after: window.after,
+        processes: info, driver: move report, records: move records,
+    }
+    std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
+    if ok { 0 } else { 1 }
+}

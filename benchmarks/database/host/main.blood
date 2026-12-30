@@ -296,15 +296,18 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
         }
         return 0
     }
-    if args.len() == 2 && args[0] == "--worker" {
+    if args.len() == 2 && (args[0] == "--worker" || args[0] == "--container-worker") {
         let config = std.json.decode<Config>(args[1]) ?? return 2
-        if (try supervise(config)) is .Err(err) {
+        if (try supervise(config, args[0] == "--container-worker")) is .Err(err) {
             std.sys.Stdio.write_out("REFUSED ${err.path} (${err.kind})\n")?
             return 1
         }
         return 0
     }
-    let result = provide { std.tasks.PoolTasks } { try run(args) }
+    let result = provide { std.tasks.PoolTasks } {
+        if !args.is_empty() && args[0] == "--container-check" { try container_check(args) }
+        else { try run(args) }
+    }
     match result {
         .Ok(status) => status,
         .Err(err) => { std.sys.Stdio.eprintln("Probe failed at ${err.path} (${err.kind})"); 1 },

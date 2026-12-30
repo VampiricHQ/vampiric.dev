@@ -69,6 +69,10 @@ priv fn affinity(pid: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError }
 priv fn verify_budget(group: str, b: Budget) needs { std.sys.Fs } fails { std.sys.IoError } {
     check_limits(b, read("$group/memory.max")?, read("$group/memory.swap.max")?, read("$group/cpu.max")?)?
     require(read("$group/memory.swap.current")? == "0", "swap charged to trial")?
+    if group == BOX_ROOT {
+        require(read("$group/cpuset.cpus.effective")? == b.cpus, "unexpected container CPU set")?
+        return
+    }
     let ancestor = std.path.parent(group) ?? fail std.sys.io(.Invalid, "missing parent cgroup")
     while ancestor != "/sys/fs/cgroup" {
         let cap = read("$ancestor/memory.max")?
@@ -86,8 +90,14 @@ priv fn verify_budget(group: str, b: Budget) needs { std.sys.Fs } fails { std.sy
 
 priv fn verify_members(group: str, cpus: str, pids: [u64], postmaster: u64 = 0) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
     let procs = read("$group/cgroup.procs")?.split("\n")
-    if postmaster == 0 { require(procs.len() == pids.len(), "unexpected process in trial")? }
+    // In the unscored container the driver is PID 1 and shares the limit.
+    // A systemd trial must still contain only its own service processes.
+    let inside = group == BOX_ROOT
+    if postmaster == 0 { require(procs.len() == pids.len() + (if inside { 1u64 } else { 0u64 }), "unexpected process in trial")? }
     let seen = Set.new<u64>()
+    if inside {
+        require(procs.contains("1") && cgroup_for(1)? == group && seen.insert(1), "missing container driver")?
+    }
     for pid in pids {
         require(pid > 0 && seen.insert(pid), "invalid process identity")?
         require(procs.contains("$pid") && cgroup_for(pid)? == group, "untracked app or database")?
