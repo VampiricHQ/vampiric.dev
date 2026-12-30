@@ -1,0 +1,59 @@
+--- a/benchmarks/database/host/live.blood
++++ b/benchmarks/database/host/live.blood
+@@ -11 +11,5 @@
+-priv fn record_timing(page: Reply, mut row: Observation) {
++priv fn record_timing(page: Reply, mut row: Observation) needs { std.sys.Stdio } {
++    if page.status == 503 && page.body == "Service Unavailable" &&
++       page.calls is .None && page.db_ns is .None {
++        std.sys.Stdio.eprintln("HTTP_OFFLOAD_503")
++    }
+@@ -20 +24 @@
+-    needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
++    needs { std.sys.Clock, std.sys.Poll, std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+@@ -75 +79 @@
+-    needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
++    needs { std.sys.Clock, std.sys.Poll, std.sys.Net, std.sys.Stdio } fails { std.sys.IoError } {
+@@ -115 +119 @@
+-                 start: u64, window: u64) -> Observation needs { std.sys.Clock, std.sys.Poll, std.sys.Net } {
++                 start: u64, window: u64) -> Observation needs { std.sys.Clock, std.sys.Poll, std.sys.Net, std.sys.Stdio } {
+@@ -185 +189 @@
+-    needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
++    needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+--- a/benchmarks/database/host/write_tests.blood
++++ b/benchmarks/database/host/write_tests.blood
+@@ -43 +43 @@
+-    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
++    needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks, std.sys.Stdio } fails { std.sys.IoError } {
+@@ -60 +60 @@
+-    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
++    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks, std.sys.Stdio.Capture } {
+@@ -101 +101 @@
+-    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
++    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks, std.sys.Stdio.Capture } {
+--- a/benchmarks/database/host/live_tests.blood
++++ b/benchmarks/database/host/live_tests.blood
+@@ -172,0 +173,21 @@
++test "offload diagnostic requires the exact plain 503 with both timing headers absent" {
++    provide { std.sys.Stdio.Capture } {
++        let row = Observation { id: 1, kind: "feed", due_ns: 0, dispatched_ns: 0, finished_ns: 0, status: 0, retries: 0 }
++        let page = Reply { status: 503, body: "Service Unavailable" }
++        record_timing(page, mut row)
++        page.calls = .Some(0)
++        record_timing(page, mut row)
++        page.calls = .None
++        page.db_ns = .Some(0)
++        record_timing(page, mut row)
++        page.db_ns = .None
++        page.status = 200
++        record_timing(page, mut row)
++        page.status = 503
++        page.body = "unrelated"
++        record_timing(page, mut row)
++        assert std.sys.Stdio.Capture.stderr_text()? == "HTTP_OFFLOAD_503\n"
++        assert std.sys.Stdio.Capture.stdout_text()? == ""
++    }
++}
++
+@@ -174 +195 @@
+-    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
++    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks, std.sys.Stdio.Capture } {
