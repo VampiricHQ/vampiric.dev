@@ -9,7 +9,7 @@ priv fn confirm_reopen(sample: Sample, c: Config, work: database_benchmark.Plan,
     let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
     require(report.successes == 100 && report.retries == 0 && report.errors == 0 &&
             report.observations.len() == 100 && !report.state_checked, "unexpected control results")?
-    let next = 801u64
+    let next = if c.size == "quick" { 801u64 } else { 200_001u64 }
     for i in 0..work.actions.len() {
         let action = work.actions[i]
         if action.method != "POST" { continue }
@@ -57,4 +57,39 @@ priv fn verify_reopen(dir: str) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
         }
     }
     std.sys.Stdio.write_out("Verified 12 reopen controls and 1200 actions, no scores.\n")?
+}
+
+// The first Nightwire export failed despite successful HTTP responses.
+// Retain and verify the failure instead of replacing it with the rerun.
+priv fn verify_large(dir: str) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let host = ""
+    let db = ""
+    let previous = ""
+    for name in ["nightwire-before", "nightwire", "coven", "fangmates"] {
+        let failed = name == "nightwire-before"
+        let app = if failed { "nightwire" } else { name.clone() }
+        let file = "$dir/$name.json"
+        let sample = std.json.decode<Sample>(read(file)?) ?? fail std.sys.io(.Invalid, name)
+        let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+        let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: "server", first: 0,
+                         profile: "small-vps", size: "scored" }
+        let work = database_benchmark.prepare(app, "scored", 1, 100, temp.join("$name.csv")?)?
+        if failed {
+            let audit = sample.records ?? fail std.sys.io(.Invalid, "missing failed audit")
+            require(confirm_control(sample, c, work)? && !audit.matched && audit.expected is .None &&
+                audit.observed is .None && audit.error == "reopen or evidence check failed",
+                "missing Nightwire failure")?
+            host = report.host_sha256.clone()
+            db = report.db_sha256.clone()
+            previous = report.app_sha256.clone()
+            continue
+        }
+        require(report.host_sha256 == host && report.db_sha256 == db && report.app_sha256 != previous,
+                "inconsistent trial executables")?
+        let expected = database_benchmark.first_block_inventory(app, "scored")?
+        confirm_reopen(sample, c, work, expected) ?? fail std.sys.io(.Invalid, "invalid evidence for $name")
+    }
+    std.sys.Stdio.write_out("Verified three large reopen controls and one excluded audit failure, no scores.\n")?
 }

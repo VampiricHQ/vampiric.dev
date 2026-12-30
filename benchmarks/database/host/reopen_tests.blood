@@ -27,3 +27,29 @@ test "B04 archived reopen checks reject a forged inventory and altered POST evid
         assert (try confirm_reopen(sample, c, work, expected)) is .Err(_)
     }
 }
+
+test "B04 large archives preserve the failed export and replay the full Fangmates inventory" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "server", first: 0,
+                         profile: "small-vps", size: "scored" }
+        let failed = std.json.decode<Sample>(read("reopen-large/nightwire-before.json")?) ??
+            fail std.sys.io(.Invalid, "missing failure")
+        let plan = database_benchmark.prepare("nightwire", "scored", 1, 100, temp.join("nightwire.csv")?)?
+        assert confirm_control(failed, c, plan)?
+        assert failed.records is .Some(audit) && !audit.matched && audit.observed is .None
+        let expected = database_benchmark.first_block_inventory("nightwire", "scored")?
+        assert expected.rows == 260_029 && expected.points == 19 && expected.comments == 200_010
+        assert (try confirm_reopen(failed, c, plan, expected)) is .Err(_)
+        c.app = "fangmates"
+        let second = database_benchmark.prepare("fangmates", "scored", 1, 100, temp.join("fangmates.csv")?)?
+        let sample = std.json.decode<Sample>(read("reopen-large/fangmates.json")?) ??
+            fail std.sys.io(.Invalid, "missing archive")
+        let result = database_benchmark.first_block_inventory("fangmates", "scored")?
+        assert result.matches == 10_001 && result.decisions == 240_030
+        confirm_reopen(sample, c, second, result)?
+        assert (try confirm_reopen(sample, c, second, expected)) is .Err(_)
+        assert (try database_benchmark.first_block_inventory("nightwire", "tiny")) is .Err(_)
+    }
+}

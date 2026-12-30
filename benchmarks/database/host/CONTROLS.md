@@ -47,6 +47,33 @@ The [reader](reopen.blood) replays the first quick block from its seed, checks w
 
 To repeat the [live controls](README.md#drive-the-imported-workloads), use `--exercise micro 0` with driver CPU 2 and `quick 1 100` on a compatible topology. The archived build hashes identify the local benchmark binaries. These runs used an active development machine and pre-existing benchmark builds. They carry no performance score or release qualification. The 36 earlier controls and all their exclusions remain separate.
 
+## Large fixture restart checks
+
+We gave the standalone Hemocortex server and each web app one shared CPU core, 1 GiB of memory and no swap. Each trial started with 10,000 members and 250,000 related records. After import and 100 warmup reads the driver scheduled 100 actions over one minute. Each row below describes one run on a shared development machine. A smaller p95 means a shorter wait for the 95th request when the 100 latencies are sorted from shortest to longest.
+
+| Raw report | HTTP successes | p95 | Rows verified after reopen |
+| --- | ---: | ---: | ---: |
+| [Nightwire, first attempt](reopen-large/nightwire-before.json) | 100/100 | 217.42 ms | Export failed, excluded |
+| [Nightwire, fixed export](reopen-large/nightwire.json) | 100/100 | 314.10 ms | 260,029 |
+| [Coven](reopen-large/coven.json) | 100/100 | 229.88 ms | 260,020 |
+| [Fangmates](reopen-large/fangmates.json) | 100/100 | 152.54 ms | 260,031 |
+
+The first Nightwire store could answer every request, but its export query sorted 200,010 comments before applying the page limit. The 100,000-row limit applies before pagination. We reproduced the failure on an untouched 260,000-row fixture. A separate Coven export failed on its 230,000 starting posts. The fixes bound the rows selected by each query while keeping the same read transaction and engine limits. They run after resource sampling. The different timings cannot be attributed to the export changes.
+
+The repeated Nightwire trial recovered 19 distinct votes and 19 points. Both POSTs for the same vote overlapped and returned 303. Their follow-up reads returned 200. Those two actions took 659 and 702 ms. The run's p95 missed the proposed 250 ms threshold. Coven recovered 230,010 posts and 20,010 friendships. Fangmates recovered 240,030 decisions and 10,001 matches. All three runs had zero retries. The driver still cannot prove every read's visibility during overlapping transactions.
+
+Run the offline check from the host directory. It regenerates the scored fixtures and expected records, checks the archived timings and preserves the failed attempt separately.
+
+```sh
+blood run --frozen -- --verify-large reopen-large
+```
+
+For the live experiment use the [trial host](https://github.com/VampiricHQ/vampiric.dev/tree/17afab408f7e2fe868fda5cc140011740fa05929/benchmarks/database/host) and the matching benchmark builds. The driver used logical CPU 8 on a separate physical core. `scored` selects the large fixture only. A single run at 100 actions per minute cannot establish sustained capacity or a comparison between databases.
+
+```sh
+taskset -c 8 "$build/db_host" --trial small-vps 0 "$app" "$root" server scored 1 100
+```
+
 ## Earlier diagnostics
 
 The initial Coven reader joined every post with candidate friendships twice, including a separate feed count. The quick embedded exercise completed 18 of 100 scheduled actions, standalone completed 20 and SQLite completed 31. The revised reader obtains the current member's accepted relationships once, filters posts by authorized IDs and fetches names in a set. In the 512 MiB controls above, all four configurations completed 100 of 100. The differences include query and build changes, and the host load varied. Dividing those counts would not give a throughput multiplier.
