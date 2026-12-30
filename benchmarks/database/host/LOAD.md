@@ -1,5 +1,7 @@
 # Compare one application at a fixed request rate
 
+The [MySQL follow-up](../results/mysql-v1/) uses the [current memory settings](NATIVE.md) on all three apps. It preserves the failures under the previous defaults. Repeat a whole comparison with the same driver before comparing providers.
+
 The [Coven and Fangmates archive](../results/communities-v1/) uses the same limits and a separate set of preflight checks. To capture either app, set `app=coven` or `app=fangmates` below. The log and report names include the app so runs can share one sealed environment.
 
 See [the Nightwire results](../results/writer-v1/) for the six configurations, both memory exclusions and an optional glibc experiment. The experiment sets `MALLOC_ARENA_MAX=1` on **both** embedded services. Use a separate output directory and keep the original reports.

@@ -1,0 +1,68 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "B04 replay MySQL imports on three apps with one profile and 18 recovery checks" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/mysql-v1"
+        let source = exact_text("$dir/pins.json")?
+        assert hash_bytes(source) == "9226c2edd238c8610d7a62dd734f127ed6aa79ef481127c99d77d6032ef225f6"
+        let pins = database_benchmark.campaign_pins(source, checked_inputs(true)?)?
+        let env = load_environment(dir, pins.environment_sha256)?
+        let builds = campaign_builds(dir, pins)?
+        assert builds.len() == 18
+        let verified = 0u64
+        for build in builds {
+            if build.provider != "mysql" { continue }
+            assert measured_mysql_settings(build.version, build.settings)
+            let (count, digest) = match build.app {
+                "nightwire" => (260_174u64, "0b4f7e24997826e67827c383b061160cfaaae8e10c57652bba9606aae24069a0"),
+                "coven" => (260_120u64, "53fec68bf5404fda6d4bc5b84de68232e1e9831d9a2d4e5cd0612e18efd23894"),
+                "fangmates" => (260_186u64, "9ef91f92a0660515f0d979e293620aba901696542c4694ac1ea0f9d0ef1c4e41"),
+                _ => fail std.sys.io(.Invalid, "unknown application"),
+            }
+            let temp = std.r#test.TempDir.new()?
+            defer temp.close_quiet()
+            let file = "${build.app}.json"
+            let raw = exact_text("$dir/$file")?
+            let work = database_benchmark.prepare(build.app, "scored", 1, 600, temp.join("fixture.csv")?)?
+            let row = load_row(raw, file, build, pins.driver_sha256, env, "micro", work)?
+            assert row.sha256 == digest && row.failure.is_empty()
+            let w = row.window ?? fail std.sys.io(.Invalid, "missing application results")
+            assert w.exploratory && w.history_verified && w.reopened_rows == .Some(count)
+            assert w.window_ns == 60_000_000_000 && w.metrics.successes == 600
+            assert w.metrics.errors == 0 && w.metrics.timeouts == 0 && w.metrics.retries == 0
+            assert w.metrics.peak_bytes > 0 && w.metrics.peak_bytes < 536_870_912
+            verified += 1
+        }
+        assert verified == 3
+    }
+}
+
+@timeout(ms: 120_000)
+test "B04 retain the MySQL import failures and exploratory Nightwire checks separately" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/mysql-v1/diagnosis"
+        let samples = exact_text("$dir/samples.csv")?
+        assert hash_bytes(samples) == "d0997e65fe5338fc9ac9a8758046008e238040557446473b5e585ab8ef928e59"
+        for label in ["base-nw", "base-coven", "base-fang", "test64-nw"] {
+            let failure = LoadFailure { failure: "oom" }
+            assert exact_text("$dir/$label.json")? == "${std.json.encode(failure)}\n"
+            let pressure = false
+            for line in samples.split("\n") {
+                if !line.starts_with("$label,") { continue }
+                let fields = line.split(",")
+                assert fields.len() == 7
+                if fields[2] == "bench-import" && number(fields[6])? > 0 { pressure = true }
+            }
+            assert pressure
+        }
+        for (file, pin, count) in [
+            ("quick", "56e8a34032c68324e3dccccb70dc9b61e32bd45ac5638aac489614b80e5d7e9a", 1_129u64),
+            ("no-instrumentation", "5312809e44f169292394be5822c895a686796b657db7b55d6a46d42f36de95c6", 260_174u64),
+        ] {
+            let w = audit_control(exact_text("$dir/$file.json")?, pin)?
+            assert w.failure.is_empty() && w.exploratory && w.history_verified
+            assert w.mode == "mysql" && w.app == "nightwire" && w.reopened_rows == .Some(count)
+        }
+    }
+}
