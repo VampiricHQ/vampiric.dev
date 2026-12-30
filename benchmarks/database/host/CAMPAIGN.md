@@ -1,0 +1,106 @@
+# Reproduce a database campaign
+
+The Blood runner tests the same three Vampiric applications with embedded Hemocortex, standalone Hemocortex, SQLite, PostgreSQL, MySQL and MongoDB. It reserves each measurement before starting it. A verifier reconstructs the pilot search, the order of the six rounds, the application responses, the recovered records and the report from the saved files.
+
+**No complete campaign is published yet.** For measurements available now, see [30 exploratory runs](../results/controls-v1/). To try the apps without a benchmark environment, follow the local guides for [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) and [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally).
+
+## Prepare a new run
+
+Use a quiet, isolated Linux machine, Blood 0.0.24 and a disk-backed private directory. Review the [cgroup and CPU requirements](README.md#run-a-disposable-case) and [protocol v3](../protocol.json). A complete plan has 972 one-minute measurements, or at least 16 hours and 12 minutes before pilots, fresh imports, warmups and recovery. Do not use public traffic.
+
+1. Check the [three-person reference workflows](../README.md) independently. Build the [release binaries and recovery helpers](../profiles/README.md#build-the-applications) for the chosen candidate on clean checkouts. Keep the same application revisions and framework across the six providers. Use a short checkout path for the MySQL socket.
+2. Prepare [native MySQL and MongoDB](NATIVE.md) and [PostgreSQL](README.md) in separate private directories. The batch runner expects `$native/postgresql/bin`, `$native/mysql/bin` and `$native/mongodb/bin`. Keep the accompanying libraries, support files and MongoDB inspection tools. PostgreSQL also needs a matching `psql` in its bin directory or at `/usr/bin/psql`. Match the versions in the disposable preflight images, including patch releases. MongoDB runs a private unauthenticated single-member replica on loopback. Allow no other users or workloads on this host.
+3. Choose the driver and target CPUs from the actual topology. These examples assume CPU 8 and targets 0 and 1 on three different physical cores. Keep the release driver, preflight helper binaries and database servers unchanged. Run from this directory in Bash. Replace the four absolute paths below.
+
+```sh
+set -eo pipefail
+umask 077
+apps=/work/apps
+native=/work/native
+tools=/work/tools
+export TMPDIR=/work/trials
+run=$(mktemp -d "$TMPDIR/campaign.XXXXXXXX")
+mkdir "$run/raw"
+touch "$run/journal.jsonl"
+driver="$tools/db_host"
+blood build db_host.main --release --frozen -o "$driver"
+(cd ../harness && blood run --frozen -- --verify | cmp - ../inputs.sha256)
+(cd ../harness && blood run --frozen -- --pin-template) > "$run/draft.json"
+taskset -c 8 "$driver" --environment 0 > "$run/environment.json"
+"$driver" --profiles "$apps" "$run/preflight" "$tools/init_replica" "$tools/inspect"
+"$driver" --verify-profiles "$run/preflight"
+sha256sum "$driver" "$native/postgresql/bin/postgres" "$native/mysql/bin/mysqld" "$native/mongodb/bin/mongod"
+```
+
+Use the same filesystem for the run directory and `raw/`. Publishing a raw sample uses a hard link to a fully written private file. Keep private diagnostic output outside the run. A failed preflight blocks admission. Preserve the failure and start a fresh run after correcting it.
+
+## Pin inputs before measurement
+
+Fill `draft.json` using the [revision fields](../README.md#record-pilots-and-reproduce-the-run-order). Use the first field printed by `--verify-profiles` for `preflight_sha256` and the executable digest for `driver_sha256`. Both Hemocortex database revisions must identify the same candidate. Leave the environment, builds and artifact hashes blank. Review the generated environment and record actual build flags before sealing.
+
+```sh
+"$driver" --build-template "$run" > "$run/builds.json"
+```
+
+In the generated single-line file, fill only the empty `db_sha256` fields for the three external servers, using the native executable hashes above for each app. Leave the SQLite and embedded fields empty. Preserve field order, compact JSON and the final LF. The host checks all 18 recovery reports and snapshots. It ties each linked database to its application binary and each external service to its executable. It verifies native versions and settings against recovery evidence during the run.
+
+```sh
+"$driver" --seal-pins "$run" > "$run/pins.json"
+sha256sum "$run/pins.json"
+"$driver" --campaign-next "$run"
+```
+
+Keep the pin digest independently. The hashes identify bytes. The association between a source revision and its binary still depends on the build record. Retain compiler flags, the source revisions of vendored packages, container digests and dynamically linked library versions and hashes in the public build notes. Review host isolation and the reference checks separately.
+
+## Run and resume
+
+Each ticket fixes a sequence number, application, profile, provider, phase, round, seed, position, offered count, pins and previous receipt hash. Pilots start at 600 scheduled actions over 60 seconds. Only a valid observed overload can move the upper bound. A memory limit event, uncertain write or missing monitor invalidates the attempt.
+
+```sh
+taskset -c 8 "$driver" --run-windows "$run" "$apps" "$native" 1
+"$driver" --campaign-next "$run"
+taskset -c 8 "$driver" --run-windows "$run" "$apps" "$native" 10000
+```
+
+The last argument caps the number of windows to process. The runner stops at the end of the pilots even if capacity remains in the batch. If the next ticket is still a pilot, continue the batch. Once all 54 cases have a bracket or an explicit failure, save the schedule and record its digest independently before the first measured round.
+
+```sh
+"$driver" --freeze-campaign "$run" > "$run/frozen.json"
+sha256sum "$run/frozen.json"
+taskset -c 8 "$driver" --run-windows "$run" "$apps" "$native" 972
+"$driver" --campaign-next "$run"
+```
+
+A final `null` means there are no tickets left. Check the verdict separately. A partial schedule keeps failed providers' positions vacant. All other providers retain the same rotation. The runner refuses changed schedules, missing evidence during final verification, duplicate receipts and simultaneous batch writers.
+
+### After an interruption
+
+To check a completed prefix before the next pilot, keep its journal hash separately and run `"$driver" --verify-progress "$run" "$JOURNAL_SHA256"`. The verifier checks all raw files, preflight snapshots, tickets and receipts. It refuses an extra pending reservation. It emits no rankings. At the boundary after the last pilot, write the frozen schedule first.
+
+- If a complete raw file exists without its receipt, repeat the batch command. It verifies the saved measurement and appends the receipt without measuring again.
+- If only `raw/N.ticket` exists, inspect the local diagnostic. After confirming the previous process stopped, record the actual cause with `"$driver" --record-failure "$run" interrupted` or another [supported code](../harness/campaign.blood). Repeat the batch command. A failure never replaces an existing sample. Record an unsupported provider the same way before launching it.
+- A truncated journal line stops verification. Preserve the original archive. Recover from the last complete, independently checked journal prefix in a separate copy, then replay the pending raw capture. Do not delete measurements to repeat a slow window.
+- To inspect one window manually, use `--capture-window RUN ABSOLUTE_APP_CHECKOUT [NATIVE_BIN_DIR]` with the pinned CPU and then `--window-receipt RUN`. The latter prints the proposed receipt without advancing. Use the batch command with count 1 to append it under the journal lock.
+
+## Export and verify offline
+
+Keep the final journal digest separately from the evidence, for instance in a signed release record. Use the independently obtained digest on the verifier. From the same host source revision and working directory, with the inputs and preflight archive available, run the following. The output directory must be new. No running database or network is needed.
+
+```sh
+sha256sum "$run/journal.jsonl"
+# Supply the independently recorded digest as JOURNAL_SHA256.
+"$driver" --export-run "$run" "$JOURNAL_SHA256" "$run/report"
+"$driver" --verify-run "$run" "$JOURNAL_SHA256" results | cmp - "$run/report/results.json"
+```
+
+`--export-run` replays the raw evidence once for all three files. The single-file verifier also accepts `manifest` and `csv`. Both commands return success when the evidence can be reproduced, including runs with explicit failures. Check `gate_failure` and each case before interpreting results.
+
+| Output | Contents |
+| --- | --- |
+| `manifest.json` | Inputs, builds, environment, provider settings, schedule digest, ticket and sample hashes, failed attempts and failed cases |
+| `summary.csv` | Each pilot and each trial in order, with raw counters and rates rounded to nine decimal places. Invalid rates stay blank. |
+| `results.json` | Per-action evidence, six-round ranges and exact rates. A fractional value equals `whole + numerator / denominator`. Missing action kinds identify their absent rounds. |
+
+At the confirmed lower load, more successful actions per second is better. At common load, shorter latency, lower CPU time per success and lower peak memory are better. Percentiles include late completions. A late response still costs a timeout even if its contents can be verified. An incomplete history cannot establish an overload. A disputed upper bound or an incomplete case suppresses all 36 comparisons. The [protocol](../protocol.json) sets the strict margins. Publishing a result or changing the framework default requires separate review.
+
+For reproduction, share only reviewed `pins.json`, `builds.json`, `environment.json`, `preflight/`, `journal.jsonl`, `frozen.json`, `raw/`, the three reports and the build notes. Exclude draft files, private diagnostics, temporary staging files, sessions, connection settings and passwords.

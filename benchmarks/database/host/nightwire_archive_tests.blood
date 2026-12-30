@@ -6,7 +6,7 @@ test "B04 Nightwire excludes a failed vote and a failed read while verifying the
         let temp = std.r#test.TempDir.new()?
         defer temp.close_quiet()
         let work = database_benchmark.prepare("nightwire", "scored", 1, 600, temp.join("nightwire.csv")?)?
-        let sample = std.json.decode<Sample>(read("micro-traffic/nightwire-server.json")?) ??
+        let sample = std.json.decode<Sample>(read(archive_fixture("micro-traffic/nightwire-server.json")?)?) ??
             fail std.sys.io(.Invalid, "missing Nightwire traffic")
         let report = sample.driver ?? fail std.sys.io(.Invalid, "missing driver report")
         let audit = sample.records ?? fail std.sys.io(.Invalid, "missing disk inventory")

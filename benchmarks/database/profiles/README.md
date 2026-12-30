@@ -55,6 +55,8 @@ The [model tests](../harness/reconcile_tests.blood) also cover the two allowed m
 
 ## Build the applications
 
+Keep the checkout path short. The MySQL preflight needs room for a temporary subdirectory and a Unix socket within the Linux limit of 107 pathname bytes. The driver checks this before starting the MySQL container.
+
 Use fresh sibling checkouts of the three linked app commits, [Hemocortex](https://github.com/VampiricHQ/hemocortex/tree/f8f626ccfdae1fad93928560555a0b90d45434ef) and this revision of `vampiric.dev`. Set `base` to the absolute path to their parent. Use Blood 0.0.24, native release builds, the SQLite 3 development library and CLI, MariaDB Connector/C 3.x, and the [MongoDB C Driver 2.x](../mongodb/README.md). Keep checkouts clean. All executables and servers in this exercise must be trusted. Never route public traffic to them.
 
 ```sh

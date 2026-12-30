@@ -2,7 +2,7 @@ namespace db_host
 
 priv fn archived_actions(file: str) -> Vec<database_benchmark.ActionStats>
     needs { std.sys.Fs } fails { std.sys.IoError } {
-    let sample = std.json.decode<Sample>(read(file)?) ?? fail std.sys.io(.Invalid, "missing action sample")
+    let sample = std.json.decode<Sample>(read(archive_fixture(file)?)?) ?? fail std.sys.io(.Invalid, "missing action sample")
     let report = sample.driver ?? fail std.sys.io(.Invalid, "missing driver report")
     breakdown(report)?
 }

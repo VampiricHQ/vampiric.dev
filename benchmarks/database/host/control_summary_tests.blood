@@ -20,7 +20,7 @@ test "B05 thirty exploratory windows retain separate cohorts, failures and actio
             for r in group.windows {
                 let a = r.audit
                 assert a.exploratory && evidence.insert(a.evidence_sha256.clone())
-                assert hash_bytes(exact_text(r.file)?) == a.evidence_sha256
+                assert hash_bytes(exact_text(archive_fixture(r.file)?)?) == a.evidence_sha256
                 assert a.metrics.offered == (if i == 0 { 100u64 } else { 600u64 })
                 assert a.reopened_rows.is_some() == a.history_verified
                 if a.failure.is_empty() { assert a.history_verified && a.metrics.errors == 0 }

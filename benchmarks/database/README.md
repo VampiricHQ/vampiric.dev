@@ -8,6 +8,12 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 ## Live checks
 
+- [Run a local example](https://hemocortex.com/) using [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) or [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally). Each README walks through setup on your own machine.
+
+- [Explore 30 archived windows](results/controls-v1/) with 102 action breakdowns. The five exclusions remain visible. For a new study, use [the campaign runner](host/CAMPAIGN.md) to collect raw evidence, resume interrupted work and recompute the report.
+
+- [Replay the first three Nightwire pilots](results/rehearsal-v1/) from clean application builds. All 18 recovery checks passed. The 512 MiB limit excluded both Hemocortex attempts on the version pinned by the apps. SQLite completed its initial offer. These pilots establish no ranking.
+
 - The [recovery checks](profiles/README.md) compare the first 100 quick actions on all six providers for each application. The driver exercises real HTTP sessions, stops processes with SIGKILL, opens the recovered store and checks each logical record. The durable SQLite path uses [native SQLite](sqlite/README.md). These checks have no performance scores.
 
 - The [Linux trial host](host/README.md#drive-the-imported-workloads) imports the frozen fixtures for all three applications and drives authenticated HTTP requests against embedded Hemocortex, standalone Hemocortex, native SQLite, PostgreSQL 18, MySQL 8.4 and MongoDB 8.0. The app and database share one resource budget. The driver records each scheduled action, including failures, and separate database timings. [Response replay](host/VIEWS.md) checks visible content, order and the records left after restart. All results are exploratory.
@@ -98,6 +104,8 @@ Freeze all offers before scoring. Rotate the listed providers left once per roun
 
 ### Record pilots and reproduce the run order
 
+This section describes the offline planner. To capture real trials use the [campaign workflow](host/CAMPAIGN.md) instead. Its journal ties every window to a raw file and a specific position in the plan. The two journal formats are different.
+
 From `harness/`, create a new directory for each run. Start with the actual release builds, environment record and preflight evidence. Keep their bytes alongside the [pins and receipts](harness/run.blood).
 
 ```sh
@@ -179,6 +187,6 @@ A valid summary produces 36 paired rule evaluations and exit code 0 regardless o
 
 The three benchmark builders import public fixtures and provision two sessions per actor. Keep these builds on loopback. The public demos retain their normal visitor isolation and character restrictions. The quick verifier exercises a complete block, with concurrent requests only at the paired arrival. The [timed record check](host/README.md#check-records-after-shutdown) also handles partial blocks, concurrent writes and missing replies on all six configurations. [Large fixture restarts](host/CONTROLS.md#large-fixture-restart-checks) cover one block per application on standalone Hemocortex, including one excluded export failure. The new [read verifier](host/VIEWS.md) separately checks all the observed screens against a permitted transaction order. Failed or ambiguous sessions remain ineligible. Large trials across the complete matrix are still required.
 
-Scored trials still need measured pilots, the frozen multi-round schedule and a pinned configuration for all six builds. The earlier cgroup controls used Blood's built-in SQLite configuration. Timed imports now require the native full-sync build. [MySQL and MongoDB](host/NATIVE.md) now run inside the app's budget. All 18 new controls recovered the expected records. One read failed and that control is excluded. These five-second runs on the quick fixture cannot establish capacity. The accounting command and summary validator are independent. The validator cannot confirm that a summary came from raw actions or that its declarations are true.
+Scored trials still need all measured pilots, a frozen multi-round schedule and an isolated host. The earlier cgroup controls used Blood's built-in SQLite configuration. Timed imports now require the native full-sync build. [MySQL and MongoDB](host/NATIVE.md) run inside the app's budget. All 18 of those controls recovered the expected records. One read failed and that control is excluded. These five-second runs on the quick fixture cannot establish capacity.
 
-Each run needs a separate `manifest.json` with the protocol digest, immutable revisions and every field in the protocol's manifest section. Archive raw measurements and failure records without private paths, cookies or secrets. Recalculate successful actions per second at confirmed capacity, then per-action percentiles, CPU time per success, peak memory, disk including logs, failures and retries at common load. Keep database-call timings separate. Report the six paired values, median and range. A matching digest alone cannot establish any of these facts. The offline rule output cannot authorize publication or a release.
+The [campaign exporter](host/CAMPAIGN.md#export-and-verify-offline) replays every saved window before writing `manifest.json`, `summary.csv` and `results.json`. The standalone `--score` command only evaluates the consistency of a normalized summary. Verify build provenance, the reference workflows and host isolation separately before using any report for a release decision.

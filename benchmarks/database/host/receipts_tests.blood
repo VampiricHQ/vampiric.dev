@@ -39,6 +39,7 @@ test "B05 failure-only run retains every slot, binds the journal and verifies ev
         private_text("$dir/journal.jsonl", ledger)?
         let run = open_campaign(dir)?
         assert (try verify_receipts(dir, run)) is .Err(_)
+        verify_receipts(dir, run, true)?
         let file = lock_journal(dir)?
         defer std.sys.Fs.close_quiet(move file)
         if (try lock_journal(dir)) is .Ok(other) {
@@ -61,6 +62,10 @@ test "B05 failure-only run retains every slot, binds the journal and verifies ev
             ledger.push("${std.json.encode(r)}\n")
             run.journal_sha256 = hash_bytes(ledger)
             run.state = database_benchmark.run_state(source, inputs, ledger)?
+            if n == 2 {
+                verify_receipts(dir, run, true)?
+                assert (try verify_receipts(dir, run)) is .Err(_)
+            }
         }
         assert run.state.finished && run.state.next.is_none()
         assert exact_text("$dir/journal.jsonl")? == ledger

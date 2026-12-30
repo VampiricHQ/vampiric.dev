@@ -1,5 +1,13 @@
 namespace db_host
 
+// Blood runs tests for both packages from the invoking directory.
+// Keep public archive names independent of the package that invoked us.
+priv fn archive_fixture(relative: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    if std.sys.Fs.exists("host/package.blood")? { return "host/$relative" }
+    if std.sys.Fs.exists("../host/package.blood")? { return "../host/$relative" }
+    relative.clone()
+}
+
 @derive(std.Json)
 priv struct ControlWindow {
     file: str, audit: WindowAudit,
@@ -19,7 +27,8 @@ priv struct ControlSummary {
 
 // The published archive digest covers each name, LF and the exact file
 // bytes in the original verifier's order. Do not trim a trailing LF.
-priv fn control_source(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn control_source(relative: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = archive_fixture(relative)?
     let info = std.sys.Fs.lstat(path)?
     require(info.kind == .File && info.len > 0 && info.len <= 1_048_576, "unexpected control file")?
     let source = exact_text(path)?

@@ -4,7 +4,8 @@ priv fn campaign_option(name: str) -> bool {
     match name {
         "--audit-window" | "--environment" | "--build-template" | "--seal-pins" |
         "--campaign-next" | "--freeze-campaign" | "--capture-window" | "--record-failure" |
-        "--window-receipt" | "--verify-run" | "--export-run" | "--audit-controls" | "--run-windows" => true,
+        "--window-receipt" | "--verify-progress" | "--verify-run" | "--export-run" |
+        "--audit-controls" | "--run-windows" => true,
         _ => false,
     }
 }
@@ -13,6 +14,13 @@ priv fn campaign_cli(args: Vec<str>) -> u8
     needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock,
             std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
     let op = args[0]
+    if op == "--verify-progress" {
+        if args.len() != 3 || !hex_value(args[2]) { return 2 }
+        let run = open_campaign(args[1], args[2])?
+        verify_receipts(args[1], run, true)?
+        std.sys.Stdio.write_out("Verified ${run.state.receipts.len()} journal entries. No scores.\n")?
+        return 0
+    }
     if op == "--run-windows" {
         if args.len() != 5 { return 2 }
         run_windows(args[1], args[2], args[3], number(args[4])?)?
@@ -67,6 +75,7 @@ priv fn campaign_cli(args: Vec<str>) -> u8
     if op == "--freeze-campaign" {
         let run = open_campaign(dir)?
         require(!run.state.schedule.is_empty(), "unfinished pilots")?
+        replay_archive(dir, run)?
         std.sys.Stdio.write_out(run.state.schedule)?
         return 0
     }

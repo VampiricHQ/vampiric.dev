@@ -1,0 +1,1 @@
+{"started_utc":"2026-12-30T06:33:58Z","build_flags":"--release --frozen","first_cpu":0,"swap_bytes":0,"host":{"cpu_model":"AMD Ryzen AI 9 HX 370 w/ Radeon 890M","online_cpus":"0-23","core_ids":["0/12","0/0","0/1"],"driver_cpu":"8","total_ram":"82121208 kB","kernel":"7.3.8-4-omarchy","filesystem":"btrfs"}}

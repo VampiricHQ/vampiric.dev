@@ -1,0 +1,28 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "B05 replay the public rehearsal with two exclusions, a live SQLite pilot and no ranking" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/rehearsal-v1"
+        let sha = "34f88a362c38c1c168d1cae0f3caef93419fffa2d4c8df03771b80e7b45fb03c"
+        let run = open_campaign(dir, sha)?
+        verify_receipts(dir, run, true)?
+        assert (try verify_receipts(dir, run)) is .Err(e) && e.path == "unfinished campaign"
+        assert run.state.pilot_count == 3 && !run.state.finished && run.state.schedule.is_empty()
+        let rows = run.state.receipts
+        assert rows[0].failure == "oom" && rows[0].metrics.is_none()
+        assert rows[1].failure == "memory-limit" && rows[1].metrics.is_none()
+        let raw = std.json.decode<Captured>(exact_text("$dir/raw/2.json")?)?
+        let sample = raw.sample ?? fail std.sys.io(.Invalid, "missing excluded sample")
+        let d = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+        assert d.successes == 577 && d.errors == 23 && !d.state_checked
+        assert sample.peak_bytes == 536_870_912 && !sample.memory_events_clear
+        let m = rows[2].metrics ?? fail std.sys.io(.Invalid, "missing control metrics")
+        assert m.successes == 600 && m.errors == 0 && m.p95_ns == 22_814_199
+        assert m.actions.len() == 3 && m.peak_bytes == 43_606_016
+        let t = run.state.next ?? fail std.sys.io(.Invalid, "missing next pilot")
+        assert t.sequence == 4 && t.provider == "sqlite" && t.offered == 1200 && t.kind == "pilot"
+        assert (try raw_receipt(dir, run, t)) is .Err(_)
+        assert (try open_campaign(dir, hash_bytes("unverified"))) is .Err(_)
+    }
+}
