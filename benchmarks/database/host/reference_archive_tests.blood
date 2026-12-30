@@ -48,6 +48,9 @@ test "B04 reference builds bind the candidate and every recovery executable to t
         write_reference_fixture(dir, pins, rows)?
         let digest = reference_digest(dir, pins, rows)?
         assert hex_value(digest) && digest != pins.preflight_sha256
+        assert reference_digest(dir, pins, rows, hash_bytes("replica"))? == digest
+        assert (try reference_digest(dir, pins, rows, hash_bytes("other helper"))) is .Err(e) &&
+                e.path == "reference replica helper mismatch"
         let file = "$dir/reference/builds.json"
         let source = exact_text(file)?
         let data = std.json.decode<ReferenceBuilds>(source)?

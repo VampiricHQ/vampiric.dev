@@ -30,12 +30,22 @@ driver="$tools/db_host"
 blood build db_host.main --release --frozen -o "$driver"
 (cd ../harness && blood run --frozen -- --verify | cmp - ../inputs.sha256)
 (cd ../harness && blood run --frozen -- --pin-template) > "$run/draft.json"
-taskset -c 8 "$driver" --environment 0 > "$run/environment.json"
+taskset -c 8 "$driver" --environment 0 "$native" > "$run/environment.json"
 ```
+
+The environment records CPU placement, filesystem and nine executable hashes. Use the same native root for every batch. The driver records program names without local paths.
+
+| Provider | Server | Required helpers |
+| --- | --- | --- |
+| PostgreSQL | `postgres` | `initdb`, `pg_controldata`, `psql` |
+| MySQL | `mysqld` | `mysql` |
+| MongoDB | `mongod` | `init_replica`, `inspect` |
+
+The PostgreSQL client falls back to `/usr/bin/psql` when absent from the native bin directory. A relocated bin directory is fine. Install regular executable files under it. These checks inspect the files and their execute bits. Mount options, permissions for the service user and shared libraries still need a working host. The one-argument `--environment 0` command only prints host metadata. Older host-only archives remain readable for offline verification. New measurements require the full inventory.
 
 ### Check the three-member fixtures first
 
-In the same shell, set `candidate` to the absolute path of a clean Hemocortex checkout at the revision selected by all three app locks. Build the [journey runner](https://github.com/VampiricHQ/hemocortex/tree/main/bench/journeys) at `$tools/journeys` with the matching engine and browser dependencies. Build the interactive versions as well as the benchmark binaries in step 1. Use the same release builds throughout. Keep the replica helper in `$tools`.
+In the same shell, set `candidate` to the absolute path of a clean Hemocortex checkout at the revision selected by all three app locks. Build the [journey runner](https://github.com/VampiricHQ/hemocortex/tree/main/bench/journeys) at `$tools/journeys` with the matching engine and browser dependencies. Build the interactive versions as well as the benchmark binaries in step 1. Use the same release builds throughout. Use the recorded MongoDB helpers for the browser and recovery checks.
 
 ```sh
 for app in nightwire coven fangmates; do
@@ -51,13 +61,13 @@ for app in nightwire coven fangmates; do
 done
 export BLOOD_NO_VERDICT_CACHE=1
 ref="$run/reference"
-"$driver" --reference-builds "$apps" "$tools/journeys" "$tools/init_replica" "$candidate" > "$ref/builds.json"
-"$tools/journeys" --matrix "$apps" "$tools/init_replica" > "$ref/matrix.csv"
-"$tools/journeys" --pairs "$apps" "$tools/init_replica" > "$ref/pairs.csv"
+"$driver" --reference-builds "$apps" "$tools/journeys" "$native/mongodb/bin/init_replica" "$candidate" > "$ref/builds.json"
+"$tools/journeys" --matrix "$apps" "$native/mongodb/bin/init_replica" > "$ref/matrix.csv"
+"$tools/journeys" --pairs "$apps" "$native/mongodb/bin/init_replica" > "$ref/pairs.csv"
 for app in nightwire coven fangmates; do
   "$tools/journeys" "$app" "$apps/$app" embedded - --workers
 done > "$ref/workers.csv"
-"$driver" --reference-builds "$apps" "$tools/journeys" "$tools/init_replica" "$candidate" | cmp - "$ref/builds.json"
+"$driver" --reference-builds "$apps" "$tools/journeys" "$native/mongodb/bin/init_replica" "$candidate" | cmp - "$ref/builds.json"
 ```
 
 The build record includes the five native F03 verdicts, app commits, locks and executable digests. The runner uses disposable clones for worker instrumentation. Preserve stdout in the exact order above. The verifier expects 18 keyboard and touch journeys, six simultaneous-like checks and three second-worker checks. Its [accepted reference versions](reference_receipts.blood) apply to these fixtures only. Keep stderr private. The digests establish integrity after sealing. Retain build records to show how each binary was produced.
@@ -65,7 +75,7 @@ The build record includes the five native F03 verdicts, app commits, locks and e
 Run the 100-action recovery checks next.
 
 ```sh
-"$driver" --profiles "$apps" "$run/preflight" "$tools/init_replica" "$tools/inspect"
+"$driver" --profiles "$apps" "$run/preflight" "$native/mongodb/bin/init_replica" "$native/mongodb/bin/inspect"
 "$driver" --verify-profiles "$run/preflight"
 sha256sum "$driver" "$native/postgresql/bin/postgres" "$native/mysql/bin/mysqld" "$native/mongodb/bin/mongod"
 ```
@@ -82,7 +92,7 @@ Fill `draft.json` using the [revision fields](../README.md#record-pilots-and-rep
 "$driver" --build-template "$run" > "$run/builds.json"
 ```
 
-In the generated single-line file, fill only the empty `db_sha256` fields for the three external servers, using the native executable hashes above for each app. Leave the SQLite and embedded fields empty. Preserve field order, compact JSON and the final LF. The host checks all 18 recovery reports and snapshots. It ties each linked database to its application binary and each external service to its executable. It verifies native versions and settings against recovery evidence during the run.
+The template now fills in the three native server digests for each app from the recorded environment. Leave the file as generated. Sealing rejects a mismatch between the browser and native replica helpers. The host checks all 18 recovery reports and snapshots. It ties each linked database to its application binary and each external service to its executable. It verifies native versions and settings against recovery evidence during the run.
 
 ```sh
 "$driver" --seal-pins "$run" > "$run/pins.json"
@@ -93,7 +103,7 @@ taskset -c 8 "$driver" --check-campaign "$run" "$apps" "$native"
 
 Keep the pin digest independently. In the sealed pins, `preflight_sha256` hashes six LF-terminated lines. They contain `reference-v1`, the quick recovery digest, then the SHA-256 digests of the reference files `builds.json`, `matrix.csv`, `pairs.csv` and `workers.csv` in order. Older archives with only the recovery digest support `--verify-progress` and `--campaign-next`. They cannot accept new samples or produce a final report.
 
-`--check-campaign` verifies the driver, clean source revisions, dependency pins and remaining application and server executables without reserving a trial. The batch runner repeats these checks before each batch’s first fresh reservation. Review host isolation separately. Retain compiler flags, the source revisions of vendored packages, container digests and dynamically linked library versions and hashes in the public build notes.
+`--check-campaign` verifies the host, driver, clean source revisions, dependency pins and the executables needed by the remaining cases without reserving a trial. The batch runner repeats these checks before its first fresh reservation. Each capture checks the selected app, server and helpers before reserving its ticket and again before accepting the result. Review host isolation separately. Retain compiler flags, the source revisions of vendored packages, container digests and dynamically linked library versions and hashes in the public build notes.
 
 ## Run and resume
 
@@ -148,4 +158,4 @@ At the confirmed lower load, more successful actions per second is better. At co
 
 The `performance_review` in `results.json` stays `unscored` when evidence is incomplete or invalid. A valid run reports `passed` only for 36 wins. Otherwise `below-target` lists the missed criteria by comparison and round. Each value is an observed count of successes in 60 seconds at the confirmed lower load, a common-load p95 in nanoseconds or a common-load peak in bytes. Every round requires over 5% more successes and over 5% less latency and memory. An exact 5% improvement misses the threshold. The review cannot change a framework default.
 
-For reproduction, share only reviewed `pins.json`, `builds.json`, `environment.json`, `reference/`, `preflight/`, `journal.jsonl`, `frozen.json`, `raw/`, the three reports and the build notes. Exclude draft files, private diagnostics, temporary staging files, sessions, connection settings and passwords.
+For an independently verifiable copy, use the [public bundle commands](BUNDLE.md). They regenerate all three report files and check the evidence on disk. For reproduction, share only reviewed `pins.json`, `builds.json`, `environment.json`, `reference/`, `preflight/`, `journal.jsonl`, `frozen.json`, `raw/`, the three reports and the build notes. Exclude draft files, private diagnostics, temporary staging files, sessions, connection settings and passwords.

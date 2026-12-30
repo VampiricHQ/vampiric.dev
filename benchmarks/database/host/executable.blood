@@ -1,0 +1,12 @@
+namespace db_host
+
+// Inspect the file without launching it. Permit relocated bin directories
+// but reject a final symlink, as binary_digest opens with no-follow.
+// The POSIX execute mask (0111) cannot establish mount or ACL permissions.
+priv fn checked_executable(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let before = std.sys.Fs.lstat(path)?
+    require(before.kind == .File && (before.mode & 73) != 0, "expected executable file")?
+    let digest = binary_digest(path)?
+    require(std.sys.Fs.lstat(path)? == before, "executable changed during inspection")?
+    move digest
+}

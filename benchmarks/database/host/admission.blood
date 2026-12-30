@@ -43,26 +43,29 @@ priv fn pending_builds(run: Campaign) -> Vec<CampaignBuild> fails { std.sys.IoEr
 
 // Validate paths and bytes before any new reservation. No startup, socket
 // access or writes. capture still checks the selected build on every ticket.
-priv fn check_campaign_builds(builds: [CampaignBuild], apps: str, native: str)
+priv fn check_campaign_builds(builds: [CampaignBuild], apps: str, native: str, tools: [NativeTool])
     needs { std.sys.Fs } fails { std.sys.IoError } {
     require(apps.starts_with("/") && native.starts_with("/"), "absolute roots required")?
+    check_tool_list(tools)?
     for b in builds {
         let c = Config { root: "$apps/${b.app}", app: b.app.clone(), mode: window_mode(b.provider)?,
             native_bin: if docker_preflight(b.provider) { "$native/${b.provider}/bin" } else { "" },
             size: "scored", dir: "", unit: "", first: 0, profile: "" }
-        if (try check_build(c, b)) is .Err(e) {
+        if (try check_build(c, b, tools)) is .Err(e) {
             fail std.sys.io(e.kind, "${b.app}/${b.provider} ${e.path}")
         }
     }
 }
 
 priv fn check_campaign(run: Campaign, apps: str, native: str) -> u64
-    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    needs { std.sys.Fs, std.sys.Env, std.sys.Process } fails { std.sys.IoError } {
     require(run.reference_verified, "missing reference journeys")?
     let pins = run.state.pins
     require(executable_digest(std.sys.Process.pid().to_u64())? == pins.driver_sha256, "changed driver")?
     let builds = pending_builds(run)?
-    check_campaign_builds(builds, apps, native)?
+    check_campaign_builds(builds, apps, native, run.tools)?
+    require(std.json.encode(environment(run.environment.first_cpu)?.host) == std.json.encode(run.environment.host),
+            "host changed")?
     for a in pins.app_revisions {
         if !builds.any(|b: CampaignBuild| b.app == a.app) { continue }
         let root = "$apps/${a.app}"

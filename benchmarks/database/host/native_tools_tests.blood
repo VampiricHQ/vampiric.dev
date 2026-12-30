@@ -1,0 +1,88 @@
+namespace db_host
+
+priv fn mock_native_environment(env: CampaignEnvironment, builds: [CampaignBuild]) -> NativeEnvironment {
+    let tools = Vec.new<NativeTool>()
+    for (provider, program) in native_layout() {
+        let sha256 = if program == "init_replica" { hash_bytes("replica") } else { hash_bytes(program) }
+        if program == server_program(provider) {
+            for b in builds {
+                if b.provider == provider {
+                    sha256 = b.db_sha256.clone()
+                    break
+                }
+            }
+        }
+        tools.push(.{ provider: provider.clone(), program: program.clone(), sha256 })
+    }
+    NativeEnvironment { environment: env.clone(), tools }
+}
+
+test "B04 admission and capture both detect replaced tools without launching them" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("case")?
+        let run = admission_fixture(dir)?
+        run.reference_verified = true
+        run.state.pins.driver_sha256 = executable_digest(std.sys.Process.pid().to_u64())?
+        let native = "$dir/native"
+        std.sys.Fs.create_dir_mode("$dir/raw", 448)?
+        check_campaign_builds(run.builds, dir, native, run.tools)?
+        for tool in run.tools {
+            if tool.program == server_program(tool.provider) { continue }
+            let name = tool.program
+            let provider = tool.provider
+            let bin = "$native/$provider/bin"
+            let path = "$bin/$name"
+            std.sys.write_text(path, "replacement")?
+            assert (try check_campaign(run, dir, native)) is .Err(e) && e.path == "nightwire/$provider changed $name"
+            let ticket = excluded_pilot("nightwire", "micro", provider, "interrupted").ticket
+            let c = assigned(ticket, 0)?
+            c.native_bin = bin.clone()
+            c.root = "$dir/nightwire"
+            c.dir = "$dir/trial"
+            c.unit = "db-host-test.service"
+            assert (try check_binaries(c, campaign_build(run, ticket)?, run)) is .Err(e) && e.path == "changed $name"
+            std.sys.write_text(path, name)?
+        }
+        let path = "$native/mysql/bin/mysql"
+        std.sys.Fs.remove(path)?
+        private_text(path, "mysql")?
+        assert (try check_campaign(run, dir, native)) is .Err(e) &&
+                e.path == "nightwire/mysql unavailable mysql/mysql"
+        assert std.sys.Fs.list_lossless("$dir/raw")?.entries.is_empty()
+    }
+}
+
+test "B04 validates the tool inventory offline and keeps installation paths private" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("case")?
+        let run = admission_fixture(dir)?
+        let data = NativeEnvironment { tools: run.tools.clone(), environment: mock_environment() }
+        let source = "${std.json.encode(data)}\n"
+        assert !source.contains(dir) && data.tools.len() == 9
+        let path = "$dir/environment.json"
+        private_text(path, source)?
+        let pg = "$dir/native/postgresql/bin"
+        assert native_path(pg, "psql")? == "$pg/psql"
+        std.sys.Fs.remove("$pg/psql")?
+        assert native_path(pg, "psql")? == "/usr/bin/psql"
+        let (_, tools) = load_inventory(dir, hash_bytes(source))?
+        match_native_builds(tools, run.builds)?
+        let wrong = tools.clone()
+        wrong[0].sha256 = hash_bytes("different database")
+        assert (try match_native_builds(wrong, run.builds)) is .Err(e) && e.path == "server differs from environment"
+        wrong[0] = wrong[1].clone()
+        assert (try check_tool_list(wrong)) is .Err(_)
+        let bad = source.replace("initdb", "pg_controldata")
+        std.sys.write_text(path, bad)?
+        assert (try load_inventory(dir, hash_bytes(source))) is .Err(_)
+        assert (try load_inventory(dir, hash_bytes(bad))) is .Err(_)
+        data.tools.truncate(8)
+        let short = "${std.json.encode(data)}\n"
+        std.sys.write_text(path, short)?
+        assert (try load_inventory(dir, hash_bytes(short))) is .Err(_)
+    }
+}

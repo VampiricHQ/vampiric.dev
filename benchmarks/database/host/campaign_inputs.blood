@@ -106,7 +106,7 @@ priv fn campaign_builds(dir: str, pins: database_benchmark.RunPins) -> Vec<Campa
 
 // Legacy Quick-only archives can still be replayed for diagnosis. They
 // cannot authorize a new window or produce an adoption report.
-priv fn load_campaign_builds(dir: str, pins: database_benchmark.RunPins) -> (Vec<CampaignBuild>, bool)
+priv fn load_campaign_builds(dir: str, pins: database_benchmark.RunPins, replica: str = "") -> (Vec<CampaignBuild>, bool)
     needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     let bytes = std.sys.Fs.read_text("$dir/builds.json") ?? fail std.sys.io(.Invalid, "missing builds.json")
     let builds = std.json.decode<Vec<CampaignBuild>>(bytes) ?? fail std.sys.io(.Invalid, "invalid builds.json")
@@ -128,7 +128,7 @@ priv fn load_campaign_builds(dir: str, pins: database_benchmark.RunPins) -> (Vec
     }
     let combined = pins.preflight_sha256 != quick.preflight_sha256
     if combined {
-        require(reference_digest(dir, quick, builds)? == pins.preflight_sha256, "changed preflight archive")?
+        require(reference_digest(dir, quick, builds, replica)? == pins.preflight_sha256, "changed preflight archive")?
     }
     (move builds, combined)
 }

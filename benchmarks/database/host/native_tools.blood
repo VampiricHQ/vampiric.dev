@@ -1,0 +1,90 @@
+namespace db_host
+
+// Archive portable names and digests only. No checkout or installation paths.
+@derive(std.Json)
+priv struct NativeTool { provider: str, program: str, sha256: str }
+
+@derive(std.Json)
+priv struct NativeEnvironment { environment: CampaignEnvironment, tools: Vec<NativeTool> }
+
+priv fn native_layout() -> Vec<(str, str)> {
+    [
+        ("postgresql", "postgres"), ("postgresql", "initdb"),
+        ("postgresql", "pg_controldata"), ("postgresql", "psql"),
+        ("mysql", "mysqld"), ("mysql", "mysql"),
+        ("mongodb", "mongod"), ("mongodb", "init_replica"), ("mongodb", "inspect"),
+    ]
+}
+
+priv fn server_program(provider: str) -> str {
+    match provider {
+        "postgresql" => "postgres", "mysql" => "mysqld", "mongodb" => "mongod", _ => "",
+    }
+}
+
+priv fn native_path(bin: str, program: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = "$bin/$program"
+    if program == "psql" && !std.sys.Fs.exists(path)? { return "/usr/bin/psql" }
+    move path
+}
+
+priv fn native_digest(bin: str, provider: str, program: str) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = native_path(bin, program)?
+    match try checked_executable(path) {
+        .Ok(digest) => digest,
+        .Err(e) => fail std.sys.io(e.kind, "unavailable $provider/$program"),
+    }
+}
+
+priv fn collect_tools(root: str) -> Vec<NativeTool> needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(root.starts_with("/"), "absolute native root required")?
+    let tools = Vec.new<NativeTool>()
+    for (provider, program) in native_layout() {
+        let sha256 = native_digest("$root/$provider/bin", provider, program)?
+        tools.push(.{ provider: provider.clone(), program: program.clone(), sha256 })
+    }
+    move tools
+}
+
+priv fn check_tool_list(tools: [NativeTool]) fails { std.sys.IoError } {
+    let layout = native_layout()
+    require(tools.len() == layout.len(), "incomplete native tool list")?
+    for i in 0..layout.len() {
+        let (provider, name) = layout[i]
+        require(tools[i].provider == provider && tools[i].program == name && hex_value(tools[i].sha256),
+                "invalid native tool list")?
+    }
+}
+
+priv fn tool_pin(tools: [NativeTool], provider: str, name: str) -> str fails { std.sys.IoError } {
+    for tool in tools {
+        if tool.provider == provider && tool.program == name { return tool.sha256.clone() }
+    }
+    fail std.sys.io(.Invalid, "missing $provider/$name pin")
+}
+
+priv fn match_native_builds(tools: [NativeTool], builds: [CampaignBuild]) fails { std.sys.IoError } {
+    check_tool_list(tools)?
+    for b in builds {
+        if !docker_preflight(b.provider) { continue }
+        let digest = tool_pin(tools, b.provider, server_program(b.provider))?
+        require(b.db_sha256 == digest, "server differs from environment")?
+    }
+}
+
+// Called both before a batch and immediately before a manual or batch ticket.
+// Only the selected provider must still be installed after other cases retire.
+priv fn check_installed_tools(bin: str, build: CampaignBuild, tools: [NativeTool])
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    check_tool_list(tools)?
+    for tool in tools {
+        if tool.provider != build.provider { continue }
+        let got = native_digest(bin, tool.provider, tool.program)?
+        if tool.program == server_program(build.provider) {
+            require(got == build.db_sha256 && got == tool.sha256, "changed database")?
+        } else {
+            require(got == tool.sha256, "changed ${tool.program}")?
+        }
+    }
+}

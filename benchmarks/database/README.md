@@ -22,7 +22,7 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Replay the MySQL memory investigation](results/mysql-v1/). All three apps completed 600 actions each on 512 MiB with Performance Schema disabled. The original out-of-memory attempts remain in the archive. These separate runs cannot be used to rank databases.
 
-- [Explore 30 archived windows](results/controls-v1/) with 102 action breakdowns. The five exclusions remain visible. For a new study, use [the campaign runner](host/CAMPAIGN.md) to collect raw evidence, resume interrupted work and recompute the report.
+- [Explore 30 archived windows](results/controls-v1/) with 102 action breakdowns. The five exclusions remain visible. For a new study, use [the campaign runner](host/CAMPAIGN.md) to record database tools and resume interrupted work. [Package the evidence](host/BUNDLE.md) to reproduce all three reports offline.
 
 - [Compare six Nightwire configurations at 512 MiB](results/writer-v1/). Hemocortex Server, SQLite, PostgreSQL and MongoDB completed 600 actions and verified all 260,174 records. Embedded Hemocortex and MySQL hit the limit. The archive includes a separate allocator experiment and all 18 small recovery checks. [Run the same fixed load](host/LOAD.md) locally.
 

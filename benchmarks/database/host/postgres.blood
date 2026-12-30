@@ -131,8 +131,7 @@ priv fn pg_readback(text: str, data: str, port: u16, readonly: bool) -> (str, st
 priv fn pg_inspect(c: Config, port: u16, key: str, readonly: bool) -> (str, str)
     needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let passfile = "${pg_parent(c)?}/inspect.pgpass"
-    let client = "${c.native_bin}/psql"
-    let cmd = std.sys.command(if std.sys.Fs.exists(client)? { client.clone() } else { "/usr/bin/psql" })
+    let cmd = std.sys.command(native_path(c.native_bin, "psql")?)
     cmd.env = pg_env(c, ["PGPASSFILE=$passfile", "LC_ALL=C"])?
     let query = "SELECT current_setting('server_version_num'), current_setting('fsync'), current_setting('synchronous_commit'), current_setting('full_page_writes'), current_setting('transaction_isolation'); SELECT current_setting('data_checksums'), current_setting('transaction_read_only'), pg_is_in_recovery(), host(inet_server_addr()), inet_server_port(), current_setting('data_directory');"
     cmd.args = ["-XAtw", "-v", "ON_ERROR_STOP=1", "-h", "127.0.0.1", "-p", "$port",

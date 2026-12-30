@@ -1,0 +1,44 @@
+namespace db_host
+
+// Only the mode and bytes matter. No test starts these files.
+priv fn write_executable_fixture(path: str, contents: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 448)?
+    defer std.sys.Fs.close_quiet(move file)
+    std.sys.Fs.write_all(file, contents)?
+}
+
+test "B04 executable inspection checks permissions even when the digest matches" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let path = temp.join("tool")?
+        assert (try checked_executable(path)) is .Err(_)
+        private_text(path, "fixture")?
+        assert binary_digest(path)? == hash_bytes("fixture")
+        assert (try checked_executable(path)) is .Err(e) && e.path == "expected executable file"
+        std.sys.Fs.remove(path)?
+        write_executable_fixture(path, "fixture")?
+        assert (std.sys.Fs.lstat(path)?.mode & 511) == 448
+        assert checked_executable(path)? == hash_bytes("fixture")
+        let empty = temp.join("empty")?
+        write_executable_fixture(empty, "")?
+        assert (try checked_executable(empty)) is .Err(_)
+    }
+}
+
+test "B04 executable inspection accepts relocated bin directories but requires a regular leaf" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("tools")?
+        let bin = temp.join("bin")?
+        std.sys.Fs.create_dir_mode(dir, 448)?
+        write_executable_fixture("$dir/tool", "fixture")?
+        std.sys.Fs.symlink(dir, bin)?
+        assert checked_executable("$bin/tool")? == hash_bytes("fixture")
+        assert (try checked_executable(dir)) is .Err(_)
+        let alias = temp.join("alias")?
+        std.sys.Fs.symlink("$dir/tool", alias)?
+        assert (try checked_executable(alias)) is .Err(_)
+    }
+}

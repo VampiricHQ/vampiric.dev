@@ -33,13 +33,32 @@ priv fn exact_text(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoErro
 
 priv fn load_environment(dir: str, sha: str) -> CampaignEnvironment
     needs { std.sys.Fs } fails { std.sys.IoError } {
+    let (env, _) = load_inventory(dir, sha)?
+    move env
+}
+
+// Previous public experiments recorded the host only. Preserve their exact
+// canonical bytes for replay without allowing unpinned tools in new captures.
+priv fn load_inventory(dir: str, sha: str) -> (CampaignEnvironment, Vec<NativeTool>)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
     let source = exact_text("$dir/environment.json")?
-    let env = std.json.decode<CampaignEnvironment>(source) ?? fail std.sys.io(.Invalid, "environment")
+    require(hash_bytes(source) == sha, "changed environment")?
+    let tools = Vec.new<NativeTool>()
+    let env = if source.starts_with("{\"environment\":") {
+        let data = std.json.decode<NativeEnvironment>(source) ?? fail std.sys.io(.Invalid, "native environment")
+        require(source == "${std.json.encode(data)}\n", "noncanonical native environment")?
+        check_tool_list(data.tools)?
+        tools = data.tools.clone()
+        data.environment.clone()
+    } else {
+        let legacy = std.json.decode<CampaignEnvironment>(source) ?? fail std.sys.io(.Invalid, "environment")
+        require(source == "${std.json.encode(legacy)}\n", "noncanonical environment")?
+        move legacy
+    }
     let host = env.host
     let _ = budget("standard-vps", env.first_cpu)?
     let driver = number(host.driver_cpu)?
-    require(hash_bytes(source) == sha && source == "${std.json.encode(env)}\n" &&
-            env.started_utc.len() == 20 && env.started_utc.ends_with("Z") &&
+    require(env.started_utc.len() == 20 && env.started_utc.ends_with("Z") &&
             !env.build_flags.is_empty() && env.swap_bytes == 0 &&
             !host.total_ram.is_empty() && !host.cpu_model.is_empty() && !host.online_cpus.is_empty() &&
             !host.kernel.is_empty() &&
@@ -47,7 +66,7 @@ priv fn load_environment(dir: str, sha: str) -> CampaignEnvironment
             host.core_ids[0] != host.core_ids[1] && host.core_ids[0] != host.core_ids[2] &&
             host.core_ids[1] != host.core_ids[2], "unverified environment")?
     check_trial_storage(host.filesystem)?
-    move env
+    (move env, move tools)
 }
 
 priv fn checked_inputs(regenerate: bool) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -60,15 +79,25 @@ priv fn checked_inputs(regenerate: bool) -> str needs { std.sys.Fs } fails { std
 priv fn seal_pins(dir: str, template: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     let pins = std.json.decode<database_benchmark.RunPins>(exact_text("$dir/draft.json")?) ??
         fail std.sys.io(.Invalid, "draft.json")
-    if template { return std.json.encode(preflight_builds("$dir/preflight", pins)?) }
+    pins.environment_sha256 = hash_bytes(exact_text("$dir/environment.json")?)
+    let (_, tools) = load_inventory(dir, pins.environment_sha256)?
+    check_tool_list(tools)?
+    if template {
+        let template_builds = preflight_builds("$dir/preflight", pins)?
+        for b in mut template_builds {
+            if docker_preflight(b.provider) {
+                b.db_sha256 = tool_pin(tools, b.provider, server_program(b.provider))?
+            }
+        }
+        return std.json.encode(template_builds)
+    }
     let builds = std.json.decode<Vec<CampaignBuild>>(exact_text("$dir/builds.json")?) ??
         fail std.sys.io(.Invalid, "builds.json")
     pin_builds(mut pins, builds)?
-    pins.environment_sha256 = hash_bytes(exact_text("$dir/environment.json")?)
-    let _ = load_environment(dir, pins.environment_sha256)?
+    match_native_builds(tools, builds)?
     let (verified, combined) = load_campaign_builds(dir, pins)?
     require(!combined, "use the quick archive digest in the draft")?
-    pins.preflight_sha256 = reference_digest(dir, pins, verified)?
+    pins.preflight_sha256 = reference_digest(dir, pins, verified, tool_pin(tools, "mongodb", "init_replica")?)?
     let source = std.json.encode(pins)
     let _ = database_benchmark.campaign_pins(source, checked_inputs(true)?)?
     source
@@ -78,6 +107,7 @@ priv struct Campaign {
     state: database_benchmark.RunState, environment: CampaignEnvironment, builds: Vec<CampaignBuild>,
     journal_sha256: str,
     reference_verified: bool = false,
+    tools: Vec<NativeTool> = [],
 }
 
 priv fn open_campaign(dir: str, final_hash: str = "") -> Campaign
@@ -88,9 +118,11 @@ priv fn open_campaign(dir: str, final_hash: str = "") -> Campaign
     require(final_hash.is_empty() || final_hash == journal_sha256, "changed journal")?
     let state = database_benchmark.run_state(source, checked_inputs(!final_hash.is_empty())?, ledger)?
     require(source == "${std.json.encode(state.pins)}\n", "noncanonical pins")?
-    let env = load_environment(dir, state.pins.environment_sha256)?
-    let (builds, reference_verified) = load_campaign_builds(dir, state.pins)?
-    Campaign { state, environment: env, builds, journal_sha256, reference_verified }
+    let (env, tools) = load_inventory(dir, state.pins.environment_sha256)?
+    let replica = if tools.is_empty() { "" } else { tool_pin(tools, "mongodb", "init_replica")? }
+    let (builds, reference_verified) = load_campaign_builds(dir, state.pins, replica)?
+    if !tools.is_empty() { match_native_builds(tools, builds)? }
+    Campaign { state, environment: env, builds, journal_sha256, reference_verified, tools }
 }
 
 priv fn check_freeze(dir: str, schedule: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -119,23 +151,23 @@ priv fn expected_host(env: CampaignEnvironment, profile: str) -> Host fails { st
     move host
 }
 
-priv fn check_build(c: Config, build: CampaignBuild) needs { std.sys.Fs } fails { std.sys.IoError } {
-    require(binary_digest("${c.root}/tmp/${trial_executable(c)}")? == build.app_sha256, "changed app binary")?
-    let server = match c.mode {
-        "server" => "${c.root}/tmp/demo_db",
-        "postgres" => "${c.native_bin}/postgres",
-        "mysql" => "${c.native_bin}/mysqld",
-        "mongodb" => "${c.native_bin}/mongod",
-        _ => "",
+priv fn check_build(c: Config, build: CampaignBuild, tools: [NativeTool])
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(checked_executable("${c.root}/tmp/${trial_executable(c)}")? == build.app_sha256, "changed app binary")?
+    if c.mode == "server" {
+        require(checked_executable("${c.root}/tmp/demo_db")? == build.db_sha256, "changed database")?
+    } else if docker_preflight(build.provider) {
+        check_installed_tools(c.native_bin, build, tools)?
     }
-    if !server.is_empty() { require(binary_digest(server)? == build.db_sha256, "changed database")? }
 }
 
-priv fn check_binaries(c: Config, build: CampaignBuild, pins: database_benchmark.RunPins)
+priv fn check_binaries(c: Config, build: CampaignBuild, run: Campaign)
     needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     check_config(c)?
+    let pins = run.state.pins
+    check_tool_list(run.tools)?
     require(executable_digest(std.sys.Process.pid().to_u64())? == pins.driver_sha256, "changed driver")?
-    check_build(c, build)?
+    check_build(c, build, run.tools)?
     let git = revision(c.root)?
     for a in pins.app_revisions {
         if a.app == c.app {
@@ -171,7 +203,7 @@ priv fn capture(args: [str], run: Campaign, t: database_benchmark.WindowTicket)
     if args.len() == 4 { c.native_bin = args[3].clone() }
     let build = campaign_build(run, t)?
     let _ = client_count(t.offered, std.tasks.Tasks.carrier_limit())?
-    check_binaries(c, build, run.state.pins)?
+    check_binaries(c, build, run)?
     check_app_lock(c.root, run.state.pins)?
     require(std.json.encode(environment(c.first)?.host) == std.json.encode(run.environment.host), "host changed")?
     require((try std.sys.Fs.lstat("$base.json")) is .Err(_), "existing sample")?
@@ -179,7 +211,7 @@ priv fn capture(args: [str], run: Campaign, t: database_benchmark.WindowTicket)
     let sample = probe(c, false, "", hash_bytes(ticket_source(t)))?
     let reason = capture_failure(sample, build)
     let result = Captured { ticket: t.clone(), sample: .Some(move sample), failure: reason }
-    if result.failure.is_empty() && (try check_binaries(c, build, run.state.pins)) is .Err(_) {
+    if result.failure.is_empty() && (try check_binaries(c, build, run)) is .Err(_) {
         result.failure = "missing-evidence"
     }
     save_evidence("$base.json", "${std.json.encode(result)}\n")?

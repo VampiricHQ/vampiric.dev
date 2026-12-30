@@ -1,0 +1,242 @@
+namespace db_host
+
+// No paths are read from SHA256SUMS. Only fixed names, checked preflight
+// digests and ticket sequence numbers can add a file to the public copy.
+priv fn bundle_file(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(std.sys.Fs.lstat(path)?.kind == .File, "expected regular campaign file")?
+}
+
+priv fn bundle_directory(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(std.sys.Fs.lstat(path)?.kind == .Dir, "expected real campaign directory")?
+}
+
+priv fn bundle_count(path: str) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    bundle_directory(path)?
+    let files = std.sys.Fs.list_lossless(path)?
+    require(files.invalid.is_empty(), "unexpected campaign filename")?
+    files.entries.len()
+}
+
+// Only a few measurements and catalogue fields contain free text. Most
+// other strings must match the exact fixture, enum or hash during replay.
+priv fn public_label(value: str) -> bool {
+    let lower = std.text.lower(value)
+    for token in ["/", "\\", "@", "password", "secret", "credential", "authorization", "cookie", "token=", "api_key="] {
+        if lower.contains(token) { return false }
+    }
+    true
+}
+
+// A failed capture can contain fewer fields than a valid measurement.
+// Never publish its unchecked diagnostics, connection strings or page text.
+priv fn public_capture(sample: Sample, environment: CampaignEnvironment) fails { std.sys.IoError } {
+    let name = sample.service.strip_prefix("db-host-") ?? fail std.sys.io(.Invalid, "private service name")
+    let unit = name.strip_suffix(".service") ?? fail std.sys.io(.Invalid, "private service name")
+    let pair = unit.split_once("-") ?? fail std.sys.io(.Invalid, "private service name")
+    let _ = number(pair.before)?
+    let _ = number(pair.after)?
+    require(std.json.encode(sample.host) == std.json.encode(expected_host(environment, sample.budget.profile)?) &&
+            public_label(sample.cpu_max) && public_label(sample.budget.cpus) &&
+            public_label(sample.processes.db_version) && public_label(sample.processes.db_settings),
+            "unexpected host or private database metadata")?
+    if sample.records is .Some(records) {
+        require(public_label(records.error), "private recovery error")?
+        if records.expected is .Some(e) { require(hex_value(e.sha256), "invalid inventory digest")? }
+        if records.observed is .Some(o) { require(hex_value(o.sha256), "invalid observed digest")? }
+    }
+    if sample.driver is .Some(d) {
+        require(d.trace == "v3" && d.fixture == "scored" && public_label(d.state_error),
+                "private driver metadata")?
+        for id in [d.fixture_sha256.clone(), d.trace_sha256.clone(), d.warmup_sha256.clone(), d.protocol_sha256.clone(),
+                   d.host_sha256.clone(), d.app_sha256.clone(), d.db_sha256.clone()] {
+            require(id.is_empty() || hex_value(id), "invalid sample digest")?
+        }
+        for page in d.warm_views {
+            require(page.detail.is_empty() || hex_value(page.detail), "private warmup page")?
+        }
+        let groups = Vec.new<ActionSamples>()
+        for obs in d.observations {
+            let _ = action_bucket(mut groups, obs.kind)?
+            if obs.page is .Some(page) {
+                require(page.detail.is_empty() || hex_value(page.detail), "private page details")?
+            }
+            match obs.post_disposition {
+                "" | "acknowledged" | "not_sent" | "unknown" | "unacknowledged" | "invalid_redirect" => {},
+                _ => fail std.sys.io(.Invalid, "private request diagnostic"),
+            }
+        }
+    }
+}
+
+priv fn public_environment(env: CampaignEnvironment) fails { std.sys.IoError } {
+    let flags = std.text.lower(env.build_flags)
+    require(public_label(flags) && !flags.contains("token") && !flags.contains("api-key") &&
+            !flags.contains("api_key") && !flags.contains("\n") && !flags.contains("\r"),
+            "build flags contain private paths, credentials or line breaks")?
+    let h = env.host
+    // CPU model names can contain "w/ Radeon". Core IDs are socket/core.
+    require(public_label(h.cpu_model.replace("w/ ", "with ").replace(" @ ", " at ")) && public_label(h.online_cpus) &&
+            public_label(h.kernel) && (h.filesystem == "ext2/ext3" || public_label(h.filesystem)) &&
+            public_label(h.total_ram) &&
+            public_label(env.started_utc), "private environment metadata")?
+    for id in h.core_ids {
+        let pair = id.split_once("/") ?? fail std.sys.io(.Invalid, "core identity")
+        let _ = number(pair.before) ?? fail std.sys.io(.Invalid, "expected numeric socket identity")
+        let _ = number(pair.after) ?? fail std.sys.io(.Invalid, "expected numeric core identity")
+    }
+}
+
+priv fn bundle_profiles(root: str, mut paths: Vec<str>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let snapshots = Set.new<str>()
+    for app in database_benchmark.preflight_apps() {
+        for provider in database_benchmark.preflight_providers() {
+            let file = "preflight/$app-$provider.json"
+            bundle_file("$root/$file")?
+            let source = exact_text("$root/$file")?
+            let attempt = std.json.decode<Attempt>(source) ?? fail std.sys.io(.Invalid, "preflight row")
+            require(source == "${std.json.encode(attempt)}\n", "noncanonical preflight row")?
+            let e = attempt.result ?? fail std.sys.io(.Invalid, "missing recovery evidence")
+            require(public_label(e.backend.catalog) && public_label(e.backend.version) &&
+                    public_label(e.backend.settings), "private recovery metadata")?
+            paths.push(move file)
+            let hash = e.records.observed.sha256
+            require(hex_value(hash), "invalid recovery snapshot digest")?
+            if snapshots.insert(hash.clone()) {
+                bundle_file("$root/preflight/$hash.jsonl")?
+                paths.push("preflight/$hash.jsonl")
+            }
+        }
+    }
+}
+
+priv fn bundle_inputs(root: str, pin: str) -> (Campaign, Vec<str>)
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    require(hex_value(pin), "expected independent journal digest")?
+    bundle_directory(root)?
+    for dir in ["preflight", "reference", "raw"] { bundle_directory("$root/$dir")? }
+    let paths: Vec<str> = [
+        "pins.json", "environment.json", "builds.json", "journal.jsonl", "frozen.json",
+        "reference/builds.json", "reference/matrix.csv", "reference/pairs.csv", "reference/workers.csv",
+    ]
+    for file in paths { bundle_file("$root/$file")? }
+    bundle_profiles(root, mut paths)?
+    let run = open_campaign(root, pin)?
+    require(run.state.finished && run.reference_verified, "unfinished campaign or missing reference journeys")?
+    public_environment(run.environment)?
+    check_freeze(root, run.state.schedule)?
+    require(bundle_count("$root/raw")? == 2 * run.state.receipts.len(), "unexpected or missing raw files")?
+    for row in run.state.receipts {
+        let n = row.ticket.sequence
+        for name in ["raw/$n.ticket", "raw/$n.json"] {
+            bundle_file("$root/$name")?
+            paths.push(name.clone())
+        }
+    }
+    (move run, move paths)
+}
+
+// Read each file in bounded chunks. A large campaign can have thousands
+// of individual captures. Only the list of paths and digests accumulates.
+priv fn bundle_digest(path: str, destination: str = "") -> str
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open(path, .ReadNonBlockNoFollow)?
+    defer std.sys.Fs.close_quiet(move file)
+    let stat = std.sys.Fs.stat_fd(file)?
+    require(stat.kind == .File, "expected regular evidence file")?
+    let hash = std.crypto.Sha256.new()
+    let offset = 0u64
+    let chunk = std.bytes.Bytes.new()
+    let out = if !destination.is_empty() {
+        Option<std.os.Fd>.Some(std.sys.Fs.open_mode_os(std.path.OsPath.from_str(destination), .CreateNew, 384)?)
+    } else { Option<std.os.Fd>.None }
+    defer {
+        match move out {
+            .Some(fd) => std.sys.Fs.close_quiet(move fd),
+            .None => {},
+        }
+    }
+    while offset < stat.len {
+        chunk.clear()
+        let count = std.sys.Fs.read_at(file, offset, 262_144, mut chunk)?
+        require(count > 0 && count <= stat.len - offset, "evidence size changed")?
+        hash.update(chunk.view_of())
+        if out is .Some(fd) { std.sys.Fs.write_all(fd, chunk.view_of())? }
+        offset += count
+    }
+    require(std.sys.Fs.stat_fd(file)?.len == stat.len, "evidence grew")?
+    std.enc.hex_32(hash.finish())
+}
+
+// The source can contain local drafts and diagnostic files. Never walk it
+// recursively. A new destination cannot replace a prior publication.
+priv fn copy_bundle(root: str, pin: str, dest: str) needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let (_, paths) = bundle_inputs(root, pin)?
+    std.sys.Fs.create_dir_mode(dest, 448)?
+    for dir in ["preflight", "reference", "raw"] { std.sys.Fs.create_dir_mode("$dest/$dir", 448)? }
+    for file in paths { let _ = bundle_digest("$root/$file", "$dest/$file")? }
+    for file in ["inputs.sha256", "protocol.json"] { let _ = bundle_digest("../$file", "$dest/$file")? }
+}
+
+priv fn check_bundle_reports(root: str, run: Campaign) needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(exact_text("$root/report/results.json")? == "${database_benchmark.campaign_summary(run.state)?}\n",
+            "published results differ from replay")?
+    require(exact_text("$root/report/summary.csv")? == database_benchmark.campaign_csv(run.state)?,
+            "published CSV differs from replay")?
+    require(exact_text("$root/report/manifest.json")? == "${manifest(run)?}\n",
+            "published manifest differs from replay")?
+}
+
+// Replay the copied files, never the private originals. A completion marker
+// is written last. Never trust an archive's checksum list to select inputs.
+priv fn finish_bundle(root: str, pin: str, create: bool) -> str
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let (run, paths) = bundle_inputs(root, pin)?
+    for file in ["inputs.sha256", "protocol.json"] {
+        bundle_file("$root/$file")?
+        require(exact_text("$root/$file")? == exact_text("../$file")?, "different $file in source checkout")?
+        paths.push(file.clone())
+    }
+    verify_receipts(root, run)?
+    if create { export_run("$root/report", run)? }
+    bundle_directory("$root/report")?
+    for name in ["results.json", "summary.csv", "manifest.json"] {
+        bundle_file("$root/report/$name")?
+        paths.push("report/$name")
+    }
+    if !create {
+        bundle_file("$root/SHA256SUMS")?
+        check_bundle_reports(root, run)?
+    }
+    // Every required path has already been checked. Count the four real
+    // subdirectories and, when verifying, the checksum list itself.
+    let entries = bundle_count(root)?
+    for dir in ["preflight", "reference", "raw", "report"] { entries += bundle_count("$root/$dir")? }
+    require(entries == paths.len() + (if create { 4u64 } else { 5u64 }), "unexpected file in public bundle")?
+    paths.sort()
+    let checksums = ""
+    for file in paths {
+        let digest = if file.starts_with("raw/") && file.ends_with(".json") {
+            let text = exact_text("$root/$file")?
+            let captured = std.json.decode<Captured>(text) ?? fail std.sys.io(.Invalid, "invalid raw file")
+            if captured.sample is .Some(s) { public_capture(s, run.environment)? }
+            hash_bytes(text)
+        } else { bundle_digest("$root/$file")? }
+        checksums.push("$digest  $file\n")
+    }
+    if create { private_text("$root/SHA256SUMS", checksums)? }
+    else { require(exact_text("$root/SHA256SUMS")? == checksums, "changed bundle checksums")? }
+    hash_bytes(checksums)
+}
+
+priv fn bundle_cli(args: [str]) -> u8
+    needs { std.sys.Env, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    if args.len() < 3 || !hex_value(args[2]) { return 2 }
+    let digest = if args[0] == "--bundle-run" && args.len() == 4 {
+        copy_bundle(args[1], args[2], args[3])?
+        finish_bundle(args[3], args[2], true)?
+    } else if args[0] == "--verify-bundle" && args.len() == 3 {
+        finish_bundle(args[1], args[2], false)?
+    } else { return 2 }
+    std.sys.Stdio.write_out("$digest  SHA256SUMS\n")?
+    0
+}

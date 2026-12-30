@@ -1,0 +1,167 @@
+namespace db_host
+
+test "B05 public bundle copies and hashes a large file without following symlinks" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let tmp = std.r#test.TempDir.new()?
+        defer tmp.close_quiet()
+        let source = tmp.join("source")?
+        let target = tmp.join("target")?
+        let alias = tmp.join("alias")?
+        let text = std.text.repeat("fixture", 80_003)
+        private_text(source, text)?
+        assert bundle_digest(source, target)? == hash_bytes(text)
+        assert exact_text(target)? == text
+        assert (try bundle_digest(source, target)) is .Err(_)
+        std.sys.Fs.symlink(source, alias)?
+        assert (try bundle_digest(alias)) is .Err(_)
+        assert (try bundle_file(alias)) is .Err(_)
+    }
+}
+
+test "B05 public bundle refuses private metadata and allows public build options" {
+    let env = mock_environment()
+    env.build_flags = "--release --frozen --jobs=3"
+    env.host.cpu_model = "Example processor w/ graphics"
+    public_environment(env)?
+    // GNU stat reports this filesystem name on ext4.
+    env.host.filesystem = "ext2/ext3"
+    public_environment(env)?
+    env.host.filesystem = "/local/ext2/ext3"
+    assert (try public_environment(env)) is .Err(_)
+    env.host.filesystem = "btrfs"
+    for flags in ["--output /tmp/private.db", "--password=test", "--token=test", "--token test"] {
+        env.build_flags = flags.clone()
+        assert (try public_environment(env)) is .Err(_)
+    }
+    env.build_flags = "--release --frozen"
+    env.host.core_ids[0] = "system/name"
+    assert (try public_environment(env)) is .Err(_)
+}
+
+// Complete the full 54-slot matrix with explicit interruptions. The
+// resulting archive has no scores. It must still be independently replayable.
+priv fn interrupted_bundle(root: str) -> str needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    for path in [root.clone(), "$root/raw", "$root/preflight"] { std.sys.Fs.create_dir_mode(path, 448)? }
+    let inputs = checked_inputs(true)?
+    let pins = quick_campaign_pins()
+    pins.inputs_sha256 = hash_bytes(inputs)
+    pins.candidate_revision = std.text.repeat("1", 40)
+    pins.framework_revision = std.text.repeat("2", 40)
+    pins.driver_revision = std.text.repeat("3", 40)
+    for entry in mut pins.provider_revisions {
+        entry.database_revision = pins.candidate_revision.clone()
+        entry.connector_revision = pins.framework_revision.clone()
+    }
+    let builds = copy_quick_profiles(root, pins)?
+    let inventory = mock_native_environment(mock_environment(), builds)
+    private_text("$root/draft.json", "${std.json.encode(pins)}\n")?
+    private_text("$root/environment.json", "${std.json.encode(inventory)}\n")?
+    private_text("$root/builds.json", "${std.json.encode(builds)}\n")?
+    write_reference_fixture(root, pins, builds)?
+    let source = "${seal_pins(root, false)?}\n"
+    private_text("$root/pins.json", source)?
+    let ledger = ""
+    private_text("$root/journal.jsonl", ledger)?
+    let run = open_campaign(root)?
+    for n in 1..55 {
+        let t = run.state.next ?? fail std.sys.io(.Invalid, "missing pilot")
+        assert t.sequence == n && t.kind == "pilot"
+        record_failure(root, t, "interrupted")?
+        ledger.push("${std.json.encode(raw_receipt(root, run, t)?)}\n")
+        run.state = database_benchmark.run_state(source, inputs, ledger)?
+    }
+    assert run.state.finished
+    private_text("$root/frozen.json", run.state.schedule)?
+    std.sys.write_text("$root/journal.jsonl", ledger)?
+    hash_bytes(ledger)
+}
+
+@timeout(ms: 240_000)
+test "B05 public bundle replays a complete interrupted matrix after the private run moves" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let tmp = std.r#test.TempDir.new()?
+        defer tmp.close_quiet()
+        let original = tmp.join("original")?
+        let dest = tmp.join("public")?
+        let pin = interrupted_bundle(original)?
+        private_text("$original/private.log", "not for publication")?
+        private_text("$original/preflight/local.json", "not for publication")?
+        private_text("$original/reference/session.json", "not for publication")?
+        copy_bundle(original, pin, dest)?
+        assert (try copy_bundle(original, pin, dest)) is .Err(_)
+        std.sys.Fs.rename(original, tmp.join("moved")?)?
+        let digest = finish_bundle(dest, pin, true)?
+        assert digest == finish_bundle(dest, pin, false)?
+        let sums = exact_text("$dest/SHA256SUMS")?
+        assert hash_bytes(sums) == digest
+        assert sums.lines().len() == 143
+        for path in ["draft.json", "private.log", "preflight/local.json", "reference/session.json"] {
+            assert !std.sys.Fs.exists("$dest/$path")?
+        }
+        assert sums.contains("  raw/54.json\n") && sums.contains("  preflight/nightwire-mysql.json\n")
+        assert sums.contains("  reference/builds.json\n") && sums.contains("  report/results.json\n")
+        assert exact_text("$dest/report/results.json")?.contains("\"comparisons\":[]")
+        assert (try finish_bundle(dest, hash_bytes("different journal"), false)) is .Err(_)
+        let replay = open_campaign(dest, pin)?
+        for name in ["results.json", "summary.csv", "manifest.json"] {
+            let path = "$dest/report/$name"
+            let before = exact_text(path)?
+            std.sys.write_text(path, "$before\n")?
+            assert (try check_bundle_reports(dest, replay)) is .Err(_)
+            std.sys.write_text(path, before)?
+        }
+        // Refreshing a forged CSV's checksum cannot override the replay.
+        let csv = "$dest/report/summary.csv"
+        let before = exact_text(csv)?
+        std.sys.write_text(csv, "$before\n")?
+        std.sys.write_text("$dest/SHA256SUMS", sums.replace(hash_bytes(before), hash_bytes("$before\n")))?
+        assert (try finish_bundle(dest, pin, false)) is .Err(e) && e.path == "published CSV differs from replay"
+        std.sys.write_text(csv, before)?
+        assert (try finish_bundle(dest, pin, false)) is .Err(e) && e.path == "changed bundle checksums"
+        std.sys.write_text("$dest/SHA256SUMS", sums)?
+        private_text("$dest/report/private.log", "private")?
+        assert (try finish_bundle(dest, pin, false)) is .Err(e) && e.path == "unexpected file in public bundle"
+        std.sys.Fs.remove("$dest/report/private.log")?
+        std.sys.Fs.remove("$dest/reference/workers.csv")?
+        assert (try finish_bundle(dest, pin, false)) is .Err(_)
+    }
+}
+
+test "B05 public bundle accepts the captured metadata of the six database configurations" {
+    provide { std.sys.SystemFs } {
+        for file in [
+            "communities-v1/coven-micro/hemocortex-embedded", "writer-v1/nightwire-micro/hemocortex-server",
+            "writer-v1/nightwire-micro/sqlite", "writer-v1/nightwire-micro/postgresql",
+            "mysql-v1/fangmates", "writer-v1/nightwire-micro/mongodb",
+        ] {
+            let text = exact_text(archive_fixture("../results/$file.json")?)?
+            let sample = std.json.decode<Sample>(text)?
+            let env = mock_environment()
+            env.host = sample.host.clone()
+            env.host.core_ids.push("0/1")
+            public_environment(env)?
+            public_capture(sample, env)?
+        }
+    }
+}
+
+test "B05 public bundle checks failed sample fields against a public minute" {
+    provide { std.sys.SystemFs } {
+        let text = exact_text(archive_fixture("pinned-readers/repeat.json")?)?
+        let sample = std.json.decode<Sample>(text)?
+        let env = mock_environment()
+        env.host = sample.host.clone()
+        env.host.core_ids.push("0/1")
+        public_environment(env)?
+        public_capture(sample, env)?
+        let driver = sample.driver ?? fail std.sys.io(.Invalid, "missing driver")
+        driver.warm_views[0].detail = "sensitive response"
+        sample.driver = .Some(move driver)
+        assert (try public_capture(sample, env)) is .Err(e) && e.path == "private warmup page"
+        sample.driver = .None
+        sample.processes.db_settings = "password=example"
+        assert (try public_capture(sample, env)) is .Err(_)
+        sample.service = "db-host-/tmp/private.service"
+        assert (try public_capture(sample, env)) is .Err(_)
+    }
+}

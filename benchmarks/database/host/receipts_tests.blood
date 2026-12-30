@@ -51,10 +51,10 @@ test "B05 failure-only run retains every slot, binds the journal and verifies ev
         let builds = copy_quick_profiles(dir, pins)?
         let env = mock_environment()
         private_text("$dir/draft.json", "${std.json.encode(pins)}\n")?
-        private_text("$dir/environment.json", "${std.json.encode(env)}\n")?
+        private_text("$dir/environment.json", "${std.json.encode(mock_native_environment(env, builds))}\n")?
         private_text("$dir/builds.json", "${std.json.encode(builds)}\n")?
         let template = std.json.decode<Vec<CampaignBuild>>(seal_pins(dir, true)?)?
-        assert template[3].db_sha256.is_empty() && template[3].version == builds[3].version
+        assert std.json.encode(template) == std.json.encode(builds)
         assert (try seal_pins(dir, false)) is .Err(_)
         write_reference_fixture(dir, pins, builds)?
         let source = "${seal_pins(dir, false)?}\n"

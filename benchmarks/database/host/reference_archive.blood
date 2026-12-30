@@ -2,13 +2,15 @@ namespace db_host
 
 // Bind the quick recovery archive and the three separate journey checks
 // into the same preflight field. Receipts never enter a measured window.
-priv fn reference_digest(dir: str, pins: database_benchmark.RunPins, builds: [CampaignBuild]) -> str
+priv fn reference_digest(dir: str, pins: database_benchmark.RunPins, builds: [CampaignBuild],
+                         replica: str = "") -> str
     needs { std.sys.Fs } fails { std.sys.IoError } {
     let src = exact_text("$dir/reference/builds.json")?
     let ref = std.json.decode<ReferenceBuilds>(src) ?? fail std.sys.io(.Invalid, "malformed reference builds")
     require(src == "${std.json.encode(ref)}\n" && hex_value(ref.journeys_sha256) &&
             hex_value(ref.init_replica_sha256), "noncanonical reference builds")?
     check_model(ref.model)?
+    require(replica.is_empty() || ref.init_replica_sha256 == replica, "reference replica helper mismatch")?
     require(ref.model_revision == pins.candidate_revision, "reference model revision mismatch")?
     check_reference_builds(ref.apps, pins, builds)?
     let matrix = exact_text("$dir/reference/matrix.csv")?
