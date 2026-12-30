@@ -1,0 +1,29 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "B04 replay six fixed offers and withhold ratios when both baselines failed" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/snapshots-v1"
+        let input = LoadInput { dir: dir.clone(), app: "nightwire", profile: "micro",
+            pin: "13caecd150e58bbd95d71be14c04ed3324b8dab75292b44adf1bbcde56122d95" }
+        let result = audit_load(input)?
+        assert result.exploratory && !result.scored && result.excluded == 4
+        assert result.rows[0].failure == "oom" && result.rows[4].failure == "oom"
+        let server = result.rows[1].window ?? fail std.sys.io(.Invalid, "missing server trial")
+        assert server.metrics.successes == 588 && server.metrics.errors == 12
+        assert server.metrics.missing_timings == 12 && !server.history_verified
+        for i in [2u64, 3u64] {
+            let ok = result.rows[i].window ?? fail std.sys.io(.Invalid, "missing SQL trial")
+            assert result.rows[i].failure.is_empty() && ok.history_verified
+            assert ok.reopened_rows == .Some(260_174) && ok.metrics.successes == 600
+        }
+        let mongo = result.rows[5].window ?? fail std.sys.io(.Invalid, "missing MongoDB trial")
+        assert mongo.metrics.successes == 600 && !mongo.history_verified && mongo.reopened_rows.is_none()
+        assert "${std.json.encode(result)}\n" == exact_text("$dir/results.json")?
+        let svg = load_chart(result)?
+        assert !svg.contains("×") && svg.split("class='duration'").len() == 3
+        assert svg == exact_text("$dir/latency.svg")?
+        input.pin = hash_bytes("substituted manifest")
+        assert (try audit_load(input)) is .Err(e) && e.path == "changed load manifest"
+    }
+}

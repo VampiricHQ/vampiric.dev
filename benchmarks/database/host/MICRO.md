@@ -1,5 +1,7 @@
 # A minute on one CPU and 512 MiB
 
+The public apps now use shared read snapshots in both Hemocortex builds. See [the follow-up trial](../results/snapshots-v1/) for six Nightwire attempts on those revisions, including the two memory failures and two other exclusions.
+
 We scheduled ten actions a second for each Vampiric app with Hemocortex server. Both processes shared one logical CPU, 512 MiB of memory and zero swap. Each run started with 10,000 people and 250,000 related records. After 100 warmup reads we sent 600 actions over one minute. The HTTP driver used a separate physical core. These December 30, 2026 controls ran on a shared development machine.
 
 | Report | Completed | Retries | P95 | Peak memory | CPU time | Reopened rows | Outcome |

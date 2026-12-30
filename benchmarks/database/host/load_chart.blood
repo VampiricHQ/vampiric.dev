@@ -21,6 +21,19 @@ priv fn load_multiple(ns: u64, reference: u64) -> str {
     "${n / 100}.${n / 10 % 10}${n % 10}×"
 }
 
+priv fn load_exclusion(row: LoadRow) -> str {
+    if row.failure == "oom" { return "out of memory" }
+    if row.failure == "correctness" || row.failure == "missing-evidence" {
+        if row.window is .Some(w) && w.metrics.errors > 0 {
+            if w.metrics.errors == 1 { return "1 failed action" }
+            return "${w.metrics.errors} failed actions"
+        }
+        if row.failure == "correctness" { return "history unverified" }
+        return "incomplete evidence"
+    }
+    row.failure.clone()
+}
+
 // Both groups start at zero on the same scale. Do not draw a zero bar
 // for a failed attempt or calculate any ratios against an excluded build.
 priv fn load_panel(report: LoadReport, y: u64, title: str, positions: [u64], maximum: u64)
@@ -41,9 +54,7 @@ priv fn load_panel(report: LoadReport, y: u64, title: str, positions: [u64], max
         let color = if i == 0 { "#ff80c1" } else { "#b7a3ff" }
         svg.push(rank_label(59, cy + 7, 24, color, name, "start", 700))
         if ns == 0 {
-            let reason = if row.failure == "correctness" && row.window is .Some(w) &&
-                !w.history_verified && w.metrics.errors > 0 { "request failed, history unverified" }
-                else { row.failure.clone() }
+            let reason = load_exclusion(row)
             svg.push(rank_label(280, cy + 7, 22, "#ffce86", "Excluded · $reason"))
         } else if row.window is .Some(a) {
             let width = std.num.max(1u64, (361 * ns + maximum / 2) / maximum)
@@ -89,7 +100,12 @@ priv fn load_chart(report: LoadReport) -> str fails { std.sys.IoError } {
     svg.push(rank_label(56, 108, 23, "#ddd4ed", "Shorter bars are better. Lower peak memory and more on-time successes are better."))
     svg.push(load_panel(report, 145, "Comparing Embedded Databases", [0u64, 2u64], maximum)?)
     svg.push(load_panel(report, 405, "Comparing Server Databases", [1u64, 3u64, 4u64, 5u64], maximum)?)
-    svg.push(rank_label(56, 822, 21, "#fff9ff", "P95 covers 95% of scheduled actions. A time of 2.00× means twice the Hemocortex p95."))
+    let key = if load_duration(report.rows[0]) == 0 && load_duration(report.rows[1]) == 0 {
+        "Both Hemocortex runs were excluded. Neither group has a baseline for time ratios."
+    } else {
+        "P95 covers 95% of scheduled actions. A time of 2.00× means twice the Hemocortex p95."
+    }
+    svg.push(rank_label(56, 822, 21, "#fff9ff", key))
     svg.push(rank_label(56, 862, 21, "#ddd4ed", "600 actions scheduled in 60 s · 10,000 members · 250,000 related records · 100 warmup reads"))
     svg.push(rank_label(56, 902, 21, "#ffce86", "Exploratory only. Capacity and repeatability are unmeasured. Exclusions · ${report.excluded} / 6"))
     svg.push("</svg>\n")

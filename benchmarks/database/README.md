@@ -12,7 +12,9 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Explore 30 archived windows](results/controls-v1/) with 102 action breakdowns. The five exclusions remain visible. For a new study, use [the campaign runner](host/CAMPAIGN.md) to collect raw evidence, resume interrupted work and recompute the report.
 
-- [Replay the first three Nightwire pilots](results/rehearsal-v1/) from clean application builds. All 18 recovery checks passed. The 512 MiB limit excluded both Hemocortex attempts on the version pinned by the apps. SQLite completed its initial offer. These pilots establish no ranking.
+- [Compare six Nightwire configurations at 512 MiB](results/snapshots-v1/). SQLite and PostgreSQL completed all 600 actions and passed the restart check. The chart explains the four exclusions. [Run the same fixed load](host/LOAD.md) locally.
+
+- [Replay the first three Nightwire pilots](results/rehearsal-v1/) from earlier application builds. All 18 recovery checks passed. The 512 MiB limit excluded both Hemocortex attempts on that revision. SQLite completed its initial offer. These pilots establish no ranking.
 
 - The [recovery checks](profiles/README.md) compare the first 100 quick actions on all six providers for each application. The driver exercises real HTTP sessions, stops processes with SIGKILL, opens the recovered store and checks each logical record. The durable SQLite path uses [native SQLite](sqlite/README.md). These checks have no performance scores.
 
