@@ -1,0 +1,66 @@
+namespace trial_sqlite_build
+
+// Appended to a temporary application builder in its own namespace.
+priv fn sqlite_calls(text: str, expected: u64) -> str fails { std.sys.IoError } {
+    if text.count("sql.sqlite.Open(") != expected { fail std.sys.io(.Invalid, "SQLite constructor count changed") }
+    let out = text.replace("sql.sqlite.Open(path, .{})", "NativeTrial(path)")
+        .replace("sql.sqlite.Open(target, .{})", "NativeTrial(target)")
+        .replace("sql.sqlite.Open(path, .{ busy_ms: 500 })", "NativeTrial(path)")
+    if out.contains("sql.sqlite.Open(") { fail std.sys.io(.Invalid, "unsupported SQLite opening mode") }
+    move out
+}
+
+// Blood permits FFI authority only at an entry point. Pass it explicitly
+// along the startup and worker paths. Nothing is granted to controllers.
+priv fn wire_trial(text: str, entry: bool) -> str fails { std.sys.IoError } {
+    let out = text.clone()
+    for name in ["run", "bench_main", "start_app", "listen_app", "serve_actions", "run_actions", "action_loop",
+                 "mysql_run", "trial_mysql", "database_action", "dispatch_database", "import_trial", "import_command",
+                 "export_command", "bench_primary", "export_primary", "trial_open", "trial_reopen", "bench_export"] {
+        let key = "fn $name("
+        let first = out.split_once(key) ?? continue
+        let rest = first.after.split_once("needs { ") ?? fail std.sys.io(.Invalid, name)
+        if rest.before.contains("fn ") || rest.before.contains("}") { fail std.sys.io(.Invalid, name) }
+        out = "${first.before}$key${rest.before}needs { NativeSQLiteABI, ${rest.after}"
+    }
+    if entry {
+        let mark = "provide { std.sys.SystemFs, std.sys.Clock.Live, std.sys.Net.Live,"
+        let args = "let args = std.os.args()"
+        if out.count(mark) != 1 || out.count(args) != 1 { fail std.sys.io(.Invalid, "app entry") }
+        out = out.replace(mark, "provide { NativeSQLiteABI, std.sys.SystemFs, std.sys.Clock.Live, std.sys.Net.Live,")
+        out = out.replace(args, r#"let args = std.os.args()
+    if args.is_empty() || !(args[0] == "bench-import" || args[0] == "bench-export" || args[0] == "server" ||
+        (args.len() > 1 && args[0] == "db" && args[1] == "prepare")) { return 2 }"#)
+    }
+    move out
+}
+
+priv fn sqlite_stage(dir: str, local: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let path = "$dir/package.blood"
+    let package_text = std.sys.Fs.read_text(path) ?? fail std.sys.io(.Invalid, path)
+    let adapter = std.sys.Fs.read_text("$local/native.input") ?? fail std.sys.io(.Invalid, "native")
+    let manifest = std.sys.Fs.read_text("$local/package.input") ?? fail std.sys.io(.Invalid, "manifest")
+    let spec = manifest.split_once("    ffi: Ffi {") ?? fail std.sys.io(.Invalid, "SQLite FFI symbols")
+    let fields = spec.after.split_once("    deps: [") ?? fail std.sys.io(.Invalid, "SQLite FFI fields")
+    if package_text.count("    deps: [") != 1 || package_text.contains("ffi: Ffi") { fail std.sys.io(.Invalid, path) }
+    let app = for name in ["nightwire", "coven", "fangmates"] {
+        if package_text.contains("name: \"$name\"") { break name.clone() }
+    } else { fail std.sys.io(.Invalid, "unknown app") }
+    let prefix = match app { "nightwire" => "", "coven" => "benchmark/", _ => "benchmark/overlay/" }
+    // Coven includes a MySQL wrapper in the main app package. It calls
+    // the same startup function and must agree with its service signature
+    // even though the SQLite binary never enters the MySQL launcher.
+    if app == "coven" {
+        let f = "$dir/benchmark/mysql.blood"
+        let wrapper = std.sys.Fs.read_text(f) ?? fail std.sys.io(.Invalid, f)
+        std.sys.write_text(f, wire_trial(wrapper, false)?)?
+    }
+    for name in ["config/workers", "config/databases", "main", "db/migrations", "${prefix}import", "${prefix}export"] {
+        let f = "$dir/$name.blood"
+        let text = std.sys.Fs.read_text(f) ?? fail std.sys.io(.Invalid, name)
+        let calls = if name == "db/migrations" { 2u64 } else if name == "config/databases" { 0u64 } else { 1u64 }
+        std.sys.write_text(f, wire_trial(sqlite_calls(text, calls)?, name == "main")?)?
+    }
+    std.sys.write_text(path, package_text.replace("    deps: [", "    ffi: Ffi {${fields.before}    deps: ["))?
+    std.sys.write_text("$dir/native_sqlite.blood", adapter.replace("namespace trial_sqlite\n", "namespace $app\n"))?
+}

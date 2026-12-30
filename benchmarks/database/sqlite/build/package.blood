@@ -1,0 +1,6 @@
+Package {
+    name: "trial_sqlite_build"
+    version: "0.0.1"
+    entry: "trial_sqlite_build.main"
+    caps: [.Fs, .Env, .Random, .Process]
+}

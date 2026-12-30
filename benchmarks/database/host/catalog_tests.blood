@@ -1,0 +1,106 @@
+namespace db_host
+
+priv fn catalog_example(mut data: std.bytes.Bytes, statement: str, params: u16 = 0) {
+    data.push_byte(1)
+    data.push_u32_le(statement.len().to_u32())
+    data.push_str(statement)
+    data.push_u16_le(params)
+}
+
+priv fn catalog_frame(payload: [u8]) -> std.bytes.Bytes {
+    let out = std.bytes.Bytes.new()
+    out.push_str("HEMOCORTEX\0\x02WAL\nHCX1")
+    out.push_u64_le(1)
+    out.push_u64_le(payload.len())
+    out.push_u32_le(0)
+    let crc = std.hash.crc32c(payload)
+    out.push_u32_le(crc)
+    let header = std.hash.crc32c(out.view_range(16, 44))
+    out.push_u32_le(header)
+    out.push_bytes(payload)
+    out.push_str("DONE")
+    out.push_u64_le(1)
+    out.push_u32_le(crc)
+    move out
+}
+
+test "B03 journal catalog publishes DDL names without ever treating parameters or string values as DDL" {
+    let payload = std.bytes.Bytes.new()
+    catalog_example(mut payload, "CREATE TABLE IF NOT EXISTS schema_migrations (version BIGINT PRIMARY KEY)")
+    catalog_example(mut payload, "CREATE TABLE posts (title TEXT DEFAULT 'private')")
+    catalog_example(mut payload, "INSERT INTO posts VALUES ('CREATE TABLE hidden (n INT)')")
+    catalog_example(mut payload, "INSERT INTO posts VALUES ($$1)", 1)
+    let hidden = "CREATE INDEX private_tag ON posts(title)"
+    payload.push_byte(5)
+    payload.push_u32_le(hidden.len().to_u32())
+    payload.push_str(hidden)
+    catalog_example(mut payload, "ALTER TABLE posts ADD COLUMN points BIGINT NOT NULL DEFAULT 0")
+    catalog_example(mut payload, "CREATE INDEX by_points ON posts(points)")
+    let frame = catalog_frame(payload.view_of())
+    let crc = std.hash.crc32c(payload.view_of())
+    let result = catalog_frames(frame.view_of(), 1, crc)?
+    assert result == "HCXHEAD2\ntable schema_migrations\ntable posts\nindex by_points on posts"
+    assert (try catalog_frames(frame.view_of(), 2, crc)) is .Err(_)
+    assert (try catalog_frames(frame.view_of(), 1, crc ^ 1)) is .Err(_)
+    assert (try catalog_frames(frame.view_range(0, frame.len()-1), 1, crc)) is .Err(_)
+    frame.push_byte(0)
+    assert (try catalog_frames(frame.view_of(), 1, crc)) is .Err(_)
+}
+
+test "B03 journal catalog fails closed on bad binding lengths, unsupported migrations or damaged payloads" {
+    for invalid in ["ALTER TABLE posts DROP COLUMN title", "DROP TABLE posts", "CREATE TABLE \"quoted\" (n INT)",
+                    "CREATE INDEX missing ON absent(id)", "CREATE TABLE x (id INT); DELETE FROM posts"] {
+        let payload = std.bytes.Bytes.new()
+        catalog_example(mut payload, "CREATE TABLE posts (title TEXT)")
+        catalog_example(mut payload, invalid)
+        let frame = catalog_frame(payload.view_of())
+        assert (try catalog_frames(frame.view_of(), 1, std.hash.crc32c(payload.view_of()))) is .Err(_)
+    }
+    let payload = std.bytes.Bytes.new()
+    catalog_example(mut payload, "CREATE TABLE posts (title TEXT)")
+    catalog_example(mut payload, "INSERT INTO posts VALUES ($$1)", 1)
+    payload.push_byte(5)
+    payload.push_u32_le(100)
+    let frame = catalog_frame(payload.view_of())
+    assert (try catalog_frames(frame.view_of(), 1, std.hash.crc32c(payload.view_of()))) is .Err(_)
+    let valid = std.bytes.Bytes.new()
+    catalog_example(mut valid, "CREATE TABLE posts (title TEXT)")
+    let data = catalog_frame(valid.view_of())
+    let crc = std.hash.crc32c(valid.view_of())
+    assert catalog_frames(data.view_of(), 1, crc)? == "HCXHEAD2\ntable posts"
+    let broken = data.view_of().to_vec()
+    // The mutated name is still valid SQL. Only the frame checksum detects it.
+    broken[66] = 'h'
+    assert (try catalog_frames(broken.view_of(), 1, crc)) is .Err(_)
+}
+
+test "B03 journal observation binds catalog evidence to the actual v2 marker" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let dir = std.r#test.TempDir.new()?
+        defer dir.close_quiet()
+        let path = dir.join("trial.hcx")?
+        let payload = std.bytes.Bytes.new()
+        catalog_example(mut payload, "CREATE TABLE reports (author BIGINT)")
+        let frame = catalog_frame(payload.view_of())
+        let fd = std.sys.Fs.open(path, .CreateNew)?
+        let result = try std.sys.Fs.write_all(fd, frame.view_of())
+        std.sys.Fs.close(move fd)?
+        result?
+        std.sys.Fs.create_dir("$path.head")?
+        let crc = std.hash.crc32c(payload.view_of())
+        for checksum in [crc, crc ^ 1] {
+            let head = std.bytes.Bytes.new()
+            head.push_str("HCXHEAD2")
+            head.push_u64_le(frame.len())
+            head.push_u64_le(1)
+            head.push_u32_le(checksum)
+            let check = std.hash.crc32c(head.view_of())
+            head.push_u32_le(check)
+            let leaf = "$path.head/${std.enc.hex_str(head.view_of())}"
+            std.sys.write_text(leaf, "")?
+            if checksum == crc { assert journal_catalog(path)? == "HCXHEAD2\ntable reports" }
+            else { assert (try journal_catalog(path)) is .Err(_) }
+            std.sys.Fs.remove(leaf)?
+        }
+    }
+}

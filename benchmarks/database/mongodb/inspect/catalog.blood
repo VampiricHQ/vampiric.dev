@@ -1,0 +1,89 @@
+namespace mongo_inspect
+
+@derive(std.Json)
+priv struct Cursor { id: i64, firstBatch: Vec<std.json.Value> }
+
+@derive(std.Json)
+priv struct Listing { cursor: Cursor }
+
+// Each v3 collection has at most three indexes. A nonzero cursor means the
+// captured metadata would be incomplete, even when the first batch looks valid.
+priv fn batch(text: str) -> Vec<std.json.Value> fails { Problem } {
+    let listing = std.json.decode<Listing>(text) ?? fail Problem.Document
+    if listing.cursor.id != 0 || listing.cursor.firstBatch.is_empty() { fail .Catalog }
+    move listing.cursor.firstBatch
+}
+
+priv fn token(name: str) -> bool {
+    if name.is_empty() || name.len() > 40 { return false }
+    for i in 0u64..name.len() {
+        let b = name.byte(i)
+        if b != '_' && !std.text.is_ascii_alpha(b) { return false }
+    }
+    true
+}
+
+priv fn index_line(collection: str, spec: std.json.Value) -> str fails { Problem } {
+    let name = string_field(spec, "name")?
+    if !token(name) || field(spec, "v")?.as_i64() != .Some(2) { fail .Catalog }
+    if spec is .Object { keys, .. } {
+        for i in 0u64..keys.len() {
+            let key = keys.get(i)
+            if key != "v" && key != "key" && key != "name" && key != "unique" { fail .Catalog }
+        }
+    } else { fail .Catalog }
+    let unique = if (try spec.get("unique")) is .Ok(flag) {
+        flag.as_bool() ?? fail Problem.Catalog
+    } else { name == "_id_" }
+    let desc = "$collection.$name("
+    let fields = field(spec, "key")?
+    if fields is .Object { keys, values } {
+        if keys.len() == 0 || keys.len() > 8 { fail .Catalog }
+        for i in 0u64..keys.len() {
+            let key = keys.get(i)
+            if key != "_id" && !token(key.strip_prefix("value.") ?? fail Problem.Catalog) { fail .Catalog }
+            let direction = values.get(i).as_i64() ?? fail Problem.Catalog
+            if direction != 1 && direction != -1 { fail .Catalog }
+            if i > 0 { desc.push(",") }
+            desc.push("$key:$direction")
+        }
+    } else { fail .Catalog }
+    if unique { "$desc) unique" } else { "$desc)" }
+}
+
+priv fn required(db: str) -> Vec<str> fails { Problem } {
+    match db {
+        "coven_benchmark" => ["events", "friendships", "members", "posts", "receipts", "schema", "visitors"],
+        "nightwire_benchmark" => ["comments", "events", "members", "schema", "stories", "visits", "votes"],
+        "fangmates_bench" => ["fixtures", "members", "messages", "pairs", "visitors"],
+        _ => fail .Usage,
+    }
+}
+
+priv fn indexes(client: u64, db: str) -> str needs { Driver } fails { Problem } {
+    let names = Vec.new<str>()
+    for item in batch(read(client, db, r#"{"listCollections":1,"nameOnly":true}"#)?)? {
+        let name = string_field(item, "name")?
+        if !token(name) || string_field(item, "type")? != "collection" { fail .Catalog }
+        names.push(move name)
+    }
+    names.sort()
+    let expected = required(db)?
+    for name in expected { if !names.contains(name) { fail .Catalog } }
+    let result = Vec.new<str>()
+    for name in names {
+        let query = "{\"listIndexes\":${std.json.encode(name)}}"
+        let rows = batch(read(client, db, query)?)?
+        let primary = false
+        for row in rows {
+            let line = index_line(name, row)?
+            if line == "$name._id_(_id:1) unique" { primary = true }
+            result.push(move line)
+        }
+        if !primary { fail .Catalog }
+    }
+    result.sort()
+    let text = db.clone()
+    for row in result { text.push(" | $row") }
+    move text
+}

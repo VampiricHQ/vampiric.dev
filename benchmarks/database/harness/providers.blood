@@ -1,0 +1,55 @@
+namespace database_benchmark
+
+pub fn identity_failure(requested: str, observed: str) -> str {
+    if !providers().contains(requested) || observed != requested { return "wrong backend identity" }
+    ""
+}
+
+@derive(Eq, std.Json)
+pub struct Configuration {
+    pub connector: str, pub pool: str, pub isolation: str, pub acknowledgement: str,
+}
+
+// Settings enforced by the benchmark executable at open. Store live
+// measurements (server versions, SQL variables, catalogs) separately.
+pub fn configuration(provider: str, app: str) -> Configuration {
+    match provider {
+        "hemocortex-embedded" => Configuration {
+            connector: "vamp_hemocortex / hemocortex", pool: "one shared owner",
+            isolation: "single writer, committed snapshots", acknowledgement: "sync WAL and marker directory",
+        },
+        "hemocortex-server" => Configuration {
+            connector: "vamp_hemocortex / hc_client", pool: "one connection per worker",
+            isolation: "single writer, committed snapshots", acknowledgement: "sync WAL and marker directory before reply",
+        },
+        "sqlite" => Configuration {
+            connector: "native libsqlite3", pool: "one connection per worker",
+            isolation: "WAL, read_uncommitted=0", acknowledgement: "synchronous=FULL",
+        },
+        "postgresql" => Configuration {
+            connector: "sql.pg / pg", pool: "4 connections, 500 ms checkout",
+            isolation: if app == "fangmates" { "read committed with writer row locks" }
+                       else { "read committed, repeatable read projections" },
+            acknowledgement: "fsync=on, synchronous_commit=on, full_page_writes=on",
+        },
+        "mysql" => Configuration {
+            connector: "vamp_mysql / MariaDB Connector/C", pool: "one socket per single-worker process",
+            isolation: "InnoDB repeatable read, serialized writers",
+            acknowledgement: "innodb_flush_log_at_trx_commit=1, log_bin=1, sync_binlog=1",
+        },
+        "mongodb" => Configuration {
+            connector: "vamp_mongodb / libmongoc", pool: "2 clients",
+            isolation: "snapshot transaction", acknowledgement: "w=majority, journal=true, one replica member",
+        },
+        _ => Configuration { connector: "", pool: "", isolation: "", acknowledgement: "" },
+    }
+}
+
+pub fn migrations(app: str, provider: str) -> u64 {
+    if provider == "mongodb" { return 1 }
+    if provider != "mysql" { return 4 }
+    if app == "nightwire" { 12 } else { 10 }
+}
+
+pub fn preflight_apps() -> Vec<str> { apps() }
+pub fn preflight_providers() -> Vec<str> { providers() }

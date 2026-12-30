@@ -1,0 +1,222 @@
+namespace trial_sqlite
+
+// Linux LP64 only. One connection per worker. No shared statement cache.
+// The application supplies its own trusted SQL. Values always travel via
+// parameters. This narrow adapter supports the v3 null/integer/text domain.
+priv shareable extern service NativeSQLiteABI {
+    fn threadsafe() -> i32 = "sqlite3_threadsafe"
+    fn open(@ptr file: [u8], @ptr mut out: [u64], flags: i32, vfs: u64) -> i32 = "sqlite3_open_v2"
+    fn close(db: u64) -> i32 = "sqlite3_close_v2"
+    fn exec(db: u64, @ptr s: [u8], cb: u64, arg: u64, err: u64) -> i32 = "sqlite3_exec"
+    fn prepare(db: u64, @ptr s: [u8], len: i32, @ptr mut out: [u64], tail: u64) -> i32 = "sqlite3_prepare_v2"
+    fn release(stmt: u64) -> i32 = "sqlite3_finalize"
+    fn step(stmt: u64) -> i32 = "sqlite3_step"
+    fn bind_null(stmt: u64, pos: i32) -> i32 = "sqlite3_bind_null"
+    fn bind_int(stmt: u64, pos: i32, n: i64) -> i32 = "sqlite3_bind_int64"
+    fn bind_text(stmt: u64, pos: i32, @ptr text: [u8], len: i32, destructor: u64) -> i32 = "sqlite3_bind_text"
+    fn parameters(stmt: u64) -> i32 = "sqlite3_bind_parameter_count"
+    fn column_name(stmt: u64, pos: i32) -> Option<std.ffi.CStr> = "sqlite3_column_name"
+    fn columns(stmt: u64) -> i32 = "sqlite3_column_count"
+    fn integer(stmt: u64, pos: i32) -> i64 = "sqlite3_column_int64"
+    fn kind(stmt: u64, pos: i32) -> i32 = "sqlite3_column_type"
+    fn text(stmt: u64, pos: i32) -> Option<std.ffi.CStr> = "sqlite3_column_text"
+    fn bytes(stmt: u64, pos: i32) -> i32 = "sqlite3_column_bytes"
+    fn changes(db: u64) -> i64 = "sqlite3_changes64"
+    fn error(db: u64) -> i32 = "sqlite3_extended_errcode"
+    fn auto(db: u64) -> i32 = "sqlite3_get_autocommit"
+    fn readonly(stmt: u64) -> i32 = "sqlite3_stmt_readonly"
+}
+
+priv fn sqlite_failure(db: u64) -> sql.Error needs { NativeSQLiteABI } {
+    let code = NativeSQLiteABI.error(db)
+    if code == 1555 || code == 2067 { return .UniqueViolation }
+    if code == 787 { return .ForeignKeyViolation }
+    match code & 255 {
+        5 | 6 => .Busy,
+        19 => .Constraint,
+        1 => .Syntax { at: 0 },
+        _ => .Connection,
+    }
+}
+
+priv fn sqlite_script(db: u64, s: str) needs { NativeSQLiteABI } fails { sql.Error } {
+    if s.contains("\0") { fail .Usage }
+    if NativeSQLiteABI.exec(db, "$s\0", 0, 0, 0) != 0 { fail sqlite_failure(db) }
+}
+
+priv fn sqlite_stmt(db: u64, s: str) -> u64 needs { NativeSQLiteABI } fails { sql.Error } {
+    // None of the app's parameterized statements contains a second statement.
+    // Reject a tail instead of silently discarding it.
+    if s.contains("\0") || s.contains(";") { fail .Usage }
+    let out = [0u64]
+    if NativeSQLiteABI.prepare(db, "$s\0", -1, mut out, 0) != 0 { fail sqlite_failure(db) }
+    if out[0] == 0 { fail .Usage }
+    out[0]
+}
+
+priv fn sqlite_bind(stmt: u64, pos: i32, v: sql.Val) needs { NativeSQLiteABI } fails { sql.Error } {
+    let rc = match v {
+        .Null => NativeSQLiteABI.bind_null(stmt, pos),
+        .Bool(b) => NativeSQLiteABI.bind_int(stmt, pos, if b { 1 } else { 0 }),
+        .Int(n) => NativeSQLiteABI.bind_int(stmt, pos, n),
+        .Text(t) => {
+            if t.contains("\0") || t.len() > 16_777_216 { fail .Usage }
+            // SQLITE_TRANSIENT copies bytes before the FFI borrow ends.
+            NativeSQLiteABI.bind_text(stmt, pos, "$t\0", t.len().to_i32(), std.u64.MAX)
+        },
+        _ => fail .Usage,
+    }
+    if rc != 0 { fail .Usage }
+}
+
+priv fn sqlite_value(stmt: u64, pos: i32) -> sql.Val needs { NativeSQLiteABI } fails { sql.Error } {
+    match NativeSQLiteABI.kind(stmt, pos) {
+        1 => .Int(NativeSQLiteABI.integer(stmt, pos)),
+        3 => {
+            let ptr = NativeSQLiteABI.text(stmt, pos) ?? fail sql.Error.Decode
+            let s = ptr.to_str() ?? fail sql.Error.Decode
+            if s.len().to_i64() != NativeSQLiteABI.bytes(stmt, pos).to_i64() { fail .Decode }
+            .Text(move s)
+        },
+        5 => .Null,
+        _ => fail .Decode,
+    }
+}
+
+priv fn sqlite_run(db: u64, kind: sql.BatchKind, s: str, params: [sql.Val])
+    -> sql.BatchOut needs { NativeSQLiteABI } fails { sql.Error } {
+    let stmt = sqlite_stmt(db, s)?
+    defer { let _ = NativeSQLiteABI.release(stmt) }
+    if NativeSQLiteABI.parameters(stmt).to_i64() != params.len().to_i64() { fail .Usage }
+    for i in 0u64..params.len() { sqlite_bind(stmt, (i+1).to_i32(), params[i])? }
+    let count = NativeSQLiteABI.columns(stmt)
+    if kind == .Exec {
+        if count != 0 { fail .Usage }
+        if NativeSQLiteABI.step(stmt) != 101 { fail sqlite_failure(db) }
+        return .Exec { changes: NativeSQLiteABI.changes(db) }
+    }
+    if count <= 0 || (kind == .Query && NativeSQLiteABI.readonly(stmt) == 0) { fail .Usage }
+    let columns = Vec.new<str>()
+    for i in 0i32..count {
+        let ptr = NativeSQLiteABI.column_name(stmt, i) ?? fail sql.Error.Decode
+        columns.push(ptr.to_str() ?? fail sql.Error.Decode)
+    }
+    let items = Vec.new<sql.Record>()
+    loop {
+        let rc = NativeSQLiteABI.step(stmt)
+        if rc == 101 { break }
+        if rc != 100 { fail sqlite_failure(db) }
+        let vals = Vec.new<sql.Val>()
+        for i in 0i32..count { vals.push(sqlite_value(stmt, i)?) }
+        items.push(.{ vals })
+    }
+    .Rows { rows: sql.Rows { columns, items } }
+}
+
+@derive(Copy)
+priv struct SQLiteConnection { db: u64, active: u64 = 0, serial: u64 = 0, reading: bool = false }
+
+priv fn native_connection(path: str) -> std.sync.Mutex<SQLiteConnection>
+    needs { NativeSQLiteABI } fails { sql.Error } {
+    if !path.starts_with("/") || path.contains("\0") || path.starts_with("//") { fail .Usage }
+    if NativeSQLiteABI.threadsafe() == 0 { fail .Usage }
+    let handle = [0u64]
+    // SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX
+    let rc = NativeSQLiteABI.open("$path\0", mut handle, 65542, 0)
+    let db = handle[0]
+    if db == 0 { fail .Connection }
+    errdefer { let _ = NativeSQLiteABI.close(db) }
+    if rc != 0 { fail .Connection }
+    sqlite_script(db, "PRAGMA busy_timeout=500; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;
+        PRAGMA foreign_keys=ON; PRAGMA read_uncommitted=OFF;")?
+    let check = sqlite_stmt(db, "SELECT (SELECT journal_mode FROM pragma_journal_mode)='wal'
+        AND (SELECT synchronous FROM pragma_synchronous)=2 AND (SELECT foreign_keys FROM pragma_foreign_keys)=1
+        AND (SELECT timeout FROM pragma_busy_timeout)=500 AND (SELECT read_uncommitted FROM pragma_read_uncommitted)=0")?
+    defer { let _ = NativeSQLiteABI.release(check) }
+    if NativeSQLiteABI.step(check) != 100 || NativeSQLiteABI.integer(check, 0) != 1 { fail .Usage }
+    std.sync.Mutex.new(SQLiteConnection { db })
+}
+
+priv fn sqlite_scope(c: SQLiteConnection, tx: sql.TxScope) fails { sql.Error } {
+    match tx {
+        .Auto => { if c.active != 0 { fail .Transaction } },
+        .In(id) => { if id == 0 || id != c.active { fail .Transaction } },
+    }
+}
+
+priv fn sqlite_begin(mut c: SQLiteConnection, mode: sql.TxMode) -> u64 needs { NativeSQLiteABI } fails { sql.Error } {
+    if c.active != 0 { fail .Transaction }
+    let begin = match mode {
+        .Immediate => "BEGIN IMMEDIATE", .Deferred => "BEGIN DEFERRED",
+        .Exclusive => "BEGIN EXCLUSIVE", .ReadOnly => "BEGIN DEFERRED",
+    }
+    sqlite_script(c.db, begin)?
+    c.serial += 1
+    c.active = c.serial
+    c.reading = mode == .ReadOnly
+    c.active
+}
+
+priv fn sqlite_end(mut c: SQLiteConnection, id: u64, verb: str) needs { NativeSQLiteABI } fails { sql.Error } {
+    sqlite_scope(c, .In(id))?
+    defer {
+        if NativeSQLiteABI.auto(c.db) != 0 {
+            c.active = 0
+            c.reading = false
+        }
+    }
+    sqlite_script(c.db, verb)?
+}
+
+priv fn sqlite_close(move db: std.sync.Mutex<SQLiteConnection>) needs { NativeSQLiteABI } {
+    let _ = NativeSQLiteABI.close(std.sync.Mutex.into_inner(move db).db)
+}
+
+priv layer NativeTrial(path: str): sql.Db needs { NativeSQLiteABI } fails { sql.Error } {
+    let db: std.sync.Mutex<SQLiteConnection> = native_connection(path)?
+    defer sqlite_close(move db)
+
+    fn dialect() -> sql.Dialect { .Sqlite }
+    fn run(tx: sql.TxScope, kind: sql.BatchKind, s: str, params: [sql.Val], _stmt_id: u64)
+        -> sql.BatchOut fails { sql.Error } {
+        let result = db.with { mut c => try {
+            sqlite_scope(c, tx)?
+            // Read-only transactions accept only queries. sqlite_run
+            // checks sqlite3_stmt_readonly before the first step as well.
+            if c.reading && kind != .Query { fail sql.Error.Usage }
+            sqlite_run(c.db, kind, s, params)?
+        } }
+        result?
+    }
+    fn exec_script(s: str) fails { sql.Error } {
+        let result = db.with { mut c => try {
+            if c.reading { fail sql.Error.Usage }
+            sqlite_script(c.db, s)?
+        } }
+        result?
+    }
+    fn begin(mode: sql.TxMode) -> u64 fails { sql.Error } {
+        let result = db.with { mut c => try sqlite_begin(mut c, mode) }
+        result?
+    }
+    fn commit(id: u64) fails { sql.Error } {
+        let result = db.with { mut c => try sqlite_end(mut c, id, "COMMIT") }
+        result?
+    }
+    fn rollback(id: u64) fails { sql.Error } {
+        let result = db.with { mut c => try sqlite_end(mut c, id, "ROLLBACK") }
+        result?
+    }
+    fn run_savepoint(id: u64, op: sql.SavepointOp, seq: u64) fails { sql.Error } {
+        if seq == 0 { fail .Usage }
+        let cmd = match op {
+            .Save => "SAVEPOINT sp_$seq", .Release => "RELEASE SAVEPOINT sp_$seq",
+            .Rollback => "ROLLBACK TO SAVEPOINT sp_$seq",
+        }
+        let result = db.with { mut c => try {
+            sqlite_scope(c, .In(id))?
+            sqlite_script(c.db, cmd)?
+        } }
+        result?
+    }
+}

@@ -1,0 +1,198 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct Preparation {
+    applied: u64, provider: str = "", version: str = "",
+}
+
+@derive(std.Json)
+priv struct Backend {
+    observed: str = "", version: str = "", settings: str = "", catalog: str = "",
+    image: str = "", preparation_sha256: str = "", migrations: u64 = 0,
+    executable: str = "", app_sha256: str = "", db_sha256: str = "",
+    workers: u64 = 2, listeners: u64 = 1, recovered: bool = false,
+}
+
+@derive(std.Json)
+priv struct Evidence {
+    app: str, requested: str, backend: Backend, protocol_sha256: str, fixture_sha256: str, trace_sha256: str,
+    configuration: database_benchmark.Configuration,
+    host_sha256: str, actions: Vec<database_benchmark.Receipt>, probes: Vec<database_benchmark.Probe>,
+    records: database_benchmark.Reconciliation, failure: str, scored: bool = false,
+}
+
+priv struct Trial {
+    data: Backend, run: Replay = .{}, cookies: Vec<str> = [], snapshot: str = "",
+}
+
+priv fn executable(mode: str) -> str {
+    match mode {
+        "mysql" => "bench_mysql",
+        "mongodb" => "bench_mongo",
+        "sqlite" => "bench_sqlite",
+        _ => "bench_app",
+    }
+}
+
+priv fn quick_command(c: Config, move args: Vec<str>, label: str) -> str
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = app_command(c, executable(c.mode), move args)
+    cmd.timeout_ns = 60_000_000_000
+    let result = std.sys.Process.run_status(cmd)?
+    require(result.status == .Code(0), label)?
+    move result.stdout
+}
+
+priv fn create_board(c: Config, target: str, work: database_benchmark.Plan, mut t: Trial)
+    needs { std.sys.Process, std.sys.Fs } fails { std.sys.IoError } {
+    let initial = quick_command(c, ["db", "prepare", "--database", target.clone()], "schema creation")?
+    let first = std.json.decode<Preparation>(initial) ?? fail std.sys.io(.Invalid, "schema report")
+    require(first.applied > 0, "reused database")?
+    t.data.migrations = first.applied
+    t.data.preparation_sha256 = std.enc.hex_32(std.crypto.sha256(initial))
+    if c.mode == "mongodb" {
+        require(first.provider == "mongodb" && first.version.starts_with("8."), "wrong MongoDB version")?
+        t.data.version = first.version.clone()
+    }
+    let second = quick_command(c, ["db", "prepare", "--database", target.clone()], "schema verification")?
+    let again = std.json.decode<Preparation>(second) ?? fail std.sys.io(.Invalid, "second schema report")
+    require(again.applied == 0 && again.version == first.version, "schema changed on second prepare")?
+    let roster = "${c.dir}/sessions"
+    let _ = quick_command(c, ["bench-import", "--database", target.clone(), "--fixture", "${c.dir}/fixture.csv",
+                              "--roster", roster.clone()], "quick fixture import")?
+    t.cookies = load_sessions(roster, c.app, work.members)?
+}
+
+priv fn terminate_owner(mut child: std.sys.IoChild) needs { std.sys.Process } fails { std.sys.IoError } {
+    std.sys.Process.kill(child.pid().to_u64(), std.sys.SIGKILL) ?? fail std.sys.io(.Invalid, "owner already stopped")
+    require(child.wait_within(5_000_000_000)? is .Some(.Signal { number: 9 }), "unexpected owner exit")?
+}
+
+priv fn listener(mut child: std.sys.IoChild, workers: u64, mut info: Backend) -> u16
+    needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let ready = std.json.decode<Ready>(startup(mut child)?) ?? fail std.sys.io(.Invalid, "application ready line")
+    require(ready.event == "ready" && ready.workers == workers && ready.port > 0, "wrong worker count")?
+    let hash = executable_digest(child.pid().to_u64())?
+    if info.executable == "bench_sqlite" {
+        let pid = child.pid().to_u64()
+        require(read("/proc/$pid/maps")?.contains("/libsqlite3.so"), "native SQLite is not loaded")?
+    }
+    require(info.app_sha256.is_empty() || info.app_sha256 == hash, "changed application")?
+    info.app_sha256 = hash
+    ready.port
+}
+
+priv fn quick_app(c: Config, target: str, work: database_benchmark.Plan, reopened: bool, mut t: Trial)
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    if !reopened { create_board(c, target, work, mut t)? }
+    else {
+        t.snapshot = quick_command(c, ["bench-export", "--database", target.clone()], "reopened record export")?
+    }
+    let workers = if c.mode == "mysql" { 1u64 } else { 2u64 }
+    t.data.workers = workers
+    let command = app_command(c, executable(c.mode), ["server", "--database", target.clone(), "--port", "0",
+                                                      "--workers", "$workers"])
+    let app = std.sys.spawn_io(command, std.sys.SpawnOptions.piped())?
+    defer app.abort()
+    let port = listener(mut app, workers, mut t.data)?
+    if reopened {
+        after_reopen(mut t.run, c.app, port, t.cookies)?
+        stop(mut app)?
+        t.data.recovered = true
+        return
+    }
+    if c.mode == "mysql" {
+        let peer = std.sys.spawn_io(command, std.sys.SpawnOptions.piped())?
+        defer peer.abort()
+        let other = listener(mut peer, workers, mut t.data)?
+        t.data.listeners = 2
+        play(mut t.run, c.app, port, other, t.cookies, work)?
+        terminate_owner(mut peer)?
+    } else { play(mut t.run, c.app, port, port, t.cookies, work)? }
+    terminate_owner(mut app)?
+}
+
+priv fn local_check(c: Config, work: database_benchmark.Plan, mut t: Trial)
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let file = journal(c)
+    for reopened in [false, true] {
+        if c.mode == "hemocortex-server" {
+            let db = std.sys.spawn_io(app_command(c, "demo_db", [file.clone(), "0"]), std.sys.SpawnOptions.piped())?
+            defer db.abort()
+            let line = startup(mut db)?
+            let target = endpoint(line, db.pid().to_u64())?
+            let hash = executable_digest(db.pid().to_u64())?
+            require(!reopened || t.data.db_sha256 == hash, "changed database process")?
+            t.data.db_sha256 = hash
+            t.data.version = line.trim().split(" ")[2].clone()
+            quick_app(c, target, work, reopened, mut t)?
+            if !reopened { terminate_owner(mut db)? } else { stop(mut db)? }
+        } else { quick_app(c, file, work, reopened, mut t)? }
+        check_file(c)?
+    }
+    if c.mode == "sqlite" {
+        let cmd = std.sys.command("sqlite3")
+        cmd.args = ["-readonly", file.clone(), "SELECT sqlite_version(); PRAGMA journal_mode; PRAGMA integrity_check; SELECT name FROM sqlite_schema WHERE type='index' ORDER BY name;"]
+        cmd.timeout_ns = 15_000_000_000
+        let result = std.sys.Process.run_status(cmd)?
+        let rows = result.stdout.trim().split("\n")
+        require(result.status == .Code(0) && rows.len() > 3 && rows[1] == "wal" && rows[2] == "ok", "SQLite file integrity")?
+        t.data.observed = "sqlite"
+        t.data.version = rows[0].clone()
+        t.data.settings = "WAL FULL foreign_keys=ON"
+        t.data.catalog = result.stdout.trim().clone()
+    } else {
+        t.data.observed = if t.data.db_sha256.is_empty() { "hemocortex-embedded" } else { "hemocortex-server" }
+        if t.data.db_sha256.is_empty() {
+            let binary = app_command(c, "demo_db", ["--version"])
+            binary.timeout_ns = 5_000_000_000
+            let same_lock = std.sys.Process.run_status(binary)?
+            require(same_lock.status == .Code(0), "matching Hemocortex build version")?
+            t.data.version = same_lock.stdout.trim().strip_prefix("hemocortex ") ?? fail std.sys.io(.Invalid, "build version")
+        }
+        t.data.settings = "WAL v2 synced journal and marker directory"
+        t.data.catalog = journal_catalog(file)?
+    }
+}
+
+priv fn failure(e: Evidence) -> str {
+    let wrong = database_benchmark.identity_failure(e.requested, e.backend.observed)
+    if !wrong.is_empty() { return wrong }
+    if !e.backend.recovered { return "recovery incomplete" }
+    if !confirmed(e) { return "unverified backend settings" }
+    let http = database_benchmark.receipt_failure(e.app, e.actions)
+    if !http.is_empty() { return http }
+    let probes = database_benchmark.probe_failure(e.app, e.probes)
+    if !probes.is_empty() { return probes }
+    e.records.reason.clone()
+}
+
+priv fn exercise(args: Vec<str>) -> (Evidence, str)
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Env, std.sys.Random }
+    fails { std.sys.IoError } {
+    require(args.len() == 4 || args.len() == 6, "expected APP ROOT PROVIDER [INIT INSPECT]")?
+    let app = args[1]
+    let mode = args[3]
+    require(database_benchmark.identity_failure(mode, mode).is_empty(), "unknown provider")?
+    require(args[2].starts_with("/") && (mode == "mongodb") == (args.len() == 6), "expected checkout and optional replica helpers")?
+    let dir = std.r#test.TempDir.new_in("${args[2]}/tmp", "private-preflight")?
+    defer dir.close_quiet()
+    let c = Config { app: app.clone(), root: args[2].clone(), dir: dir.path().clone(), mode: mode.clone(),
+                     unit: "", first: 0, profile: "", size: "quick" }
+    let work = database_benchmark.prepare(app, "quick", 1, 100, "${c.dir}/fixture.csv")?
+    let trial = Trial { data: Backend { executable: executable(mode) } }
+    if mode == "postgresql" || mode == "mysql" || mode == "mongodb" {
+        external_check(c, work, args, mut trial)?
+    } else { local_check(c, work, mut trial)? }
+    let (records, normalized) = database_benchmark.reconcile(app, trial.snapshot)?
+    let evidence = Evidence {
+        app: app.clone(), requested: mode.clone(), backend: move trial.data,
+        configuration: database_benchmark.configuration(mode, app),
+        host_sha256: executable_digest(std.sys.Process.pid().to_u64())?,
+        protocol_sha256: database_benchmark.PROTOCOL_SHA256, fixture_sha256: move work.fixture_sha256,
+        trace_sha256: move work.trace_sha256, actions: move trial.run.actions, probes: move trial.run.probes,
+        records, failure: "",
+    }
+    evidence.failure = failure(evidence)
+    (move evidence, normalized)
+}

@@ -1,0 +1,105 @@
+namespace database_benchmark
+
+test "a replay may never add a second vote or two points" {
+    let expected = expected_records("nightwire")
+    let copy = expected.clone()
+    copy.push(Record { entity: "vote", actor: 22, target: 42, value: "up" })
+    assert compare_records(expected, copy).reason == "duplicate vote"
+    let bad = expected.clone()
+    for i in 0..bad.len() {
+        if bad[i].entity == "story" && bad[i].id == 42 { bad[i].points += 1 }
+    }
+    assert compare_records(expected, bad).reason == "wrong story total"
+}
+
+test "former friends cannot see the same post through either URL" {
+    let probes = required_probes("coven")
+    assert probe_failure("coven", probes).is_empty()
+    for i in 0..probes.len() {
+        if probes[i].name == "revoked feed" || probes[i].name == "revoked direct" {
+            let stale = probes.clone()
+            stale[i].seen = true
+            assert probe_failure("coven", stale) == "stale private post"
+        }
+    }
+}
+
+test "a match acknowledged in either transaction order survives both replays" {
+    let expected = expected_records("fangmates")
+    let copy: Vec<Record> = []
+    for row in expected {
+        if row.entity == "match" && row.actor == 11 && row.target == 22 { continue }
+        copy.push(row.clone())
+    }
+    assert compare_records(expected, copy).reason == "missing acknowledged match"
+    let doubled = expected.clone()
+    doubled.push(Record { entity: "match", actor: 11, target: 22 })
+    assert compare_records(expected, doubled).reason == "duplicate match"
+}
+
+test "a backend cannot inherit the identity of the requested provider" {
+    assert identity_failure("sqlite", "hemocortex-embedded") == "wrong backend identity"
+    assert identity_failure("hemocortex-embedded", "hemocortex-server") == "wrong backend identity"
+    assert identity_failure("other", "other") == "wrong backend identity"
+    assert identity_failure("postgresql", "postgresql").is_empty()
+}
+
+test "snapshot decode accepts an application-specific row with no irrelevant fields" {
+    let line = r#"{"entity":"member","id":1,"actor":0,"target":0,"value":"Member1","detail":"31"}"#
+    assert std.json.decode<Record>(line)?.id == 1
+}
+
+test "the order of physical rows is immaterial and every field stays significant" {
+    let nights = expected_records("nightwire")
+    let reversed = nights.clone()
+    reversed.reverse()
+    let same = compare_records(nights, reversed)
+    assert same.reason.is_empty()
+    assert same.expected.rows == 1129 && same.observed.points == 19 && same.observed.votes == 19
+    let network = expected_records("coven")
+    let counts = inventory(network)
+    assert counts.rows == 1119 && counts.friendships == 209 && counts.posts == 810
+    let people = expected_records("fangmates")
+    let dating = inventory(people)
+    assert dating.rows == 1131 && dating.decisions == 930 && dating.matches == 101
+    assert people[21].first_date == "A midnight set at the jazz club, then bagels."
+    let bad = people.clone()
+    bad[21].first_date = "different"
+    assert compare_records(people, bad).reason == "changed member"
+    assert (try reconcile("coven", "bad json")) is .Err(_)
+}
+
+test "HTTP receipts require all actions, overlap and exactly one match creator" {
+    let actions = trace_block("fangmates", scale("quick"), SEED, 0)
+    let receipts = Vec.new<Receipt>()
+    let pair = 0u64
+    for a in actions {
+        if a.id == a.race { pair = a.id - 1 }
+        let read = a.method == "GET"
+        receipts.push(Receipt { id: a.id, expected: effect(a), status: if read { 200 } else { 303 },
+            follow: if read { 0 } else { 200 }, correct_view: true, started_ns: a.slot * 1000,
+            response_ns: a.slot * 1000 + 100, matched: a.id == a.race })
+    }
+    assert receipt_failure("fangmates", receipts).is_empty()
+    receipts[pair + 1].matched = true
+    assert receipt_failure("fangmates", receipts) == "expected one completing like"
+    receipts[pair].matched = false
+    assert receipt_failure("fangmates", receipts).is_empty()
+    receipts[pair + 1].response_ns += 100
+    receipts[pair + 1].started_ns += 100
+    assert receipt_failure("fangmates", receipts) == "missed race"
+    receipts[pair + 1].started_ns -= 100
+    receipts[0].expected = "unrelated"
+    assert receipt_failure("fangmates", receipts) == "wrong action identity"
+    assert receipt_failure("fangmates", []) == "missing HTTP outcomes"
+}
+
+test "a feed must contain exactly the authorized IDs in order" {
+    let view = View { notes: true, post_ids: [42, 3], markers: ["two"] }
+    let correct = "two <a href=\"/posts/42\"></a><a href=\"/posts/3\"></a>"
+    assert view_matches(view, correct)
+    assert !view_matches(view, correct.replace("/42", "/420"))
+    assert !view_matches(view, "$correct<a href=\"/posts/2\"></a>")
+    assert !view_matches(view, "two <a href=\"/posts/3\"></a><a href=\"/posts/42\"></a>")
+    assert !view_matches(view, correct.replace("two", "three"))
+}

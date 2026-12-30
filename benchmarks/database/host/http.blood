@@ -22,6 +22,12 @@ priv fn exchange(port: u16, path: str, cookie: str, fields: str, deadline: u64 =
     let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port),
         .Some(.{ sec: (left / 1_000_000_000).to_i64(), nsec: (left % 1_000_000_000).to_i64() }))?
     defer std.sys.Net.close_quiet(move fd)
+    request(fd, port, path, cookie, fields)?
+    response_from(fd, path, cookie, end)?
+}
+
+priv fn request(fd: std.os.Fd, port: u16, path: str, cookie: str, fields: str)
+    needs { std.sys.Net } fails { std.sys.IoError } {
     let host = "127.0.0.1:$port"
     let method = if fields.is_empty() { "GET" } else { "POST" }
     let message = "$method $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n"
@@ -31,6 +37,10 @@ priv fn exchange(port: u16, path: str, cookie: str, fields: str, deadline: u64 =
     }
     message.push("\r\n$fields")
     std.sys.Net.send(fd, message)?
+}
+
+priv fn response_from(fd: std.os.Fd, path: str, cookie: str, end: u64) -> Reply
+    needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError } {
     std.sys.Net.set_nonblocking(fd, true)?
     let poll = std.sys.Poll.open()?
     defer { let _ = try std.sys.Poll.close(mut poll) }

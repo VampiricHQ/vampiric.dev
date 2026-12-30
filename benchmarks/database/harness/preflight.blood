@@ -1,0 +1,176 @@
+namespace database_benchmark
+
+@derive(Eq, std.Json)
+pub struct Probe {
+    pub name: str, pub status: u16, pub seen: bool,
+}
+
+priv fn check(name: str, status: u16 = 200, seen: bool = true) -> Probe {
+    Probe { name: name.clone(), status, seen }
+}
+
+priv fn required_probes(app: str) -> Vec<Probe> {
+    if app == "nightwire" {
+        return [check("tie 7"), check("tie 42"), check("wrong parent", 422, false),
+                check("winner 42"), check("runner up 7"), check("reopened 42"), check("reopened 7")]
+    }
+    if app == "coven" {
+        return [check("pending feed", 200, false), check("pending direct", 404, false),
+                check("accept", 303), check("accepted feed"), check("accepted direct"),
+                check("remove", 303), check("revoked feed", 200, false), check("revoked direct", 404, false),
+                check("Ren direct"), check("reopened feed", 200, false), check("reopened direct", 404, false),
+                check("reopened Ren")]
+    }
+    [check("before like", 404, false), check("Mira chat"), check("Sol chat"),
+     check("replay Mira", 303), check("replay Sol", 303), check("Ren read", 404, false),
+     check("Ren write", 404, false), check("reopened Mira"), check("reopened Sol"),
+     check("reopened Ren", 404, false)]
+}
+
+pub fn probe_failure(app: str, probes: Vec<Probe>) -> str {
+    let required = required_probes(app)
+    if !apps().contains(app) || probes.len() != required.len() { return "missing permission or replay probe" }
+    for i in 0..required.len() {
+        if required[i] != probes[i] {
+            if app == "coven" && !required[i].seen && probes[i].seen { return "stale private post" }
+            return "failed ${required[i].name}"
+        }
+    }
+    ""
+}
+
+// The public receipt contains the business outcome and HTTP response facts.
+// Never retain headers, form proofs or HTML, even for a refused action.
+@derive(std.Json)
+pub struct Receipt {
+    pub id: u64, pub expected: str, pub status: u16, pub follow: u16,
+    pub matched: bool, pub correct_view: bool,
+    pub started_ns: u64, pub response_ns: u64,
+}
+
+pub fn effect(a: Action) -> str {
+    match a.kind {
+        "vote" => "ensure vote ${a.actor}/${a.target}",
+        "reply" => "reply ${a.actor}/${a.target}/${a.value}",
+        "decision" => if a.race == 0 { "${a.value} ${a.actor}/${a.target}" }
+                      else { "like ${a.actor}/${a.target} and one mutual match" },
+        "publish" => "friends post ${a.actor}/${a.value}",
+        "friendship" => "pending ${a.actor}/${a.target}",
+        _ => "read ${a.kind} ${a.actor}/${a.target}",
+    }
+}
+
+pub fn receipt_failure(app: str, receipts: Vec<Receipt>) -> str {
+    if !apps().contains(app) || receipts.len() != 100 { return "missing HTTP outcomes" }
+    let actions = trace_block(app, scale("quick"), SEED, 0)
+    for i in 0..actions.len() {
+        let r = receipts[i]
+        let a = actions[i]
+        if r.id != a.id || r.expected != effect(a) { return "wrong action identity" }
+        if r.response_ns <= r.started_ns { return "invalid request interval" }
+        if a.method == "GET" {
+            if r.status != 200 || r.follow != 0 { return "read failed at ${r.id}" }
+        } else if r.status != 303 || r.follow != 200 { return "write failed at ${r.id}" }
+        if !r.correct_view { return "wrong response at ${r.id}" }
+        if r.matched && a.if_matched.is_empty() { return "unexpected match" }
+        if a.race == a.id {
+            let other = receipts[i + 1]
+            if r.started_ns >= other.response_ns || other.started_ns >= r.response_ns { return "missed race" }
+            if app == "fangmates" && other.matched == r.matched { return "expected one completing like" }
+        }
+    }
+    ""
+}
+
+// Expected content of the final GET after each serial action. Mutations in
+// a race commute for these views. Either partner can be the completing like.
+pub struct View {
+    pub markers: Vec<str>,
+    pub post_ids: Vec<u64>,
+    pub notes: bool = false,
+}
+
+priv fn feed_view(a: Action, rows: Vec<Record>) -> View {
+    let peers = std.Set.new<u64>()
+    let _ = peers.insert(a.actor)
+    for row in rows {
+        if row.entity != "friendship" || row.value != "accepted" { continue }
+        if row.actor == a.actor { let _ = peers.insert(row.target) }
+        if row.target == a.actor { let _ = peers.insert(row.actor) }
+    }
+    let ids = Vec.new<u64>()
+    let tags = Vec.new<str>()
+    let total = 0u64
+    for i in 0..rows.len() {
+        let post = rows[rows.len() - i - 1]
+        if post.entity != "post" || !peers.contains(post.actor) { continue }
+        total += 1
+        if ids.len() < 50 && (a.kind != "post" || post.id == a.target) {
+            ids.push(post.id)
+            tags.push("<p>${post.value}</p>")
+        }
+    }
+    tags.push("<strong>$total notes</strong>")
+    View { markers: move tags, post_ids: move ids, notes: true }
+}
+
+priv fn story_view(a: Action, rows: Vec<Record>) -> View {
+    // Only story 42 receives votes in the first block.
+    let points = 0u64
+    for row in rows {
+        if row.entity == "vote" && row.target == 42 { points += 1 }
+    }
+    let id = if a.kind == "reply" { story_id((a.target + SEED) % 200) }
+        else if a.kind == "vote" { a.target }
+        else if a.target <= 2 && points > 0 { if a.target == 1 { 42u64 } else { 7u64 } }
+        else { story_id(a.target - 1) }
+    let tags = Vec.new<str>()
+    for row in rows {
+        if row.entity == "story" && row.id == id {
+            tags.push("<h1><a href=\"/stories/$id\">${row.value}</a>")
+            tags.push(" · ${row.points}<")
+        }
+    }
+    if a.kind == "ranked" { tags.push("Rank ${a.target} of 200") }
+    if a.kind == "vote" { tags.push("Upvoted · $points<") }
+    if a.kind == "reply" { tags.push(">${a.value}<") }
+    View { markers: move tags, post_ids: [] }
+}
+
+priv fn profile_view(a: Action, rows: Vec<Record>) -> View {
+    if a.kind == "match" { return View { markers: ["Send the first note", "/matches/${a.target}/messages"], post_ids: [] } }
+    let skip = std.Set.new<u64>()
+    let _ = skip.insert(a.actor)
+    for row in rows {
+        if row.entity == "decision" && row.actor == a.actor { let _ = skip.insert(row.target) }
+    }
+    let best = 100u64
+    while best > 0 && skip.contains(best) { best -= 1 }
+    View { markers: ["name=\"target\" value=\"$best\""], post_ids: [] }
+}
+
+pub fn quick_views(app: str) -> Vec<View> {
+    let rows = seed_records(app)
+    let views = Vec.new<View>()
+    let next = 801u64
+    for a in trace_block(app, scale("quick"), SEED, 0) {
+        apply_action(a, mut rows, mut next)
+        if app == "coven" { views.push(feed_view(a, rows)) }
+        else if app == "nightwire" { views.push(story_view(a, rows)) }
+        else { views.push(profile_view(a, rows)) }
+    }
+    move views
+}
+
+pub fn view_matches(view: View, body: str) -> bool {
+    if view.markers.is_empty() { return false }
+    for marker in view.markers { if !body.contains(marker) { return false } }
+    if view.notes {
+        let parts = body.split("href=\"/posts/")
+        if parts.len() != view.post_ids.len() + 1 { return false }
+        for i in 0..view.post_ids.len() {
+            if !parts[i + 1].starts_with("${view.post_ids[i]}\"") { return false }
+        }
+    }
+    true
+}

@@ -1,0 +1,129 @@
+namespace mongo_inspect
+
+// Read-only assertions about the three disposable v3 application databases.
+// The caller supplies a port and an application, never a URI or a command.
+priv extern service Driver {
+    priv fn init() = "mongoc_init"
+    priv fn shutdown() = "mongoc_cleanup"
+    priv fn client(@ptr uri: [u8]) -> u64 = "mongoc_client_new"
+    priv fn destroy(client: u64) = "mongoc_client_destroy"
+    priv fn doc(@ptr json: [u8], size: i64, error: u64) -> u64 = "bson_new_from_json"
+    priv fn release(doc: u64) = "bson_destroy"
+    priv fn alloc(size: u64) -> u64 = "bson_malloc0"
+    priv fn free(ptr: u64) = "bson_free"
+    priv fn command(client: u64, @ptr db: [u8], doc: u64, prefs: u64, reply: u64, error: u64) -> bool = "mongoc_client_command_simple"
+    priv fn json(doc: u64, @ptr mut size: [u64]) -> Option<std.ffi.CStr> = "bson_as_relaxed_extended_json"
+    priv fn free_json(text: std.ffi.CStr) = "bson_free"
+}
+
+@derive(std.Json)
+priv struct Evidence { version: str, settings: str, catalog: str }
+
+@derive(Copy, Eq, Show)
+priv enum Problem { Usage, Connection, Read, Document, Primary, Journal, Catalog }
+
+priv fn database(app: str) -> str fails { Problem } {
+    match app {
+        "nightwire" => "nightwire_benchmark",
+        "fangmates" => "fangmates_bench",
+        "coven" => "coven_benchmark",
+        _ => fail .Usage,
+    }
+}
+
+priv fn uri(text: str) -> str fails { Problem } {
+    let port = std.num.parse_u16(text) ?? fail Problem.Usage
+    if port == 0 || "$port" != text { fail .Usage }
+    "mongodb://127.0.0.1:$port/?directConnection=true&replicaSet=vamp_preflight&readPreference=primary&serverSelectionTimeoutMS=5000&socketTimeoutMS=5000"
+}
+
+priv fn read(client: u64, db: str, query: str) -> str needs { Driver } fails { Problem } {
+    let doc = Driver.doc(query, query.len().to_i64(), 0)
+    if doc == 0 { fail .Document }
+    defer Driver.release(doc)
+    // libbson 2.x asserts sizeof(bson_t) == 128. The command initializes
+    // the caller-owned BSON result even if it reports an error.
+    let reply = Driver.alloc(128)
+    if reply == 0 { fail .Document }
+    defer Driver.free(reply)
+    let ok = Driver.command(client, "$db\0", doc, 0, reply, 0)
+    defer Driver.release(reply)
+    if !ok { fail .Read }
+    let size = [0u64]
+    let raw = Driver.json(reply, mut size) ?? fail Problem.Document
+    defer Driver.free_json(raw)
+    if size[0] > 4_194_304 { fail .Document }
+    raw.to_str() ?? fail Problem.Document
+}
+
+priv fn parse(text: str) -> std.json.Value fails { Problem } {
+    std.json.decode<std.json.Value>(text) ?? fail Problem.Document
+}
+
+priv fn field(row: std.json.Value, key: str) -> std.json.Value fails { Problem } {
+    row.get(key) ?? fail Problem.Document
+}
+
+priv fn string_field(row: std.json.Value, key: str) -> str fails { Problem } {
+    field(row, key)?.as_str() ?? fail Problem.Document
+}
+
+priv fn yes(row: std.json.Value, key: str) -> bool fails { Problem } {
+    field(row, key)?.as_bool() ?? fail Problem.Document
+}
+
+@derive(std.Json)
+priv struct Hello { setName: str, hosts: Vec<str>, primary: str, isWritablePrimary: bool, maxWireVersion: i64 }
+
+priv fn check_primary(response: str) fails { Problem } {
+    let hello = std.json.decode<Hello>(response) ?? fail Problem.Primary
+    if hello.setName != "vamp_preflight" || !hello.isWritablePrimary || hello.hosts != ["127.0.0.1:27017"] ||
+       hello.primary != hello.hosts[0] || hello.maxWireVersion != 25 { fail .Primary }
+}
+
+priv fn durability(status: std.json.Value, config: std.json.Value) -> str fails { Problem } {
+    let engine = field(status, "storageEngine")?
+    let log = field(field(status, "wiredTiger")?, "log")?
+    let syncs = field(log, "log sync operations")?.as_u64() ?? fail Problem.Journal
+    let rs = field(config, "config")?
+    if string_field(engine, "name")? != "wiredTiger" || !yes(engine, "persistent")? ||
+       !yes(engine, "supportsSnapshotReadConcern")? || syncs == 0 || string_field(rs, "_id")? != "vamp_preflight" ||
+       !yes(rs, "writeConcernMajorityJournalDefault")? { fail .Journal }
+    "set=vamp_preflight primary=true members=1 storageEngine=wiredTiger persistent=true supportsSnapshotReadConcern=true writeConcernMajorityJournalDefault=true logSyncObserved=true"
+}
+
+priv fn inspect(port: str, app: str) -> Evidence needs { Driver } fails { Problem } {
+    let db = database(app)?
+    let client = Driver.client("${uri(port)?}\0")
+    if client == 0 { fail .Connection }
+    defer Driver.destroy(client)
+    check_primary(read(client, "admin", r#"{"hello":1}"#)?)?
+    let status = parse(read(client, "admin", r#"{"serverStatus":1,"metrics":0,"tcmalloc":0}"#)?)?
+    let config = parse(read(client, "admin", r#"{"replSetGetConfig":1}"#)?)?
+    let version = string_field(status, "version")?
+    if !version.starts_with("8.0.") { fail .Primary }
+    let _ = std.num.parse_u64(version[4..version.len()]) ?? fail Problem.Primary
+    let settings = durability(status, config)?
+    let catalog = indexes(client, db)?
+    Evidence { version, settings, catalog }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 2 { return 2 }
+    provide { Driver } {
+        Driver.init()
+        defer Driver.shutdown()
+        let evidence = try inspect(args[0], args[1])
+        match move evidence {
+            .Ok(row) => {
+                std.sys.Stdio.write_out_no_sigpipe("${std.json.encode(row)}\n")?
+                0
+            },
+            .Err(reason) => {
+                std.sys.Stdio.write_err_bytes_no_sigpipe("MongoDB trial inspection failed ($reason)\n")?
+                1
+            },
+        }
+    }
+}

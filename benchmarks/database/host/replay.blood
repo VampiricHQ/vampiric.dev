@@ -1,0 +1,154 @@
+namespace db_host
+
+priv struct Replay {
+    probes: Vec<database_benchmark.Probe> = [],
+    actions: Vec<database_benchmark.Receipt> = [],
+}
+
+priv fn observe(mut run: Replay, name: str, page: Reply, seen: bool) {
+    run.probes.push(database_benchmark.Probe { name: name.clone(), status: page.status, seen })
+}
+
+priv fn probe_read(mut run: Replay, name: str, port: u16, path: str, cookie: str, marker: str)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let page = exchange(port, path, cookie, "")?
+    let seen = page.body.contains(marker)
+    if marker == "Meet at moonrise" { seen = seen || page.body.contains("href=\"/posts/42\"") }
+    if marker == "Send the first note" { seen = seen || page.body.contains("/messages\"") }
+    observe(mut run, name, page, seen)
+}
+
+priv fn before_block(mut run: Replay, app: str, port: u16, cookies: Vec<str>)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let sol = cookies[42]
+    if app == "nightwire" {
+        probe_read(mut run, "tie 7", port, "/page/1", sol, "href=\"/stories/7\"")?
+        probe_read(mut run, "tie 42", port, "/page/2", sol, "href=\"/stories/42\"")?
+        let form = exchange(port, "/stories/42", sol, "")?
+        let proof = hidden(form.body, "proof")?
+        let refused = exchange(port, "/stories/42/comments", sol, "proof=$proof&parent=1&body=Wrong+thread")?
+        observe(mut run, "wrong parent", refused, !refused.location.is_empty())
+    } else if app == "coven" {
+        probe_read(mut run, "pending feed", port, "/?before=43", sol, "Meet at moonrise")?
+        probe_read(mut run, "pending direct", port, "/posts/42", sol, "Meet at moonrise")?
+    } else {
+        probe_read(mut run, "before like", port, "/matches/11", sol, "Send the first note")?
+    }
+}
+
+priv fn friendship(mut run: Replay, port: u16, cookie: str, target: u64, verb: str)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let page = exchange(port, "/?target=$target", cookie, "")?
+    let form = submit("friendship", page, page.body, .{ path: "/friends/$target", fields: "action=$verb" })?
+    let result = exchange(port, form.path, cookie, form.form)?
+    observe(mut run, verb, result, result.location == "/")
+}
+
+priv fn after_block(mut run: Replay, app: str, port: u16, cookies: Vec<str>,
+                     schedule: database_benchmark.Plan, fields: Vec<str>)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let sol = cookies[42]
+    if app == "nightwire" {
+        probe_read(mut run, "winner 42", port, "/page/1", sol, "Upvoted · 19<")?
+        probe_read(mut run, "runner up 7", port, "/page/2", sol, "href=\"/stories/7\"")?
+    } else if app == "coven" {
+        friendship(mut run, port, sol, 11, "accept")?
+        probe_read(mut run, "accepted feed", port, "/?before=43", sol, "Meet at moonrise")?
+        probe_read(mut run, "accepted direct", port, "/posts/42", sol, "Meet at moonrise")?
+        friendship(mut run, port, cookies[20], 22, "remove")?
+        probe_read(mut run, "revoked feed", port, "/?before=43", sol, "Meet at moonrise")?
+        probe_read(mut run, "revoked direct", port, "/posts/42", sol, "Meet at moonrise")?
+        probe_read(mut run, "Ren direct", port, "/posts/42", cookies[64], "Meet at moonrise")?
+    } else {
+        // Verify that both reads succeed BEFORE giving either side a chance
+        // to repair a missing match by repeating the exact original request.
+        probe_read(mut run, "Mira chat", port, "/matches/22", cookies[20], "Send the first note")?
+        probe_read(mut run, "Sol chat", port, "/matches/11", sol, "Send the first note")?
+        for a in schedule.actions {
+            if a.race == 0 { continue }
+            let replay = exchange(port, a.path, cookies[lane(a)], fields[a.id - 1])?
+            observe(mut run, "replay ${database_benchmark.member_name(a.actor)}", replay, replay.location == a.if_matched)
+        }
+        let ren = cookies[64]
+        probe_read(mut run, "Ren read", port, "/matches/11", ren, "Send the first note")?
+        let own = exchange(port, "/matches/34", ren, "")?
+        let token = hidden(own.body, "token")?
+        let nonce = hidden(own.body, "nonce")?
+        let denied = exchange(port, "/matches/11/messages", ren, "token=$token&nonce=$nonce&body=Hello")?
+        observe(mut run, "Ren write", denied, !denied.location.is_empty() || denied.body.contains("Send the first note"))
+    }
+}
+
+priv fn after_reopen(mut run: Replay, app: str, port: u16, cookies: Vec<str>)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let sol = cookies[42]
+    if app == "nightwire" {
+        probe_read(mut run, "reopened 42", port, "/page/1", sol, "Upvoted · 19<")?
+        probe_read(mut run, "reopened 7", port, "/page/2", sol, "href=\"/stories/7\"")?
+    } else if app == "coven" {
+        probe_read(mut run, "reopened feed", port, "/?before=43", sol, "Meet at moonrise")?
+        probe_read(mut run, "reopened direct", port, "/posts/42", sol, "Meet at moonrise")?
+        probe_read(mut run, "reopened Ren", port, "/posts/42", cookies[64], "Meet at moonrise")?
+    } else {
+        probe_read(mut run, "reopened Mira", port, "/matches/22", cookies[20], "Send the first note")?
+        probe_read(mut run, "reopened Sol", port, "/matches/11", sol, "Send the first note")?
+        probe_read(mut run, "reopened Ren", port, "/matches/11", cookies[64], "Send the first note")?
+    }
+}
+
+priv fn finish_action(app: str, port: u16, a: database_benchmark.Action, cookie: str,
+                      view: database_benchmark.View, page: Reply, start: u64, end: u64) -> database_benchmark.Receipt
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let receipt = database_benchmark.Receipt { id: a.id, expected: database_benchmark.effect(a), status: page.status,
+        follow: 0, matched: false, correct_view: false, started_ns: start, response_ns: end }
+    if a.method == "GET" {
+        receipt.correct_view = signed_in(app, a.actor, page.body) && database_benchmark.view_matches(view, page.body)
+    } else if page.status == 303 {
+        let next = destination(a, page.location) ?? return receipt
+        let result = exchange(port, next, cookie, "")?
+        receipt.follow = result.status
+        receipt.matched = next != a.follow
+        receipt.correct_view = signed_in(app, a.actor, result.body) &&
+            (if receipt.matched { result.body.contains("Send the first note") && result.body.contains("$next/messages") }
+             else { database_benchmark.view_matches(view, result.body) })
+    }
+    receipt
+}
+
+// Both sockets are connected before the barrier, then both POSTs are
+// submitted before reading either response. MySQL uses two app listeners.
+priv fn play(mut run: Replay, app: str, port: u16, peer: u16, cookies: Vec<str>, schedule: database_benchmark.Plan)
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let views = database_benchmark.quick_views(app)
+    let fields = forms(port, app, schedule, cookies)?
+    before_block(mut run, app, port, cookies)?
+    let origin = std.sys.Clock.now()
+    for i in 0..schedule.actions.len() {
+        let a = schedule.actions[i]
+        let cookie = cookies[lane(a)]
+        if a.race == 0 {
+            let start = std.sys.Clock.now() - origin
+            let page = exchange(port, a.path, cookie, fields[i])?
+            run.actions.push(finish_action(app, port, a, cookie, views[i], page, start, std.sys.Clock.now() - origin)?)
+        } else if a.race == a.id {
+            let b = schedule.actions[i + 1]
+            let other = cookies[lane(b)]
+            require(cookie != other, "race requires independent sessions")?
+            let x = std.sys.Net.connect(std.sys.SocketAddr.localhost(port), .Some(.{ sec: 2, nsec: 0 }))?
+            defer std.sys.Net.close_quiet(move x)
+            let y = std.sys.Net.connect(std.sys.SocketAddr.localhost(peer), .Some(.{ sec: 2, nsec: 0 }))?
+            defer std.sys.Net.close_quiet(move y)
+            let t = std.sys.Clock.now()
+            request(x, port, a.path, cookie, fields[i])?
+            let u = std.sys.Clock.now()
+            request(y, peer, b.path, other, fields[i + 1])?
+            let first = response_from(x, a.path, cookie, t + 2_000_000_000)?
+            let v = std.sys.Clock.now()
+            let second = response_from(y, b.path, other, u + 2_000_000_000)?
+            let w = std.sys.Clock.now()
+            run.actions.push(finish_action(app, port, a, cookie, views[i], first, t - origin, v - origin)?)
+            run.actions.push(finish_action(app, peer, b, other, views[i + 1], second, u - origin, w - origin)?)
+        }
+    }
+    after_block(mut run, app, port, cookies, schedule, fields)?
+}

@@ -1,0 +1,50 @@
+namespace trial_sqlite_build
+
+// The copied app builder handles all staging of framework, views, schema,
+// and benchmark-only behavior. Hook just before the frozen Blood invocation.
+// No copied source (including the adapter) survives the child process.
+priv fn trial_builder(builder: str, local: str) -> str fails { std.sys.IoError } {
+    let mark = "command.cwd = dir.clone()"
+    if builder.count(mark) != 1 || builder.count("bench_app") != 1 {
+        fail std.sys.io(.Invalid, "benchmark builder changed")
+    }
+    builder.replace("bench_app", "bench_sqlite")
+        .replace(mark, "sqlite_stage(dir, \"$local\")?
+    if command.args[0] == \"check\" || command.args[0] == \"lint\" {
+        command.args.push(\"main.blood\")
+        command.args.push(\"native_sqlite.blood\")
+    }
+    $mark")
+}
+
+pub fn main() -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random } fails { std.sys.IoError, std.os.Errno } {
+    let args = std.os.args()
+    if args.is_empty() || args.len() > 2 || !args[0].starts_with("/") { return 2 }
+    let mode = if args.len() == 1 { "--release" } else { args[1].clone() }
+    if mode != "--check" && mode != "--lint" && mode != "--release" { return 2 }
+    let root = std.sys.Fs.resolve(args[0])?
+    let source = std.sys.Fs.read_text("$root/benchmark/build/main.blood") ?? fail std.sys.io(.Invalid, "app builder")
+    let stage = std.sys.Fs.read_text("build/stage.blood") ?? fail std.sys.io(.Invalid, "stage")
+    let part = stage.split_once("namespace trial_sqlite_build\n") ?? fail std.sys.io(.Invalid, "namespace")
+    let local = "tmp/native-${std.enc.hex_str(std.sys.Random.bytes(12)?)}"
+    let dir = "$root/$local"
+    std.sys.Fs.make_dir_all("$root/tmp")?
+    std.sys.Fs.create_dir_mode(dir, 448)?
+    defer { let _ = try std.sys.Fs.remove_tree(dir) }
+    for file in ["package", "native"] {
+        let text = std.sys.Fs.read_text("$file.blood") ?? fail std.sys.io(.Invalid, file)
+        std.sys.write_text("$dir/$file.input", text)?
+    }
+    // Keep the temporary builder outside the app package's discovery
+    // scope even when another command checks the app in parallel.
+    std.sys.write_text("$dir/workspace.blood", "Workspace { members: [\".\"], toolchain: \"0.0.24\" }\n")?
+    let builder = trial_builder(source, local)?
+    std.sys.write_text("$dir/build.blood", "$builder\n${part.after}")?
+    let cmd = std.sys.command("blood")
+    cmd.args = ["run", "$local/build.blood", "--", mode]
+    cmd.cwd = root.clone()
+    cmd.stdout = .Inherit
+    cmd.stderr = .Inherit
+    cmd.timeout_ns = 750_000_000_000
+    if std.sys.Process.run_status(cmd)?.status == .Code(0) { 0 } else { 1 }
+}

@@ -1,0 +1,22 @@
+namespace trial_sqlite_build
+
+test "the builder rejects a missing stage boundary or ambiguous output" {
+    let command = "let file = \"bench_app\"\n    command.cwd = dir.clone()"
+    let staged = trial_builder(command, "tmp/unit")?
+    assert staged.contains("\"bench_sqlite\"") && staged.contains("sqlite_stage(dir, \"tmp/unit\")?")
+    assert (try trial_builder("bench_app", "tmp/unit")) is .Err(_)
+    assert (try trial_builder("$command bench_app", "tmp/unit")) is .Err(_)
+}
+
+test "native provider substitutions fail closed on changed constructors" {
+    let one = "provide { sql.sqlite.Open(path, .{}) } { load()? }"
+    assert sqlite_calls(one, 1)? == "provide { NativeTrial(path) } { load()? }"
+    assert (try sqlite_calls("$one $one", 1)) is .Err(_)
+    assert (try sqlite_calls("sql.sqlite.Open(path, special)", 1)) is .Err(_)
+}
+
+test "a worker which changes its required services is reviewed" {
+    let example = "priv fn run() needs { std.sys.Fs } { work() }"
+    assert wire_trial(example, false)? == "priv fn run() needs { NativeSQLiteABI, std.sys.Fs } { work() }"
+    assert (try wire_trial("priv fn run() { changed() }", false)) is .Err(_)
+}

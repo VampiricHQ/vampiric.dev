@@ -1,0 +1,103 @@
+namespace db_host
+
+// Read-only observer for the three uncheckpointed fixture journals. The
+// database has already reopened and exported the rows. Verify its exact
+// v2 committed boundary and decode only the DDL names used by these apps.
+priv fn journal_catalog(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    marker(path)?
+    let head = std.sys.Fs.list_lossless("$path.head")?
+    require(head.invalid.is_empty() && head.entries.len() == 1, "expected one journal marker")?
+    let tip = std.enc.hex_decode_vec(head.entries[0].name) ?? fail std.sys.io(.Invalid, "marker name")
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(path, 134_217_728)?
+    require(tip.len() == 32 && std.bytes.load_u64_le(tip.view_of(), 8) == bytes.len(), "journal moved")?
+    catalog_frames(bytes.view_of(), std.bytes.load_u64_le(tip.view_of(), 16), std.bytes.load_u32_le(tip.view_of(), 24))?
+}
+
+priv fn catalog_frames(bytes: [u8], sequence: u64, checksum: u32) -> str fails { std.sys.IoError } {
+    require(bytes.len() >= 16 && bytes[0..16] == b"HEMOCORTEX\0\x02WAL\n", "expected v2 transaction journal")?
+    let at = 16u64
+    let frames = 0u64
+    let previous = 0u32
+    let names: Vec<str> = ["HCXHEAD2"]
+    while at < bytes.len() {
+        require(bytes.len()-at >= 48, "incomplete journal frame")?
+        frames += 1
+        let size = std.bytes.load_u64_le(bytes, at+12)
+        require(bytes[at..(at+4)] == b"HCX1" && std.bytes.load_u64_le(bytes, at+4) == frames &&
+                std.bytes.load_u32_le(bytes, at+20) == previous && size > 0 && size <= 16_777_216 &&
+                size <= bytes.len()-at-48 &&
+                std.hash.crc32c(bytes[at..(at+28)]) == std.bytes.load_u32_le(bytes, at+28), "invalid frame header")?
+        previous = std.bytes.load_u32_le(bytes, at+24)
+        let end = at + 32 + size
+        let body = bytes[(at+32)..end]
+        require(std.hash.crc32c(body) == previous && bytes[end..(end+4)] == b"DONE" &&
+                std.bytes.load_u64_le(bytes, end+4) == frames && std.bytes.load_u32_le(bytes, end+12) == previous,
+                "invalid frame data or trailer")?
+        catalog_mutations(body, mut names)?
+        at = end + 16
+    }
+    require(frames == sequence && previous == checksum && names.len() > 1, "catalog does not match journal marker")?
+    std.text.join(names, "\n")
+}
+
+// Each statement and typed value is length delimited. In particular, text
+// and binary bindings cannot supply a fake statement or leak into reports.
+priv fn catalog_mutations(body: [u8], mut names: Vec<str>) fails { std.sys.IoError } {
+    let r = std.bytes.Reader.new(body)
+    while !r.is_empty() {
+        let kind = r.u8() ?? fail std.sys.io(.Invalid, "missing mutation")
+        require(kind == 1 || kind == 2, "invalid mutation")?
+        let size = r.u32_le() ?? fail std.sys.io(.Invalid, "missing statement length")
+        let sql = r.take(size.to_u64()) ?? fail std.sys.io(.Invalid, "truncated statement")
+        let text = std.bytes.to_str(sql) ?? fail std.sys.io(.Invalid, "invalid statement encoding")
+        catalog_name(text.trim(), mut names)?
+        let count = r.u16_le() ?? fail std.sys.io(.Invalid, "missing parameter count")
+        for _ in 0u64..count.to_u64() {
+            let tag = r.u8() ?? fail std.sys.io(.Invalid, "missing binding")
+            let width = match tag {
+                0 | 1 | 2 => 0u32,
+                3 | 4 => 8u32,
+                5 | 6 => r.u32_le() ?? fail std.sys.io(.Invalid, "missing binding length"),
+                _ => fail std.sys.io(.Invalid, "invalid binding type"),
+            }
+            let _ = r.take(width.to_u64()) ?? fail std.sys.io(.Invalid, "truncated binding")
+        }
+    }
+}
+
+priv fn catalog_id(id: str) -> bool {
+    if id.is_empty() || id.len() > 63 || !std.text.is_ascii_lower(id.byte(0)) { return false }
+    for i in 1..id.len() {
+        let c = id.byte(i)
+        if c != '_' && !std.text.is_ascii_lower(c) && !std.text.is_ascii_digit(c) { return false }
+    }
+    true
+}
+
+// The quick fixtures use unquoted identifiers, no drops or renames, and
+// separate mutation records per statement. Reject unfamiliar DDL rather
+// than returning a partial catalog or printing arbitrary statement text.
+priv fn catalog_name(text: str, mut names: Vec<str>) fails { std.sys.IoError } {
+    if text.starts_with("INSERT ") || text.starts_with("UPDATE ") || text.starts_with("DELETE ") { return }
+    require(!text.contains(";"), "expected a single schema statement")?
+    if text.starts_with("ALTER TABLE ") {
+        let parts = std.text.split_whitespace(text)
+        require(parts.len() >= 7 && names.contains("table ${parts[2]}") && parts[3] == "ADD" &&
+                parts[4] == "COLUMN" && catalog_id(parts[5]), "unsupported schema alteration")?
+        return
+    }
+    let ddl = text.split_once("(") ?? fail std.sys.io(.Invalid, "unsupported fixture mutation")
+    let words = std.text.split_whitespace(ddl.before)
+    require(text.ends_with(")") && words.len() >= 3 && words[0] == "CREATE", "unsupported fixture DDL")?
+    if words[1] == "TABLE" {
+        let optional = words.len() == 6 && words[2] == "IF" && words[3] == "NOT" && words[4] == "EXISTS"
+        let id = words[words.len()-1]
+        require((words.len() == 3 || optional) && catalog_id(id), "invalid table name")?
+        if optional && names.contains("table $id") { return }
+        names.push("table $id")
+    } else {
+        require(words.len() == 5 && words[1] == "INDEX" && words[3] == "ON" && catalog_id(words[2]) &&
+                names.contains("table ${words[4]}"), "invalid fixture index")?
+        names.push("index ${words[2]} on ${words[4]}")
+    }
+}

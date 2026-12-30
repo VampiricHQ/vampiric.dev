@@ -1,0 +1,45 @@
+namespace mongo_inspect
+
+test "the inspector accepts only a trial name and a canonical loopback port" {
+    assert database("coven")? == "coven_benchmark"
+    assert database("nightwire")? == "nightwire_benchmark"
+    assert database("fangmates")? == "fangmates_bench"
+    assert (try database("admin")) is .Err
+    assert (try database("coven_http")) is .Err
+    assert uri("27193")?.starts_with("mongodb://127.0.0.1:27193/")
+    for bad in ["0", "0009", "-1", "65536", "27017/?x", "host:9"] {
+        assert (try uri(bad)) is .Err
+    }
+}
+
+test "index reconstruction preserves key order, direction and uniqueness" {
+    let row = parse(r#"{"v":2,"key":{"value.world":1,"value.author":1,"value.id":-1},"name":"by_author"}"#)?
+    assert index_line("posts", row)? == "posts.by_author(value.world:1,value.author:1,value.id:-1)"
+    assert index_line("posts", parse(r#"{"v":2,"key":{"_id":1},"name":"_id_"}"#)?)? == "posts._id_(_id:1) unique"
+    assert index_line("stories", parse(r#"{"v":2,"key":{"value.id":1},"name":"story","unique":true}"#)?)? ==
+        "stories.story(value.id:1) unique"
+    assert (try index_line("posts", parse(r#"{"v":2,"key":{"_id":1},"name":"_id_","hidden":true}"#)?)) is .Err
+    assert (try index_line("posts", parse(r#"{"v":2,"key":{"value.id":1},"name":"story","sparse":true}"#)?)) is .Err
+}
+
+test "a partial cursor cannot masquerade as all indexes" {
+    assert (try batch(r#"{"cursor":{"id":17,"firstBatch":[]}}"#)) is .Err
+    assert (try batch(r#"{"cursor":{"id":0,"firstBatch":[]}}"#)) is .Err
+}
+
+test "a loopback secondary or a different replica cannot pass the primary check" {
+    let hello = r#"{"setName":"vamp_preflight","hosts":["127.0.0.1:27017"],"primary":"127.0.0.1:27017","isWritablePrimary":true,"maxWireVersion":25}"#
+    check_primary(hello)?
+    assert (try check_primary(hello.replace("true", "false"))) is .Err(.Primary)
+    assert (try check_primary(hello.replace("vamp_preflight", "other"))) is .Err(.Primary)
+}
+
+test "disk engine capability, observed log syncs and majority journal policy are all required" {
+    let status = r#"{"storageEngine":{"name":"wiredTiger","persistent":true,"supportsSnapshotReadConcern":true},"wiredTiger":{"log":{"log sync operations":8}}}"#
+    let config = r#"{"config":{"_id":"vamp_preflight","writeConcernMajorityJournalDefault":true}}"#
+    let policy = parse(config)?
+    assert durability(parse(status)?, policy)?.contains("logSyncObserved=true")
+    assert (try durability(parse(status.replace("true", "false"))?, policy)) is .Err(.Journal)
+    assert (try durability(parse(status.replace("8", "0"))?, policy)) is .Err(.Journal)
+    assert (try durability(parse(status)?, parse(config.replace("true", "false"))?)) is .Err(.Journal)
+}

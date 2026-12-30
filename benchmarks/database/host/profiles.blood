@@ -1,0 +1,181 @@
+namespace db_host
+
+priv fn hex_value(value: str, length: u64 = 64) -> bool {
+    value.len() == length && std.enc.is_lower_hex(value)
+}
+
+// Cross-check the configuration in the benchmark builds with migration
+// receipts, storage headers, the live catalog and database settings.
+priv fn confirmed(e: Evidence) -> bool {
+    let b = e.backend
+    let provider = e.requested
+    if e.configuration != database_benchmark.configuration(provider, e.app) ||
+       b.migrations != database_benchmark.migrations(e.app, provider) ||
+       b.executable != executable(provider) || !hex_value(b.app_sha256) || !hex_value(e.host_sha256) ||
+       !hex_value(b.preparation_sha256) || b.version.is_empty() || b.catalog.is_empty() ||
+       b.workers != (if provider == "mysql" { 1u64 } else { 2u64 }) ||
+       b.listeners != (if provider == "mysql" { 2u64 } else { 1u64 }) { return false }
+    if provider == "hemocortex-server" {
+        if !hex_value(b.db_sha256) { return false }
+    } else if !b.db_sha256.is_empty() { return false }
+    if provider == "postgresql" || provider == "mysql" || provider == "mongodb" {
+        let image = b.image.strip_prefix("sha256:") ?? return false
+        if !hex_value(image) { return false }
+    } else if !b.image.is_empty() { return false }
+    let key = match e.app {
+        "nightwire" => "votes", "coven" => "friendships", "fangmates" => "matches", _ => return false,
+    }
+    let index = match e.app {
+        "nightwire" => "trial_rank", "coven" => "by_author", _ => "message_order",
+    }
+    if provider != "mongodb" && !b.catalog.contains(index) { return false }
+    match provider {
+        "hemocortex-embedded" | "hemocortex-server" =>
+            b.version == "0.0.1" && b.settings == "WAL v2 synced journal and marker directory" &&
+            b.catalog.starts_with("HCXHEAD2\n") && b.catalog.contains("table members\n") &&
+            b.catalog.contains("table $key\n") && b.catalog.contains("index $index on "),
+        "sqlite" => b.version.starts_with("3.") && b.settings == "WAL FULL foreign_keys=ON" &&
+                    b.catalog.starts_with("${b.version}\nwal\nok\n") && b.catalog.contains("sqlite_autoindex_${key}_"),
+        "postgresql" => b.version.starts_with("18") && b.settings == "${b.version}|on|on|on|read committed" &&
+                        b.catalog.starts_with("${b.settings}\n") && b.catalog.contains("CREATE UNIQUE INDEX ${key}_pkey "),
+        "mysql" => b.version.starts_with("8.4.") && b.settings == "${b.version}\t1\t1\t1\tREPEATABLE-READ" &&
+                   b.catalog.starts_with("${b.settings}\n") && b.catalog.contains("\n$key\tPRIMARY\t"),
+        "mongodb" => b.version.starts_with("8.0.") &&
+            b.settings == "set=vamp_preflight primary=true members=1 storageEngine=wiredTiger persistent=true supportsSnapshotReadConcern=true writeConcernMajorityJournalDefault=true logSyncObserved=true" &&
+            b.catalog.contains("_id_") && b.catalog.contains(match e.app {
+                "nightwire" => "votes.member_story(value.space:1,value.story:1,value.member:1) unique",
+                "coven" => "friendships.ordered_pair(value.world:1,value.low:1,value.high:1) unique",
+                _ => "pairs.canonical(value.room_id:1,value.lo:1,value.hi:1) unique",
+            }),
+        _ => false,
+    }
+}
+
+priv fn revision(root: str) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("git")
+    cmd.cwd = root.clone()
+    cmd.args = ["rev-parse", "HEAD"]
+    cmd.timeout_ns = 10_000_000_000
+    let result = std.sys.Process.run_status(cmd)?
+    let hash = result.stdout.trim()
+    require(result.status == .Code(0) && hex_value(hash, 40), "missing source revision")?
+    cmd.args = ["--no-optional-locks", "status", "--porcelain", "--untracked-files=normal"]
+    let state = std.sys.Process.run_status(cmd)?
+    require(state.status == .Code(0) && state.stdout.is_empty(), "application checkout changed")?
+    hash.clone()
+}
+
+@derive(std.Json)
+priv struct Attempt {
+    app: str, provider: str, revision: str = "", result: Option<Evidence> = .None, error: str = "",
+}
+
+priv fn run_pair(app: str, provider: str, args: Vec<str>) -> Attempt
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Env, std.sys.Random }
+    fails { std.sys.IoError } {
+    let root = "${args[1]}/$app"
+    let sha = revision(root)?
+    let options: Vec<str> = ["--preflight", app.clone(), root.clone(), provider.clone()]
+    if provider == "mongodb" { options.push(args[3].clone()); options.push(args[4].clone()) }
+    let (e, normalized) = exercise(options)?
+    require(revision(root)? == sha, "app changed during trial")?
+    if !normalized.is_empty() {
+        // Save actual, sorted export bytes once per digest. Every other
+        // provider must independently produce those same bytes.
+        let path = "${args[2]}/${e.records.observed.sha256}.jsonl"
+        if (try std.sys.Fs.lstat(path)) is .Ok(_) {
+            require((std.sys.Fs.read_text(path) ?? "") == normalized, "overlapping snapshot name")?
+        } else { private_text(path, normalized)? }
+    }
+    Attempt { app: app.clone(), provider: provider.clone(), revision: sha, error: e.failure.clone(), result: .Some(move e) }
+}
+
+priv fn collect_profiles(args: Vec<str>) -> u8
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Env, std.sys.Random }
+    fails { std.sys.IoError } {
+    if args.len() != 5 || !args[1].starts_with("/") || !args[2].starts_with("/") { return 2 }
+    std.sys.Fs.create_dir_mode(args[2], 448)?
+    let failures = 0u64
+    for app in database_benchmark.preflight_apps() {
+        for provider in database_benchmark.preflight_providers() {
+            let record = try { run_pair(app, provider, args)? } catch {
+                err => {
+                    // Keep private setup paths, command arguments and
+                    // provider errors out of the archived failure record.
+                    let label = if err.path.contains("/") { "local setup or I/O" } else { err.path.clone() }
+                    Attempt { app: app.clone(), provider: provider.clone(), error: "$label (${err.kind})" }
+                },
+            }
+            let filename = "$app-$provider.json"
+            private_text("${args[2]}/$filename", "${std.json.encode(record)}\n")?
+            if !record.error.is_empty() {
+                failures += 1
+                std.sys.Stdio.eprintln("$filename failed: ${record.error}")
+            } else { std.sys.Stdio.write_out("$filename verified\n")? }
+        }
+    }
+    if failures == 0 { 0 } else { 1 }
+}
+
+priv fn inspect_profiles(dir: str, pinned: str) -> u8
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let failures = 0u64
+    let sha = std.crypto.Sha256.new()
+    let host = ""
+    for app in database_benchmark.preflight_apps() {
+        let work = database_benchmark.prepare(app, "quick", 1, 100, temp.join("$app.csv")?)?
+        let source = ""
+        let sql_app = ""
+        for provider in database_benchmark.preflight_providers() {
+            let name = "$app-$provider.json"
+            let bytes = std.sys.Fs.read_text("$dir/$name") ?? fail std.sys.io(.Invalid, name)
+            sha.update("$name\n")
+            sha.update(bytes)
+            let row = std.json.decode<Attempt>(bytes) ?? fail std.sys.io(.Invalid, name)
+            require(row.app == app && row.provider == provider, "incorrect case identity")?
+            if !row.error.is_empty() {
+                failures += 1
+                std.sys.Stdio.eprintln("$name failed: ${row.error}")
+                continue
+            }
+            require(hex_value(row.revision, 40) && (source.is_empty() || row.revision == source), "changed app revision")?
+            source = row.revision.clone()
+            let e = row.result ?? fail std.sys.io(.Invalid, "missing trial")
+            require(!e.scored && e.app == app && e.requested == provider && e.failure.is_empty() &&
+                e.protocol_sha256 == database_benchmark.PROTOCOL_SHA256 && e.fixture_sha256 == work.fixture_sha256 &&
+                e.trace_sha256 == work.trace_sha256 && (host.is_empty() || host == e.host_sha256), "trial identity")?
+            host = e.host_sha256.clone()
+            if e.backend.executable == "bench_app" {
+                require(sql_app.is_empty() || sql_app == e.backend.app_sha256, "changed SQL executable")?
+                sql_app = e.backend.app_sha256.clone()
+            }
+            let why = failure(e)
+            require(why.is_empty(), "$name $why")?
+            let hash = e.records.observed.sha256
+            require(hex_value(hash), "invalid snapshot digest")?
+            let snapshot = std.sys.Fs.read_text("$dir/$hash.jsonl") ?? fail std.sys.io(.Invalid, "missing snapshot")
+            let (independent, normalized) = database_benchmark.reconcile(app, snapshot)?
+            require(normalized == snapshot && independent.reason.is_empty() &&
+                    std.json.encode(independent) == std.json.encode(e.records), "record mismatch in $name")?
+        }
+    }
+    let fingerprint = std.enc.hex_str(sha.finish())
+    std.sys.Stdio.write_out("$fingerprint  18 cases, $failures failed\n")?
+    require(pinned.is_empty() || fingerprint == pinned, "changed trial archive")?
+    if failures == 0 { 0 } else { 1 }
+}
+
+priv fn preflight(args: Vec<str>) -> u8
+    needs { std.sys.Process, std.sys.Fs, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Stdio, std.sys.Env, std.sys.Random }
+    fails { std.sys.IoError } {
+    if args[0] == "--profiles" { return collect_profiles(args)? }
+    if args[0] == "--verify-profiles" {
+        if args.len() != 2 && args.len() != 3 { return 2 }
+        return inspect_profiles(args[1], if args.len() == 3 { args[2] } else { "" })?
+    }
+    let (evidence, _) = exercise(args)?
+    std.sys.Stdio.write_out("${std.json.encode(evidence)}\n")?
+    if evidence.failure.is_empty() { 0 } else { 1 }
+}
