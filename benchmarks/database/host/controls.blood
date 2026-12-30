@@ -22,7 +22,8 @@ priv fn check_processes(mode: str, proc: Started) fails { std.sys.IoError } {
 
 // Check our published controls independently of any local database, systemd
 // or network. Agreement here says nothing about stored data after reopening.
-priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan) -> bool fails { std.sys.IoError } {
+priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan, retain_pressure: bool = false)
+    -> bool fails { std.sys.IoError } {
     let limits = budget(c.profile, c.first)?
     let proc = sample.processes
     require(sample.exploratory && sample.app == c.app && sample.mode == c.mode &&
@@ -41,8 +42,16 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
     require(sample.threads_before >= members(proc).len() && sample.threads_after >= members(proc).len() &&
         sample.after.cpu_us > sample.before.cpu_us && sample.cpu_us == sample.after.cpu_us - sample.before.cpu_us &&
         sample.peak_bytes > 0 && sample.disk_live_bytes > 0 && sample.disk_final_bytes > 0 &&
-        sample.disk_allocated_bytes > 0 && sample.memory_events_clear && no_pressure(sample.before) &&
-        no_pressure(sample.after) && sample.peak_bytes <= limits.memory_bytes, "invalid resource sample")?
+        sample.disk_allocated_bytes > 0 && sample.peak_bytes <= limits.memory_bytes, "invalid resource sample")?
+    let clear = no_pressure(sample.before) && no_pressure(sample.after)
+    require(sample.memory_events_clear == clear, "inconsistent memory pressure flag")?
+    if !clear {
+        // Only the explicit pressure archive can retain this case. The
+        // whole control is excluded even when every HTTP action succeeded.
+        require(retain_pressure && no_pressure(sample.before) && sample.after.max > 0 &&
+                sample.after.high == 0 && sample.after.oom == 0 && sample.after.oom_kill == 0 &&
+                sample.after.oom_group_kill == 0, "unexpected memory pressure")?
+    }
     let actual = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
     let span = if c.exercise { 5_000_000_000u64 } else { 60_000_000_000u64 }
     require(actual.protocol_sha256 == database_benchmark.PROTOCOL_SHA256 &&
@@ -67,7 +76,7 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
         }
     }
     require(std.json.encode(actual) == std.json.encode(expected), "report differs from recomputation")?
-    actual.valid && (actual.warm_views.is_empty() || actual.state_checked)
+    clear && actual.valid && (actual.warm_views.is_empty() || actual.state_checked)
 }
 
 priv fn verify_controls(dir: str) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {

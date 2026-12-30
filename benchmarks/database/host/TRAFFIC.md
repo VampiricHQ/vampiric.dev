@@ -12,6 +12,8 @@ P95 measures time from the scheduled arrival through the last response, includin
 
 For Nightwire, 120 vote submissions resulted in 114 votes and 114 points. There were 60 new comments. Fangmates recorded 180 decisions and six new matches. In each case the [page and restart verifier](VIEWS.md) found an order for all 780 timed transactions that explained every response and the final records.
 
+We also ran the three apps with [half the memory](MICRO.md). Nightwire reached the limit. Two follow-ups with shared read snapshots completed all 600 actions each, though the first driver missed the dispatch deadline.
+
 ## What failed on Coven
 
 The service used 59.42 CPU seconds during the minute. All 171 unsuccessful actions returned HTTP 503 at five simultaneous actions. They reported no database calls. Of these, 143 reads failed even after a retry. Eight friendship submissions and 20 publication attempts also failed. The client never blindly retries a write.

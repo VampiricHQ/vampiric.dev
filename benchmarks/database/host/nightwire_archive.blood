@@ -1,0 +1,59 @@
+namespace db_host
+
+// Preserve the failed HTTP result. Compare the effects of confirmed
+// transactions with both saved inventories without claiming read visibility.
+priv fn verify_failed_nightwire(work: database_benchmark.Plan, report: Report, audit: RecordAudit)
+    -> database_benchmark.Inventory fails { std.sys.IoError } {
+    require(!report.valid && !report.state_checked && report.read_order.is_empty() && report.fixture == "scored" &&
+            report.state_error == "unsuccessful or unbound read" && report.observations.len() == work.actions.len() &&
+            report.missed_races == 0 && audit.post_ids.is_empty(), "expected excluded Nightwire traffic")?
+    let writes = Vec.new<database_benchmark.TimedWrite>()
+    let allocations = Vec.new<Allocation>()
+    let failed = 0u64
+    for i in 0..work.actions.len() {
+        let a = work.actions[i]
+        let row = report.observations[i]
+        require(a.id == row.id && a.kind == row.kind && !row.matched &&
+                ((row.status == 200 && row.successful && row.page is .Some(_)) ||
+                 (row.status == 503 && !row.successful && row.page is .None)), "unexpected Nightwire response")?
+        if !row.successful { failed += 1 }
+        check_write(row, a, true)?
+        if a.method == "GET" {
+            require(a.kind == "ranked" && row.read_started_ns >= row.dispatched_ns &&
+                    row.read_started_ns < row.read_finished_ns && row.read_finished_ns == row.finished_ns,
+                    "inconsistent Nightwire read")?
+            continue
+        }
+        let receipt = write_receipt(a, row)?
+        require(row.post_started_ns < row.post_finished_ns, "empty Nightwire write interval")?
+        if receipt.acknowledged {
+            require(row.successful && row.follow_status == 200, "unexpected Nightwire follow-up")?
+            if a.kind == "reply" {
+                allocations.push(Allocation { id: receipt.comment_id, start: row.post_started_ns, end: row.post_finished_ns })
+            }
+        } else {
+            require(a.kind == "vote" && a.race == 0 && receipt.uncertain && row.post_status == 503 &&
+                    !row.successful && row.read_started_ns == 0 && row.read_finished_ns == 0,
+                    "unresolved Nightwire write")?
+        }
+        writes.push(receipt)
+    }
+    require(failed > 0 && failed == report.errors && report.successes == work.actions.len() - failed,
+            "missing Nightwire failures")?
+    // Concurrent writers can allocate in either order, provided each
+    // allocation fits inside its POST interval, before any redirect.
+    allocations.sort_by(|a: Allocation, b: Allocation| -> std.Ordering { order(a.id, b.id) })
+    let now = 0u64
+    for slot in allocations {
+        now = std.num.max(now, slot.start)
+        require(now < slot.end, "impossible Nightwire allocation order")?
+    }
+    let replay = database_benchmark.acknowledged_nightwire_inventory(report.fixture, work.actions, writes)?
+    let expected = audit.expected ?? fail std.sys.io(.Invalid, "missing Nightwire prediction")
+    let observed = audit.observed ?? fail std.sys.io(.Invalid, "missing Nightwire disk inventory")
+    let reference = std.json.encode(replay)
+    require(audit.matched && audit.error.is_empty() && audit.missing == 0 && audit.extra == 0 &&
+            std.json.encode(expected) == reference && std.json.encode(observed) == reference,
+            "Nightwire acknowledgements disagree with disk")?
+    move replay
+}

@@ -78,7 +78,7 @@ priv fn verify_failed_coven(work: database_benchmark.Plan, report: Report, audit
     move replay
 }
 
-priv fn verify_screens(dir: str, pin: str, large: bool)
+priv fn verify_screens(dir: str, pin: str, large: bool, micro_traffic: bool)
     needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
     let temp = std.r#test.TempDir.new()?
     defer temp.close_quiet()
@@ -90,7 +90,7 @@ priv fn verify_screens(dir: str, pin: str, large: bool)
     let excluded = 0u64
     let size = if large { "scored" } else { "quick" }
     let offered = if large { 600u64 } else { 100u64 }
-    let profile = if large { "small-vps" } else { "micro" }
+    let profile = if large && !micro_traffic { "small-vps" } else { "micro" }
     for app in ["nightwire", "coven", "fangmates"] {
         let work = database_benchmark.prepare(app, size, 1, offered, temp.join("$app.csv")?)?
         let canonical = ""
@@ -100,7 +100,10 @@ priv fn verify_screens(dir: str, pin: str, large: bool)
             let sample = archive_read(dir, name, mut sum)?
             let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: mode.clone(), first: 0,
                              profile: profile.clone(), size: size.clone(), offered, exercise: !large }
-            let valid = confirm_control(sample, c, work)?
+            let valid = confirm_control(sample, c, work, micro_traffic)?
+            if !sample.memory_events_clear {
+                std.sys.Stdio.write_out("$name reached memory.max (${sample.after.max} events).\n")?
+            }
             let report = sample.driver ?? fail std.sys.io(.Invalid, name)
             bind_build(mut builds, "host", report.host_sha256)?
             bind_build(mut builds, "$app-${executable(mode)}", report.app_sha256)?
@@ -118,14 +121,18 @@ priv fn verify_screens(dir: str, pin: str, large: bool)
                     require(canonical.is_empty() || canonical == inventory.sha256, "different quick results")?
                     canonical = inventory.sha256.clone()
                 }
-                checked += 1
-                operations += report.read_order.len()
-                actions += offered
+                if valid {
+                    checked += 1
+                    operations += report.read_order.len()
+                    actions += offered
+                }
             } else {
-                require(!valid && large && app == "coven", "unexplained missing history")?
-                let audit = sample.records ?? fail std.sys.io(.Invalid, "missing excluded Coven audit")
-                let rows = verify_failed_coven(work, report, audit)?
-                std.sys.Stdio.write_out("Replayed ${rows.rows} Coven rows from acknowledged writes only. Exclusion retained.\n")?
+                require(!valid && large && (app == "coven" || (micro_traffic && app == "nightwire")),
+                        "unexplained missing history")?
+                let audit = sample.records ?? fail std.sys.io(.Invalid, "missing excluded audit")
+                let rows = if app == "coven" { verify_failed_coven(work, report, audit)? }
+                           else { verify_failed_nightwire(work, report, audit)? }
+                std.sys.Stdio.write_out("Replayed ${rows.rows} $app rows from acknowledged writes only. Exclusion retained.\n")?
             }
         }
     }

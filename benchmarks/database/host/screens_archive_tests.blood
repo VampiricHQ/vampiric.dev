@@ -1,5 +1,25 @@
 namespace db_host
 
+test "B04 a memory ceiling event always excludes the run even with correct reads and records" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let sample = std.json.decode<Sample>(read(archive_fixture("views/nightwire-server.json")?)?) ??
+            fail std.sys.io(.Invalid, "missing control")
+        let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "server", first: 0,
+                         profile: "micro", size: "quick", exercise: true }
+        let work = database_benchmark.prepare(c.app, c.size, 1, 100, temp.join("nightwire.csv")?)?
+        assert confirm_control(sample, c, work)?
+        sample.after.max = 1
+        assert (try confirm_control(sample, c, work, true)) is .Err(_)
+        sample.memory_events_clear = false
+        assert (try confirm_control(sample, c, work)) is .Err(_)
+        assert !confirm_control(sample, c, work, true)?
+        sample.after.oom = 1
+        assert (try confirm_control(sample, c, work, true)) is .Err(_)
+    }
+}
+
 test "B04 archived responses require every warmup, final GET and generated key" {
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
         let temp = std.r#test.TempDir.new()?

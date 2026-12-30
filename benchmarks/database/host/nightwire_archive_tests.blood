@@ -1,0 +1,58 @@
+namespace db_host
+
+@timeout(ms: 180_000)
+test "B04 Nightwire excludes a failed vote and a failed read while verifying the disk inventory" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let work = database_benchmark.prepare("nightwire", "scored", 1, 600, temp.join("nightwire.csv")?)?
+        let sample = std.json.decode<Sample>(read("micro-traffic/nightwire-server.json")?) ??
+            fail std.sys.io(.Invalid, "missing Nightwire traffic")
+        let report = sample.driver ?? fail std.sys.io(.Invalid, "missing driver report")
+        let audit = sample.records ?? fail std.sys.io(.Invalid, "missing disk inventory")
+        let rows = verify_failed_nightwire(work, report, audit)?
+        assert rows.rows == 260_173 && rows.votes == 113 && rows.points == 113 && rows.comments == 200_060
+        assert !report.valid && !report.state_checked && report.successes == 598 && report.errors == 2
+        assert report.observations[557].status == 503 && report.observations[559].post_status == 503
+
+        let forged = audit.clone()
+        let altered = rows.clone()
+        altered.sha256 = std.text.repeat("0", 64)
+        forged.expected = .Some(altered.clone())
+        forged.observed = .Some(move altered)
+        assert (try verify_failed_nightwire(work, report, forged)) is .Err(_)
+
+        for i in [557u64, 559u64] {
+            report.observations[i].successful = true
+            assert (try verify_failed_nightwire(work, report, audit)) is .Err(_)
+            report.observations[i].successful = false
+        }
+        let first = report.observations[17].comment_id
+        let second = report.observations[26].comment_id
+        assert first == 200_001 && second == 200_002
+        report.observations[17].comment_id = second
+        assert (try verify_failed_nightwire(work, report, audit)) is .Err(_)
+        report.observations[26].comment_id = first
+        assert (try verify_failed_nightwire(work, report, audit)) is .Err(e) && e.path == "impossible Nightwire allocation order"
+        report.observations[17].comment_id = first
+        report.observations[26].comment_id = second
+
+        // A rejected race or reply leaves the replay unresolved. Give it
+        // an otherwise consistent 503 receipt to exercise that rule.
+        let race = 0u64
+        for a in work.actions { if a.race != 0 { race = a.id; break } }
+        assert race > 0
+        for i in [race - 1, 17u64] {
+            let original = report.observations[i].clone()
+            let rejection = report.observations[559].clone()
+            rejection.id = original.id
+            rejection.kind = original.kind.clone()
+            report.observations[i] = move rejection
+            assert (try verify_failed_nightwire(work, report, audit)) is .Err(e) && e.path == "unresolved Nightwire write"
+            report.observations[i] = move original
+        }
+        report.observations[559].post_status = 0
+        report.observations[559].post_disposition = "unknown"
+        assert (try verify_failed_nightwire(work, report, audit)) is .Err(_)
+    }
+}

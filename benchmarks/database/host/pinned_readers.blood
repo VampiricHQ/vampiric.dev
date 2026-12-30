@@ -1,0 +1,32 @@
+namespace db_host
+
+// Both runs have a complete page order. The first driver missed its
+// dispatch deadline, so its timings are excluded even with matching rows.
+priv fn verify_pinned_readers(dir: str, pin: str)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let c = Config { app: "nightwire", root: "", dir: "", unit: "", mode: "server", first: 0,
+                     profile: "micro", size: "scored", offered: 600 }
+    let work = database_benchmark.prepare(c.app, c.size, 1, c.offered, temp.join("nightwire.csv")?)?
+    let builds = Map.new<str, str>()
+    let sum = std.crypto.Sha256.new()
+    let result = "run,eligible_control,successes,driver_lag_ns,p95_ns,peak_bytes,rows\n"
+    for name in ["first", "repeat"] {
+        let sample = archive_read(dir, "$name.json", mut sum)?
+        let valid = confirm_control(sample, c, work)?
+        let report = sample.driver ?? fail std.sys.io(.Invalid, name)
+        require(report.successes == c.offered && report.errors == 0 && report.retries == 0 &&
+                valid == (name == "repeat") && report.generator_overloaded == (name == "first"),
+                "unexpected dispatch or HTTP result")?
+        bind_build(mut builds, "host", report.host_sha256)?
+        bind_build(mut builds, "nightwire", report.app_sha256)?
+        bind_build(mut builds, "server", report.db_sha256)?
+        database_benchmark.check_warmup(c.app, c.size, work.warm, report.warm_views)?
+        let rows = verify_witness(sample, c, work)?
+        bind_build(mut builds, "inventory", rows.sha256)?
+        result.push("$name,$valid,${report.successes},${report.max_lag_ns},${report.p95_ns},${sample.peak_bytes},${rows.rows}\n")
+    }
+    archive_pin(mut sum, pin)?
+    std.sys.Stdio.write_out(result)?
+}
