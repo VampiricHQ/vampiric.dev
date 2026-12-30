@@ -51,7 +51,7 @@ priv fn pg_init(c: Config) -> str needs { std.sys.Fs, std.sys.Process } fails { 
     let key = bytes.into_str_lossy().trim().clone()
     require(key.len() == 48 && std.enc.is_lower_hex(key) && (std.sys.Fs.lstat(pw)?.mode & 511) == 384,
             "private PostgreSQL password")?
-    let init = std.sys.command("${c.pg_bin}/initdb")
+    let init = std.sys.command("${c.native_bin}/initdb")
     init.args = ["-D", "${c.dir}/data", "-U", "postgres", "--encoding=UTF8", "--locale=C",
                  "--auth=scram-sha-256", "--pwfile=$pw", "--data-checksums"]
     init.timeout_ns = 60_000_000_000
@@ -66,7 +66,7 @@ priv fn pg_init(c: Config) -> str needs { std.sys.Fs, std.sys.Process } fails { 
 // death as well as keeping an owned child handle for normal cleanup.
 priv fn pg_command(c: Config, port: u16, readonly: bool) -> std.sys.Command {
     let cmd = std.sys.command("/usr/bin/setpriv")
-    cmd.args = ["--pdeathsig", "INT", "--", "${c.pg_bin}/postgres",
+    cmd.args = ["--pdeathsig", "INT", "--", "${c.native_bin}/postgres",
         "-D", "${c.dir}/data", "-p", "$port", "-h", "127.0.0.1", "-k", "",
         "-c", "logging_collector=on", "-c", "log_directory=log", "-c", "fsync=on",
         "-c", "synchronous_commit=on", "-c", "full_page_writes=on"]
@@ -96,7 +96,7 @@ priv fn pg_closed_id(c: Config) -> u64 needs { std.sys.Process, std.sys.Fs } fai
     }
     require(!std.sys.Fs.exists("$data/postmaster.pid")?, "PostgreSQL still owned")?
     check_file(c)?
-    let control = std.sys.command("${c.pg_bin}/pg_controldata")
+    let control = std.sys.command("${c.native_bin}/pg_controldata")
     control.env = .Some(["LC_ALL=C"])
     control.args = [move data]
     control.timeout_ns = 5_000_000_000
@@ -123,8 +123,7 @@ priv fn pg_export(c: Config, pg: PgTrial, app_sha256: str) -> str
     let tmp = pg_parent(c)?
     require(pg.dir == c.dir && !pg.key.is_empty(), "different PostgreSQL trial")?
     let id = pg_closed_id(c)?
-    let bytes = std.sys.Fs.read_regular_bounded_nofollow("${c.pg_bin}/postgres", 134_217_728)?
-    let hash = std.enc.hex_32(std.crypto.sha256(bytes.view_of()))
+    let hash = binary_digest("${c.native_bin}/postgres")?
     require(read("$tmp/pg.closed")? == "$id $hash", "different PostgreSQL cluster or binary")?
     let port = port_number()?
     let db = std.sys.spawn_io(pg_command(c, port, true), std.sys.SpawnOptions.piped())?

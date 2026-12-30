@@ -1,0 +1,186 @@
+namespace db_host
+
+// Use only a new cluster below the private trial. No defaults, inherited
+// login paths, TCP listener, X protocol or caller-provided SQL connection.
+priv fn my_parent(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let tmp = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "missing trial directory")
+    require(c.mode == "mysql" && c.native_bin.starts_with("/") && !c.native_bin.contains(":") &&
+            "${c.dir}/my.sock".len() < 108, "local MySQL binaries and short socket path required")?
+    for dir in [tmp.clone(), c.dir.clone()] {
+        let meta = std.sys.Fs.lstat(dir)?
+        require(meta.kind == .Dir && (meta.mode & 511) == 448, "private MySQL directory")?
+    }
+    tmp.clone()
+}
+
+priv fn my_command(c: Config, readonly: bool) -> std.sys.Command {
+    let base = "${c.native_bin}/.."
+    let cmd = std.sys.command("/usr/bin/setpriv")
+    cmd.env = .Some(["LD_LIBRARY_PATH=$base/lib64/mysql/private"])
+    cmd.args = ["--pdeathsig", "TERM", "--", "${c.native_bin}/mysqld", "--no-defaults",
+        "--basedir=$base", "--lc-messages-dir=$base/share", "--character-sets-dir=$base/share/charsets",
+        "--datadir=${c.dir}/data", "--tmpdir=${c.dir}", "--socket=${c.dir}/my.sock", "--pid-file=${c.dir}/my.pid",
+        "--log-error=${c.dir}/server.err", "--skip-networking", "--mysqlx=0", "--secure-file-priv=NULL",
+        "--log-bin=${c.dir}/data/binlog", "--innodb-flush-log-at-trx-commit=1", "--sync-binlog=1"]
+    if readonly { cmd.args.push("--super-read-only=ON") }
+    move cmd
+}
+
+// Initialize offline. Lock the initially empty administrator account and
+// create a random schema-scoped login before the first socket is opened.
+priv fn my_init(c: Config)
+    needs { std.sys.Fs, std.sys.Process, std.sys.Random } fails { std.sys.IoError } {
+    let tmp = my_parent(c)?
+    require(!std.sys.Fs.exists("${c.dir}/data")?, "existing MySQL data")?
+    let key = secret()?
+    private_text("$tmp/auth.cnf", "[client]\npassword=$key\n")?
+    let bootstrap = "$tmp/bootstrap.sql"
+    let setup = "ALTER USER 'root'@'localhost' ACCOUNT LOCK;\nCREATE DATABASE benchmark;\n"
+    private_text(bootstrap, "${setup}CREATE USER 'preflight'@'localhost' IDENTIFIED BY '$key';\nGRANT ALL PRIVILEGES ON benchmark.* TO 'preflight'@'localhost';\n")?
+    let cmd = my_command(c, false)
+    cmd.args.push("--initialize-insecure")
+    cmd.args.push("--init-file=$bootstrap")
+    cmd.timeout_ns = 60_000_000_000
+    let result = try std.sys.Process.run_status(cmd)
+    std.sys.Fs.remove(bootstrap)?
+    require(result is .Ok(r) && r.status == .Code(0), "MySQL offline initialization")?
+    mysql_files(c)?
+}
+
+priv fn mysql_files(c: Config) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let _ = my_parent(c)?
+    let data = "${c.dir}/data"
+    require(std.sys.Fs.lstat(data)?.kind == .Dir && std.sys.Fs.lstat("$data/benchmark")?.kind == .Dir,
+            "MySQL data directories")?
+    for name in ["mysql.ibd", "ibdata1", "binlog.index", "binlog.000001", "auto.cnf"] {
+        let entry = std.sys.Fs.lstat("$data/$name")?
+        require(entry.kind == .File && entry.len > 0, "missing MySQL data or log")?
+    }
+}
+
+priv fn my_id(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    mysql_files(c)?
+    let uuid = read("${c.dir}/data/auto.cnf")?.strip_prefix("[auto]\nserver-uuid=") ??
+        fail std.sys.io(.Invalid, "missing MySQL identity")
+    let hex = uuid.replace("-", "")
+    require(uuid.len() == 36 && hex.len() == 32 && std.enc.is_lower_hex(hex), "invalid MySQL identity")?
+    uuid.clone()
+}
+
+priv fn my_closed_id(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    for name in ["my.pid", "my.sock", "my.sock.lock"] {
+        require(!std.sys.Fs.exists("${c.dir}/$name")?, "MySQL still owned")?
+    }
+    my_id(c)?
+}
+
+priv fn my_settings(text: str, uuid: str, readonly: bool, mut info: Started) fails { std.sys.IoError } {
+    let lines = text.trim().split("\n")
+    require(lines.len() == 3, "unexpected MySQL output")?
+    let settings = lines[0].split("\t")
+    let state = if readonly { "1\t1" } else { "0\t0" }
+    require(settings.len() == 5 && settings[0].starts_with("8.4.") && settings[1] == "1" &&
+            settings[2] == "1" && settings[3] == "1" && settings[4] == "REPEATABLE-READ",
+            "MySQL version, durability or isolation")?
+    require(lines[1] == "$uuid\t1\t$state", "MySQL identity, networking or read-only state")?
+    let catalog = lines[2].split("\t")
+    require(catalog.len() == 2 && catalog[1] == "0" && ((number(catalog[0])? > 0) == readonly),
+            "MySQL schema or non-InnoDB table")?
+    info.db_version = settings[0].clone()
+    info.db_settings = lines[0].clone()
+}
+
+priv fn my_ready(c: Config, mut db: std.sys.IoChild, readonly: bool, mut info: Started)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let tmp = my_parent(c)?
+    let pid = db.pid().to_u64()
+    let end = std.sys.Clock.now() + 30_000_000_000
+    loop {
+        require(std.sys.Clock.now() < end && db.try_wait()? is .None, "MySQL startup")?
+        if (read("${c.dir}/my.pid") ?? "") == "$pid" && (read("${c.dir}/my.sock.lock") ?? "") == "$pid" { break }
+        std.sys.Clock.sleep(std.time.millis(20))
+    }
+    let auth = "$tmp/auth.cnf"
+    let data = std.sys.Fs.read_regular_bounded_nofollow(auth, 67)?
+    let key = data.into_str_lossy().trim().strip_prefix("[client]\npassword=") ??
+        fail std.sys.io(.Invalid, "missing MySQL password")
+    require(key.len() == 48 && std.enc.is_lower_hex(key) && (std.sys.Fs.lstat(auth)?.mode & 511) == 384,
+            "private MySQL password")?
+    let cmd = std.sys.command("${c.native_bin}/mysql")
+    cmd.env = .Some(["LD_LIBRARY_PATH=${c.native_bin}/../lib64/mysql/private"])
+    let settings = "SELECT VERSION(),@@innodb_flush_log_at_trx_commit,@@sync_binlog,@@log_bin,@@transaction_isolation;"
+    let state = "SELECT @@server_uuid,@@skip_networking,@@read_only,@@super_read_only;"
+    let tables = "SELECT COUNT(*),COUNT(IF(ENGINE='InnoDB',NULL,1)) FROM information_schema.tables WHERE TABLE_SCHEMA='benchmark';"
+    cmd.args = ["--defaults-file=$auth", "--no-login-paths", "--protocol=SOCKET", "--socket=${c.dir}/my.sock",
+        "--user=preflight", "--batch", "--skip-column-names", "--execute", "$settings $state $tables", "benchmark"]
+    cmd.timeout_ns = 5_000_000_000
+    // mysqld writes the PID before accepting the first connection.
+    loop {
+        let result = std.sys.Process.run_status(cmd)?
+        if result.status == .Code(0) {
+            my_settings(result.stdout, my_id(c)?, readonly, mut info)?
+            break
+        }
+        require(std.sys.Clock.now() < end && db.try_wait()? is .None, "MySQL connection")?
+        std.sys.Clock.sleep(std.time.millis(50))
+    }
+    let name = if readonly { "reopen" } else { "db" }
+    private_text("$tmp/$name.json", std.json.encode(MyConfig { database: "benchmark", user: "preflight",
+        socket: "${c.dir}/my.sock", password: key.clone() }))?
+}
+
+priv fn my_finish(c: Config, mut db: std.sys.IoChild)
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let hash = executable_digest(db.pid().to_u64())?
+    stop(mut db)?
+    let id = my_closed_id(c)?
+    private_text("${my_parent(c)?}/mysql.closed", "$id $hash")?
+}
+
+priv fn mysql_export(c: Config, app_sha256: str) -> str
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let tmp = my_parent(c)?
+    let id = my_closed_id(c)?
+    let hash = binary_digest("${c.native_bin}/mysqld")?
+    require(read("$tmp/mysql.closed")? == "$id $hash", "different MySQL cluster or binary")?
+    let db = std.sys.spawn_io(my_command(c, true), std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    let info = Started { supervisor: 0, app_pid: 0, port: 0 }
+    let result = try {
+        my_ready(c, mut db, true, mut info)?
+        let rows = try {
+            require(executable_digest(db.pid().to_u64())? == hash, "reopened MySQL executable")?
+            run_export(c, "mysql:$tmp/reopen.json", app_sha256)?
+        }
+        std.sys.Fs.remove("$tmp/reopen.json")?
+        rows?
+    }
+    stop(mut db)?
+    require(my_closed_id(c)? == id, "MySQL cluster changed")?
+    result?
+}
+
+priv fn mysql(c: Config, b: Budget, group: str, mut info: Started)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Random } fails { std.sys.IoError } {
+    let began = std.sys.Clock.now()
+    let tmp = my_parent(c)?
+    my_init(c)?
+    let meter = begin_peak(group)?
+    defer std.sys.Fs.close_quiet(move meter)
+    info.before_database_bytes = number(read("$group/memory.current")?)?
+    let db = std.sys.spawn_io(my_command(c, false), std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    info.db_pid = db.pid().to_u64()
+    my_ready(c, mut db, false, mut info)?
+    info.database_start_ns = std.sys.Clock.now() - began
+    let _ = verify_members(group, b.cpus, [info.supervisor, info.db_pid])?
+    let dirty = field(read("/proc/${info.db_pid}/smaps_rollup")?, "Private_Dirty:")?
+    info.db_private_dirty_bytes = number(dirty.split(" ")[0])? * 1024
+    info.with_database_peak_bytes = peak(meter)?
+    require(info.db_private_dirty_bytes > 0 && info.with_database_peak_bytes > info.before_database_bytes,
+            "missing MySQL memory charge")?
+    let result = try run_app(c, b, group, "mysql:$tmp/db.json", mut info)
+    std.sys.Fs.remove("$tmp/db.json")?
+    my_finish(c, mut db)?
+    result?
+}

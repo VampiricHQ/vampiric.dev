@@ -1,5 +1,53 @@
 namespace db_host
 
+test "B04 MySQL requires separate app listeners and the other databases require one" {
+    let info = Started { supervisor: 11, app_pid: 12, db_pid: 13, port: 3101 }
+    check_listeners("postgres", info)?
+    assert (try check_listeners("mysql", info)) is .Err(_)
+    info.second_pid = 14
+    assert (try check_listeners("mysql", info)) is .Err(_)
+    assert (try check_listeners("postgres", info)) is .Err(_)
+    info.second_port = 3102
+    check_listeners("mysql", info)?
+    for mode in ["postgres", "mongodb", "server", "embedded", "sqlite"] {
+        assert (try check_listeners(mode, info)) is .Err(_)
+    }
+    info.second_port = info.port
+    assert (try check_listeners("mysql", info)) is .Err(_)
+    info.second_port = 3102
+    for pid in [0u64, info.supervisor, info.app_pid, info.db_pid] {
+        info.second_pid = pid
+        assert (try check_listeners("mysql", info)) is .Err(_)
+    }
+}
+
+test "B04 MySQL balances every round and splits each simultaneous pair across listeners" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        for app in ["nightwire", "coven", "fangmates"] {
+            for round in 1u64..7 {
+                let plan = database_benchmark.prepare(app, "quick", round, 100, temp.join("$app-$round.csv")?)?
+                let primary = 0u64
+                let races = 0u64
+                for i in 0..plan.actions.len() {
+                    let port = listener_port(3101, 3102, i)
+                    assert listener_port(3101, 0, i) == 3101
+                    if port == 3101 { primary += 1 }
+                    let a = plan.actions[i]
+                    if a.race == 0 || a.id != a.race { continue }
+                    let b = plan.actions[i + 1]
+                    assert a.slot == b.slot && lane(a) != lane(b)
+                    assert port != listener_port(3101, 3102, i + 1)
+                    races += 1
+                }
+                assert primary == 50
+                assert races == (if app == "coven" { 0u64 } else { 1u64 })
+            }
+        }
+    }
+}
+
 test "B02 private rosters have two distinct ordered lanes per actor" {
     let a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     let b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"

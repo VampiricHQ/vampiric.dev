@@ -1,5 +1,25 @@
 namespace db_host
 
+priv fn check_server_settings(mode: str, proc: Started) fails { std.sys.IoError } {
+    if mode == "mysql" || mode == "mongodb" {
+        require(native_settings(mode, proc.db_version, proc.db_settings), "unverified commit settings")?
+    } else {
+        require(proc.db_version.is_empty() && proc.db_settings.is_empty(), "unexpected native settings")?
+    }
+}
+
+priv fn check_processes(mode: str, proc: Started) fails { std.sys.IoError } {
+    check_listeners(mode, proc)?
+    check_server_settings(mode, proc)?
+    let external = mode == "server" || native_provider(mode)
+    require(external == (proc.db_pid != 0) &&
+            proc.postmaster == (if mode == "postgres" { proc.db_pid } else { 0u64 }), "untracked database")?
+    let seen = Set.new<u64>()
+    for pid in members(proc) {
+        require(pid != 0 && seen.insert(pid), "duplicate process identity")?
+    }
+}
+
 // Check our published controls independently of any local database, systemd
 // or network. Agreement here says nothing about stored data after reopening.
 priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan) -> bool fails { std.sys.IoError } {
@@ -12,9 +32,8 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
         proc.prepare_ns > 0 && proc.import_ns > 0 && proc.startup_ns > 0 &&
         sample.host.core_ids.len() == limits.cores + 1 && !sample.host.filesystem.is_empty(),
         "missing environment or preparation")?
-    let external = c.mode == "server" || c.mode == "postgres"
-    require(external == (proc.db_pid != 0) && (c.mode == "postgres") == (proc.postmaster != 0),
-            "wrong database process")?
+    check_processes(c.mode, proc)?
+    let external = proc.db_pid != 0
     if external {
         require(proc.with_database_peak_bytes > proc.before_database_bytes && proc.database_start_ns > 0,
                 "missing helper charge")?

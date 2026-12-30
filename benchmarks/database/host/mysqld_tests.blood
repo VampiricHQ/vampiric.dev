@@ -1,0 +1,81 @@
+namespace db_host
+
+priv fn my_test_config(dir: str) -> Config {
+    Config { app: "fangmates", root: "/source", dir: dir.clone(), unit: "db-host-my.service",
+             first: 0, mode: "mysql", native_bin: "/mysql/bin", size: "quick", profile: "micro" }
+}
+
+test "B04 MySQL runs socket-only and reopens in super read-only mode" {
+    let c = my_test_config("/tmp/private/trial")
+    let cmd = my_command(c, true)
+    assert cmd.program == "/usr/bin/setpriv" && cmd.args[0] == "--pdeathsig" && cmd.args[1] == "TERM"
+    assert cmd.args[3] == "/mysql/bin/mysqld" && cmd.args[4] == "--no-defaults"
+    assert cmd.args.contains("--skip-networking") && cmd.args.contains("--mysqlx=0")
+    assert cmd.args.contains("--socket=/tmp/private/trial/my.sock") && cmd.args.contains("--super-read-only=ON")
+    assert cmd.args.contains("--innodb-flush-log-at-trx-commit=1") && cmd.args.contains("--sync-binlog=1")
+    assert !my_command(c, false).args.contains("--super-read-only=ON")
+}
+
+test "B04 MySQL rejects weakened durability, wrong identity, writable reopen and changed engines" {
+    let fresh = "8.4.13\t1\t1\t1\tREPEATABLE-READ\nidentity\t1\t0\t0\n0\t0"
+    let info = Started { supervisor: 0, app_pid: 0, port: 0 }
+    my_settings(fresh, "identity", false, mut info)?
+    assert info.db_version == "8.4.13" && info.db_settings == "8.4.13\t1\t1\t1\tREPEATABLE-READ"
+    for bad in ["0\t1\t1", "1\t0\t1", "1\t1\t0"] {
+        assert (try my_settings(fresh.replace("1\t1\t1", bad), "identity", false, mut info)) is .Err(_)
+    }
+    assert (try my_settings(fresh, "different", false, mut info)) is .Err(_)
+    assert (try my_settings(fresh.replace("identity\t1", "identity\t0"), "identity", false, mut info)) is .Err(_)
+    let reopened = "8.4.13\t1\t1\t1\tREPEATABLE-READ\nidentity\t1\t1\t1\n11\t0"
+    my_settings(reopened, "identity", true, mut info)?
+    assert (try my_settings(reopened.replace("11\t0", "11\t1"), "identity", true, mut info)) is .Err(_)
+    assert (try my_settings(reopened.replace("11\t0", "0\t0"), "identity", true, mut info)) is .Err(_)
+    assert (try my_settings(reopened.replace("\nidentity\t1\t1\t1", "\nidentity\t1\t0\t0"), "identity", true, mut info)) is .Err(_)
+}
+
+@timeout(ms: 180_000)
+test "B04 MySQL uses a fresh private account and verifies the same closed InnoDB store" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.Random.Live, std.sys.Clock.Live } {
+        let bin = std.sys.Env.var("DB_HOST_TEST_MYSQL_BIN") ?? ""
+        if bin.is_empty() {
+            std.r#test.skip("set DB_HOST_TEST_MYSQL_BIN and DB_HOST_TEST_FANGMATES for local MySQL 8.4")
+        }
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = my_test_config(temp.join("trial")?)
+        c.native_bin = bin.clone()
+        c.root = std.sys.Env.var("DB_HOST_TEST_FANGMATES") ?? ""
+        check_config(c)?
+        std.sys.Fs.create_dir_mode(c.dir, 448)?
+        let fixture = temp.join("fixture.csv")?
+        let _ = database_benchmark.prepare("fangmates", "quick", 1, 100, fixture)?
+        my_init(c)?
+        assert (try my_init(c)) is .Err(_) && !std.sys.Fs.exists(temp.join("bootstrap.sql")?)?
+        let auth = temp.join("auth.cnf")?
+        assert std.sys.Fs.lstat(auth)?.mode & 511 == 384
+        let id = my_closed_id(c)?
+        let db = std.sys.spawn_io(my_command(c, false), std.sys.SpawnOptions.piped())?
+        defer db.abort()
+        let info = Started { supervisor: 0, app_pid: 0, port: 0 }
+        my_ready(c, mut db, false, mut info)?
+        assert (try my_closed_id(c)) is .Err(_)
+        let cfg = temp.join("db.json")?
+        let setup = app_command(c, trial_executable(c), ["db", "prepare", "--database", "mysql:$cfg"])
+        setup.timeout_ns = 15_000_000_000
+        assert std.sys.Process.run_status(setup)?.status == .Code(0)
+        let load = app_command(c, trial_executable(c), ["bench-import", "--database", "mysql:$cfg", "--fixture",
+                               fixture, "--roster", temp.join("roster.jsonl")?])
+        load.timeout_ns = 30_000_000_000
+        assert std.sys.Process.run_status(load)?.status == .Code(0)
+        std.sys.Fs.remove(cfg)?
+        my_finish(c, mut db)?
+        assert my_closed_id(c)? == id
+        assert (try mysql_export(c, "wrong binary")) is .Err(_)
+        assert my_closed_id(c)? == id && !std.sys.Fs.exists(temp.join("reopen.json")?)?
+        let rows = mysql_export(c, binary_digest(setup.program)?)?
+        assert rows.count("\"entity\":\"decision\"") == 900 && rows.count("\"entity\":\"match\"") == 100
+        assert my_closed_id(c)? == id && !std.sys.Fs.exists(temp.join("reopen.json")?)?
+        std.sys.write_text(temp.join("mysql.closed")?, "different cluster")?
+        assert (try mysql_export(c, binary_digest(setup.program)?)) is .Err(_) && my_closed_id(c)? == id
+    }
+}

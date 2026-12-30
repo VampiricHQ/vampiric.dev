@@ -32,8 +32,11 @@ priv fn write_receipt(a: database_benchmark.Action, row: Observation) -> databas
 
 priv fn export_command(c: Config, target: str) -> std.sys.Command fails { std.sys.IoError } {
     let pg = c.mode == "postgres" && target.starts_with("pg:/")
+    let parent = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "trial directory")
+    let mysql = c.mode == "mysql" && target == "mysql:$parent/reopen.json"
+    let mongo = c.mode == "mongodb" && target == "mongo:27017"
     let local = (c.mode == "embedded" || c.mode == "server" || c.mode == "sqlite") && target == journal(c)
-    require(!c.size.is_empty() && (pg || local),
+    require(!c.size.is_empty() && (pg || mysql || mongo || local),
             "expected a closed local trial")?
     // After orderly shutdown both Hemocortex modes are readable in process.
     let cmd = app_command(c, trial_executable(c), ["bench-export", "--database", target.clone()])
@@ -44,8 +47,7 @@ priv fn export_command(c: Config, target: str) -> std.sys.Command fails { std.sy
 priv fn run_export(c: Config, target: str, app_sha256: str) -> str
     needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let cmd = export_command(c, target)?
-    let bytes = std.sys.Fs.read_regular_bounded_nofollow(cmd.program, 134_217_728)?
-    require(std.enc.hex_32(std.crypto.sha256(bytes.view_of())) == app_sha256, "export binary changed")?
+    require(binary_digest(cmd.program)? == app_sha256, "export binary changed")?
     let result = std.sys.Process.run_status(cmd)?
     require(result.status == .Code(0) && !result.stdout.is_empty(), "closed trial export")?
     move result.stdout
@@ -65,6 +67,8 @@ priv fn check_reopened(c: Config, work: database_benchmark.Plan, report: Report,
         if a.method == "POST" { receipts.push(write_receipt(a, report.observations[i])?) }
     }
     let snapshot = if c.mode == "postgres" { pg_export(c, pg, report.app_sha256)? }
+        else if c.mode == "mysql" { mysql_export(c, report.app_sha256)? }
+        else if c.mode == "mongodb" { mongo_export(c, report.app_sha256)? }
         else { run_export(c, journal(c), report.app_sha256)? }
     let compared = match c.app {
         "nightwire" => database_benchmark.check_timed_nightwire(c.size, work.actions, receipts, snapshot)?,

@@ -2,7 +2,7 @@ namespace db_host
 
 priv fn pg_test_config(dir: str) -> Config {
     Config { app: "fangmates", root: "/source", dir: dir.clone(), unit: "db-host-pg.service",
-             first: 0, mode: "postgres", pg_bin: "/pg/bin", size: "quick", profile: "micro" }
+             first: 0, mode: "postgres", native_bin: "/pg/bin", size: "quick", profile: "micro" }
 }
 
 test "B04 PostgreSQL credentials bind to a fresh private trial and stay out of serialized config" {
@@ -47,7 +47,7 @@ test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and
         let temp = std.r#test.TempDir.new()?
         defer temp.close_quiet()
         let c = pg_test_config(temp.join("trial")?)
-        c.pg_bin = bin.clone()
+        c.native_bin = bin.clone()
         c.root = root.clone()
         check_config(c)?
         let pg = postgres_trial(c)?

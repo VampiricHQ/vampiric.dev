@@ -42,6 +42,12 @@ priv fn lane(row: database_benchmark.Action) -> u64 {
     2 * (row.actor - 1) + (if second { 1u64 } else { 0u64 })
 }
 
+// Alternate by position in each list. The two actions at a racing slot
+// are consecutive, and warmup reads can have gaps in their original IDs.
+priv fn listener_port(port: u16, second_port: u16, index: u64) -> u16 {
+    if second_port != 0 && index % 2 == 1 { second_port } else { port }
+}
+
 priv fn signed_in(app: str, actor: u64, html: str) -> bool {
     let name = database_benchmark.member_name(actor)
     match app {
@@ -62,7 +68,7 @@ priv fn authenticated(port: u16, app: str, row: database_benchmark.Action, cooki
 
 // Provision forms before warmup. Only the driver holds the opaque proof.
 // A race uses independent sessions, even when both votes have one author.
-priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: Vec<str>) -> Vec<str>
+priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: Vec<str>, second_port: u16 = 0) -> Vec<str>
     needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
     let fields = Vec.new<str>()
     for row in schedule.actions {
@@ -72,7 +78,8 @@ priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: V
             _ => row.follow.clone(),
         }
         let cookie = cookies[lane(row)]
-        let page = authenticated(port, app, row, cookie, source)?
+        let listener = listener_port(port, second_port, fields.len())
+        let page = authenticated(listener, app, row, cookie, source)?
         if row.kind == "decision" {
             require(hidden(page.body, "target")? == "${row.target}", "wrong decision profile")?
         }
@@ -80,8 +87,9 @@ priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: V
         let command = submit(row.kind, page, page.body, form)?
         fields.push(move command.form)
     }
-    for row in schedule.warm {
-        let _ = authenticated(port, app, row, cookies[lane(row)], row.path)?
+    for i in 0..schedule.warm.len() {
+        let row = schedule.warm[i]
+        let _ = authenticated(listener_port(port, second_port, i), app, row, cookies[lane(row)], row.path)?
     }
     fields
 }

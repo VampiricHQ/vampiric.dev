@@ -1,0 +1,196 @@
+namespace db_host
+
+// v3 advertises 127.0.0.1:27017 inside the singleton replica. Refuse an
+// occupied port before spawning, then prove the listener belongs to our
+// child before invoking either helper or handing the endpoint to the app.
+priv fn mongo_port() needs { std.sys.Net } fails { std.sys.IoError } {
+    let socket = std.sys.Net.listen(std.sys.SocketAddr.localhost(27017), .{})?
+    std.sys.Net.close_quiet(move socket)
+}
+
+// /proc/net/tcp uses little-endian IPv4 addresses and hexadecimal ports on
+// the benchmark host. A wildcard bind, second listener or IPv6 alias fails.
+priv fn mongo_listener(ipv4: str, ipv6: str) -> str fails { std.sys.IoError } {
+    let inode = ""
+    for table in [ipv4.clone(), ipv6.clone()] {
+        for line in table.split("\n") {
+            let cols = std.text.split_whitespace(line)
+            if cols.len() < 4 || cols[3] != "0A" || !cols[1].ends_with(":6989") { continue }
+            require(cols.len() >= 10 && cols[1] == "0100007F:6989" && inode.is_empty() &&
+                    number(cols[9])? != 0, "unexpected MongoDB listener")?
+            inode = cols[9].clone()
+        }
+    }
+    require(!inode.is_empty(), "missing MongoDB listener")?
+    "socket:[$inode]"
+}
+
+priv fn mongo_owner(c: Config, pid: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(read("${c.dir}/data/mongod.lock")? == "$pid" &&
+            std.sys.Fs.read_link("/proc/$pid/exe")? == "${c.native_bin}/mongod", "MongoDB owner")?
+    let socket = mongo_listener(read("/proc/net/tcp")?, read("/proc/net/tcp6")?)?
+    let dir = "/proc/$pid/fd"
+    for fd in std.sys.Fs.list(dir)? {
+        if (std.sys.Fs.read_link("$dir/${fd.name}") ?? "") == socket { return }
+    }
+    fail std.sys.io(.Invalid, "MongoDB socket owner")
+}
+
+priv fn mongo_parent(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let tmp = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "missing trial directory")
+    require(c.mode == "mongodb" && !c.size.is_empty() && c.native_bin.starts_with("/"), "MongoDB trial")?
+    for dir in [tmp.clone(), c.dir.clone()] {
+        let meta = std.sys.Fs.lstat(dir)?
+        require(meta.kind == .Dir && (meta.mode & 511) == 448, "private MongoDB directory")?
+    }
+    tmp.clone()
+}
+
+priv fn mongo_files(c: Config) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let _ = mongo_parent(c)?
+    let data = "${c.dir}/data"
+    let meta = std.sys.Fs.lstat(data)?
+    require(meta.kind == .Dir && (meta.mode & 511) == 448 &&
+            std.sys.Fs.lstat("$data/journal")?.kind == .Dir, "MongoDB journal directory")?
+    for name in ["storage.bson", "WiredTiger.wt", "_mdb_catalog.wt"] {
+        let entry = std.sys.Fs.lstat("$data/$name")?
+        require(entry.kind == .File && entry.len > 0, "MongoDB storage file")?
+    }
+}
+
+priv fn mongo_command(c: Config, log: str) -> std.sys.Command {
+    let cmd = std.sys.command("/usr/bin/setpriv")
+    cmd.args = ["--pdeathsig", "TERM", "--", "${c.native_bin}/mongod",
+        "--dbpath", "${c.dir}/data", "--logpath", log.clone(), "--nounixsocket",
+        "--bind_ip", "127.0.0.1", "--port", "27017", "--replSet", "vamp_preflight",
+        "--wiredTigerCacheSizeGB", "0.25"]
+    move cmd
+}
+
+priv fn mongo_wait(c: Config, mut db: std.sys.IoChild, log: str, fresh: bool)
+    needs { std.sys.Fs, std.sys.Clock, std.sys.Process } fails { std.sys.IoError } {
+    // MongoDB 8.0 emits 23016 when accepting connections and 21331 on
+    // completing step-up. Each start has a new private log. The inspector
+    // checks actual writability, replica membership and journal syncs.
+    let end = std.sys.Clock.now() + 30_000_000_000
+    let initiated = !fresh
+    loop {
+        require(std.sys.Clock.now() < end && db.try_wait()? is .None, "MongoDB startup")?
+        let events = read(log) ?? ""
+        if !initiated && events.contains("\"id\":23016,") {
+            mongo_owner(c, db.pid().to_u64())?
+            let init = std.sys.command("${c.native_bin}/init_replica")
+            init.args = ["27017"]
+            init.timeout_ns = 15_000_000_000
+            require(std.sys.Process.run_status(init)?.status == .Code(0), "MongoDB replica bootstrap")?
+            initiated = true
+        } else if initiated && events.contains("\"id\":21331,") {
+            mongo_owner(c, db.pid().to_u64())?
+            return
+        }
+        std.sys.Clock.sleep(std.time.millis(20))
+    }
+}
+
+priv fn mongo_evidence(c: Config, pid: u64) -> MongoInfo
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    mongo_owner(c, pid)?
+    let cmd = std.sys.command("${c.native_bin}/inspect")
+    cmd.args = ["27017", c.app.clone()]
+    cmd.timeout_ns = 30_000_000_000
+    let result = std.sys.Process.run_status(cmd)?
+    require(result.status == .Code(0), "MongoDB replica inspection")?
+    let row = std.json.decode<MongoInfo>(result.stdout) ?? fail std.sys.io(.Invalid, "MongoDB catalog output")
+    require(mongo_catalog(c.app, row.catalog), "MongoDB indexes")?
+    move row
+}
+
+priv fn mongo_inspect(c: Config, mut info: Started) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let row = mongo_evidence(c, info.db_pid)?
+    private_text("${mongo_parent(c)?}/mongo.start", std.json.encode(row))?
+    info.db_version = row.version.clone()
+    info.db_settings = row.settings.clone()
+}
+
+// Nightwire's first vote creates its receipt collection and default
+// index. Compare the post-workload catalog exactly across shutdown, and
+// reject any other change to the initial catalog.
+priv fn mongo_transition(app: str, initial: MongoInfo, final: MongoInfo) -> bool {
+    if initial.version != final.version || initial.settings != final.settings { return false }
+    if initial.catalog == final.catalog { return true }
+    let receipt = " | receipts._id_(_id:1) unique"
+    app == "nightwire" && !initial.catalog.contains(receipt) && final.catalog.count(receipt) == 1 &&
+        final.catalog.replace(receipt, "") == initial.catalog
+}
+
+// Both the clean lock and the same private data and catalog inodes must
+// survive shutdown. The snapshot verifier checks the logical contents.
+priv fn mongo_closed(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    mongo_files(c)?
+    let data = "${c.dir}/data"
+    let lock = std.sys.Fs.lstat("$data/mongod.lock")?
+    require(lock.kind == .File && lock.len == 0, "MongoDB still owned or unclean")?
+    let dir = std.sys.Fs.lstat(data)?
+    let catalog = std.sys.Fs.lstat("$data/_mdb_catalog.wt")?
+    "${dir.dev} ${dir.inode} ${catalog.dev} ${catalog.inode}"
+}
+
+priv fn mongo_finish(c: Config, mut db: std.sys.IoChild)
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let tmp = mongo_parent(c)?
+    let initial = std.json.decode<MongoInfo>(read("$tmp/mongo.start")?) ?? fail std.sys.io(.Invalid, "missing initial catalog")
+    let live = mongo_evidence(c, db.pid().to_u64())?
+    require(mongo_transition(c.app, initial, live), "unexpected MongoDB catalog change")?
+    private_text("$tmp/mongo.live", std.json.encode(live))?
+    let hash = executable_digest(db.pid().to_u64())?
+    stop(mut db)?
+    private_text("${mongo_parent(c)?}/mongo.closed", "${mongo_closed(c)?} $hash")?
+}
+
+priv fn mongo_export(c: Config, app_sha256: str) -> str
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Net } fails { std.sys.IoError } {
+    let tmp = mongo_parent(c)?
+    let id = mongo_closed(c)?
+    let hash = binary_digest("${c.native_bin}/mongod")?
+    require(read("$tmp/mongo.closed")? == "$id $hash", "different MongoDB data or binary")?
+    let live = read("$tmp/mongo.live")?
+    mongo_port()?
+    let log = "${c.dir}/reopened-${std.sys.Clock.now()}.log"
+    let db = std.sys.spawn_io(mongo_command(c, log), std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    mongo_wait(c, mut db, log, false)?
+    let result = try {
+        let pid = db.pid().to_u64()
+        require(executable_digest(pid)? == hash && std.json.encode(mongo_evidence(c, pid)?) == live,
+                "different MongoDB settings or catalog")?
+        run_export(c, "mongo:27017", app_sha256)?
+    }
+    stop(mut db)?
+    require(mongo_closed(c)? == id, "MongoDB data changed")?
+    result?
+}
+
+priv fn mongod(c: Config, b: Budget, group: str, mut info: Started)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Net } fails { std.sys.IoError } {
+    let began = std.sys.Clock.now()
+    let _ = mongo_parent(c)?
+    mongo_port()?
+    std.sys.Fs.create_dir_mode("${c.dir}/data", 448)?
+    let log = "${c.dir}/mongod.log"
+    let meter = begin_peak(group)?
+    defer std.sys.Fs.close_quiet(move meter)
+    info.before_database_bytes = number(read("$group/memory.current")?)?
+    let db = std.sys.spawn_io(mongo_command(c, log), std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    info.db_pid = db.pid().to_u64()
+    mongo_wait(c, mut db, log, true)?
+    info.database_start_ns = std.sys.Clock.now() - began
+    let _ = verify_members(group, b.cpus, [info.supervisor, info.db_pid])?
+    let dirty = field(read("/proc/${info.db_pid}/smaps_rollup")?, "Private_Dirty:")?
+    info.db_private_dirty_bytes = number(dirty.split(" ")[0])? * 1024
+    info.with_database_peak_bytes = peak(meter)?
+    require(info.with_database_peak_bytes > info.before_database_bytes, "missing MongoDB memory charge")?
+    let result = try run_app(c, b, group, "mongo:27017", mut info)
+    mongo_finish(c, mut db)?
+    result?
+}

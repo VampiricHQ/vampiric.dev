@@ -1,0 +1,101 @@
+namespace db_host
+
+test "B04 only a fresh native trial may use a private database executable directory" {
+    let c = pg_test_config("/private/trial")
+    for mode in ["postgres", "mysql", "mongodb"] {
+        c.mode = mode.clone()
+        c.native_bin = "/database/bin"
+        c.size = "quick"
+        check_config(c)?
+        c.size = ""
+        assert (try check_config(c)) is .Err(_)
+        c.size = "scored"
+        for dir in ["", "relative", "https://example.invalid/db"] {
+            c.native_bin = dir.clone()
+            assert (try check_config(c)) is .Err(_)
+        }
+    }
+    c.native_bin = "/database/bin"
+    for mode in ["embedded", "sqlite", "server", "unlisted"] {
+        c.mode = mode.clone()
+        assert (try check_config(c)) is .Err(_)
+    }
+}
+
+test "B04 native migrations match the application and repeat without changing the schema" {
+    let c = pg_test_config("/private/trial")
+    for app in ["nightwire", "coven", "fangmates"] {
+        c.app = app.clone()
+        for mode in ["mysql", "mongodb", "postgres", "sqlite", "server", "embedded"] {
+            c.mode = mode.clone()
+            let first = Preparation { applied: database_benchmark.migrations(c.app, c.mode) }
+            if c.mode == "mongodb" { first.provider = "mongodb"; first.version = "8.0.40" }
+            let second = first.clone()
+            second.applied = 0
+            check_preparation(c, first, second)?
+            assert (try check_preparation(c, second, second)) is .Err(_)
+            assert (try check_preparation(c, first, first)) is .Err(_)
+            second.version = "changed"
+            assert (try check_preparation(c, first, second)) is .Err(_)
+        }
+    }
+    c.mode = "mysql"
+    assert (try check_preparation(c, Preparation { applied: 12 }, Preparation { applied: 0 })) is .Err(_)
+    c.mode = "mongodb"
+    assert (try check_preparation(c, Preparation { applied: 1 }, Preparation { applied: 0 })) is .Err(_)
+}
+
+test "B04 server process identity and settings reject a single MySQL worker and weaker durability" {
+    let p = Started { supervisor: 1, app_pid: 2, port: 4000, second_pid: 3, second_port: 4001, db_pid: 4,
+                      db_version: "8.4.13", db_settings: "8.4.13\t1\t1\t1\tREPEATABLE-READ" }
+    check_processes("mysql", p)?
+    assert members(p) == [1u64, 2u64, 4u64, 3u64]
+    p.second_pid = 0
+    assert (try check_processes("mysql", p)) is .Err(_)
+    p.second_pid = 3
+    p.db_settings = "8.4.13\t1\t0\t1\tREPEATABLE-READ"
+    assert (try check_processes("mysql", p)) is .Err(_)
+    p.second_pid = 0
+    p.second_port = 0
+    p.db_version = "8.0.40"
+    p.db_settings = "set=vamp_preflight primary=true members=1 storageEngine=wiredTiger persistent=true supportsSnapshotReadConcern=true writeConcernMajorityJournalDefault=true logSyncObserved=true"
+    check_processes("mongodb", p)?
+    for field in ["primary", "persistent", "supportsSnapshotReadConcern", "writeConcernMajorityJournalDefault", "logSyncObserved"] {
+        let changed = p.clone()
+        changed.db_settings = p.db_settings.replace("$field=true", "$field=false")
+        assert (try check_processes("mongodb", changed)) is .Err(_)
+    }
+    p.db_pid = p.supervisor
+    assert (try check_processes("mongodb", p)) is .Err(_)
+}
+
+test "B04 exports for standalone connectors cannot switch provider or endpoint" {
+    let c = pg_test_config("/scratch/trial")
+    c.mode = "mysql"
+    assert export_command(c, "mysql:/scratch/reopen.json")?.program == "/source/tmp/bench_mysql"
+    for target in ["mysql:/other/reopen.json", "mongo:27017", "pg:/scratch/reopen.json"] {
+        assert (try export_command(c, target)) is .Err(_)
+    }
+    c.mode = "mongodb"
+    assert export_command(c, "mongo:27017")?.program == "/source/tmp/bench_mongo"
+    for target in ["mongo:1234", "mongo:27017x", "mysql:/scratch/reopen.json"] {
+        assert (try export_command(c, target)) is .Err(_)
+    }
+}
+
+test "B04 streamed executable digests include a partial final block and refuse symlinks" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let path = temp.join("program")?
+        let link = temp.join("link")?
+        let bytes = std.text.repeat("abcd", 131_073)
+        private_text(path, bytes)?
+        assert binary_digest(path)? == std.enc.hex_32(std.crypto.sha256(bytes))
+        std.sys.Fs.symlink(path, link)?
+        assert (try binary_digest(link)) is .Err(_)
+        let empty = temp.join("empty")?
+        private_text(empty, "")?
+        assert (try binary_digest(empty)) is .Err(_)
+    }
+}

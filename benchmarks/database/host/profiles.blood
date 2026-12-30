@@ -4,6 +4,25 @@ priv fn hex_value(value: str, length: u64 = 64) -> bool {
     value.len() == length && std.enc.is_lower_hex(value)
 }
 
+// The timed native services and Docker preflight enforce the same policy.
+priv fn native_settings(mode: str, version: str, settings: str) -> bool {
+    match mode {
+        "mysql" => version.starts_with("8.4.") && settings == "${version}\t1\t1\t1\tREPEATABLE-READ",
+        "mongodb" => version.starts_with("8.0.") &&
+            settings == "set=vamp_preflight primary=true members=1 storageEngine=wiredTiger persistent=true supportsSnapshotReadConcern=true writeConcernMajorityJournalDefault=true logSyncObserved=true",
+        _ => false,
+    }
+}
+
+priv fn mongo_catalog(app: str, catalog: str) -> bool {
+    catalog.contains("_id_") && catalog.contains(match app {
+        "nightwire" => "votes.member_story(value.space:1,value.story:1,value.member:1) unique",
+        "coven" => "friendships.ordered_pair(value.world:1,value.low:1,value.high:1) unique",
+        "fangmates" => "pairs.canonical(value.room_id:1,value.lo:1,value.hi:1) unique",
+        _ => return false,
+    })
+}
+
 // Cross-check the configuration in the benchmark builds with migration
 // receipts, storage headers, the live catalog and database settings.
 priv fn confirmed(e: Evidence) -> bool {
@@ -38,15 +57,10 @@ priv fn confirmed(e: Evidence) -> bool {
                     b.catalog.starts_with("${b.version}\nwal\nok\n") && b.catalog.contains("sqlite_autoindex_${key}_"),
         "postgresql" => b.version.starts_with("18") && b.settings == "${b.version}|on|on|on|read committed" &&
                         b.catalog.starts_with("${b.settings}\n") && b.catalog.contains("CREATE UNIQUE INDEX ${key}_pkey "),
-        "mysql" => b.version.starts_with("8.4.") && b.settings == "${b.version}\t1\t1\t1\tREPEATABLE-READ" &&
+        "mysql" => native_settings(provider, b.version, b.settings) &&
                    b.catalog.starts_with("${b.settings}\n") && b.catalog.contains("\n$key\tPRIMARY\t"),
-        "mongodb" => b.version.starts_with("8.0.") &&
-            b.settings == "set=vamp_preflight primary=true members=1 storageEngine=wiredTiger persistent=true supportsSnapshotReadConcern=true writeConcernMajorityJournalDefault=true logSyncObserved=true" &&
-            b.catalog.contains("_id_") && b.catalog.contains(match e.app {
-                "nightwire" => "votes.member_story(value.space:1,value.story:1,value.member:1) unique",
-                "coven" => "friendships.ordered_pair(value.world:1,value.low:1,value.high:1) unique",
-                _ => "pairs.canonical(value.room_id:1,value.lo:1,value.hi:1) unique",
-            }),
+        "mongodb" => native_settings(provider, b.version, b.settings) &&
+            mongo_catalog(e.app, b.catalog),
         _ => false,
     }
 }

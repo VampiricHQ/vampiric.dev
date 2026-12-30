@@ -130,10 +130,31 @@ priv fn watch(group: str, b: Budget, pids: Vec<u64>, postmaster: u64, driver: st
     polls
 }
 
+priv fn check_listeners(mode: str, info: Started) fails { std.sys.IoError } {
+    require(info.port != 0 && info.app_pid != 0 && info.app_pid != info.supervisor &&
+            info.app_pid != info.db_pid, "invalid application listener")?
+    if mode == "mysql" {
+        require(info.second_port != 0 && info.second_port != info.port && info.second_pid != 0 &&
+                info.second_pid != info.app_pid && info.second_pid != info.supervisor &&
+                info.second_pid != info.db_pid, "MySQL requires two independent listeners")?
+    } else {
+        require(info.second_port == 0 && info.second_pid == 0, "unexpected second listener")?
+    }
+}
+
+priv fn app_digest(info: Started) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let hash = executable_digest(info.app_pid)?
+    if info.second_pid != 0 {
+        require(executable_digest(info.second_pid)? == hash, "application workers differ")?
+    }
+    hash
+}
+
 priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, cookies: Vec<str>, fields: Vec<str>,
                     group: str, driver: str, b: Budget) -> Window
     needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
     let pids = members(info)
+    let app_hash = app_digest(info)?
     check_driver(std.sys.Process.pid().to_u64(), group, driver)?
     let _ = verify_members(group, b.cpus, pids, info.postmaster)?
     let cursor = std.sync.Atomic.new<u64>(0)
@@ -159,7 +180,8 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
                 let i = cursor.fetch_add(1, .SeqCst)
                 if i >= c.offered { break }
                 let action = work.actions[i]
-                part.push(dispatch(c, info.port, action, cookies[lane(action)], fields[i], start, span))
+                let port = listener_port(info.port, info.second_port, i)
+                part.push(dispatch(c, port, action, cookies[lane(action)], fields[i], start, span))
             }
             move part
         }) }
@@ -186,7 +208,8 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
     let report = live_report(c, work, span, polls, move rows)?
     report.protocol_sha256 = database_benchmark.PROTOCOL_SHA256
     report.host_sha256 = executable_digest(std.sys.Process.pid().to_u64())?
-    report.app_sha256 = executable_digest(info.app_pid)?
+    require(app_digest(info)? == app_hash, "application changed during trial")?
+    report.app_sha256 = app_hash
     if info.db_pid != 0 { report.db_sha256 = executable_digest(info.db_pid)? }
     let window = counters ?? fail std.sys.io(.Invalid, "missing window")
     window.driver = .Some(move report)

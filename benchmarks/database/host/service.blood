@@ -5,7 +5,7 @@ priv struct Config {
     app: str, root: str, dir: str, mode: str,
     unit: str, first: u64, profile: str,
     size: str = "", round: u64 = 1, offered: u64 = 100, exercise: bool = false,
-    pg_bin: str = "",
+    native_bin: str = "",
 }
 
 @derive(std.Json)
@@ -22,6 +22,10 @@ priv struct Started {
     startup_ns: u64 = 0,
     database_start_ns: u64 = 0,
     postmaster: u64 = 0,
+    second_pid: u64 = 0,
+    second_port: u16 = 0,
+    db_version: str = "",
+    db_settings: str = "",
 }
 
 @derive(std.Json)
@@ -63,6 +67,7 @@ priv fn journal(c: Config) -> str {
 priv fn members(info: Started) -> Vec<u64> {
     let pids = [info.supervisor, info.app_pid]
     if info.db_pid != 0 { pids.push(info.db_pid) }
+    if info.second_pid != 0 { pids.push(info.second_pid) }
     pids
 }
 
@@ -73,19 +78,58 @@ priv fn trial_executable(c: Config) -> str {
 }
 
 priv fn verify_connector(exe: str, pid: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
-    if exe == "bench_sqlite" {
-        require(read("/proc/$pid/maps")?.contains("/libsqlite3.so"), "native SQLite is not loaded")?
+    let libraries: Vec<str> = match exe {
+        "bench_sqlite" => ["/libsqlite3.so"],
+        "bench_mysql" => ["/libmariadb.so.3"],
+        "bench_mongo" => ["/libmongoc2.so.2", "/libbson2.so.2"],
+        _ => return,
     }
+    let maps = read("/proc/$pid/maps")?
+    for name in libraries { require(maps.contains(name), "missing native connector for $exe")? }
+}
+
+priv fn check_preparation(c: Config, first: Preparation, again: Preparation) fails { std.sys.IoError } {
+    require(first.applied == database_benchmark.migrations(c.app, c.mode), "wrong initial migration count")?
+    if c.mode == "mongodb" {
+        require(first.provider == "mongodb" && first.version.starts_with("8.0."), "wrong MongoDB version")?
+    }
+    require(again.applied == 0 && again.version == first.version && again.provider == first.provider,
+            "schema changed on second prepare")?
+}
+
+priv fn prepare_schema(c: Config, exe: str, target: str) -> Preparation
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = app_command(c, exe, ["db", "prepare", "--database", target.clone()])
+    cmd.timeout_ns = 30_000_000_000
+    let result = std.sys.Process.run_status(cmd)?
+    require(result.status == .Code(0), "database preparation")?
+    std.json.decode<Preparation>(result.stdout) ?? fail std.sys.io(.Invalid, "schema report")
+}
+
+priv fn announce(mut child: std.sys.IoChild, workers: u64, exe: str, limit: u64) -> u16
+    needs { std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
+    let ready = std.json.decode<Ready>(startup(mut child, limit)?) ?? fail std.sys.io(.Invalid, "app announcement")
+    require(ready.event == "ready" && ready.workers == workers && ready.port > 0, "app readiness")?
+    verify_connector(exe, child.pid().to_u64())?
+    ready.port
+}
+
+priv fn wait_for_driver(info: Started, group: str, b: Budget)
+    needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let _ = verify_members(group, b.cpus, members(info), info.postmaster)?
+    std.sys.Stdio.write_out("${std.json.encode(info)}\n")?
+    // The service holds the listeners until the external driver signals
+    // completion. Losing the driver unwinds all child handles.
+    let input = std.bytes.Bytes.new()
+    require(std.sys.Stdio.read_in(mut input)? == 1 && input.byte(0) == 120, "driver disconnected")?
 }
 
 priv fn run_app(c: Config, b: Budget, group: str, target: str, mut info: Started)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let exe = trial_executable(c)
     let began = std.sys.Clock.now()
-    let prepare = app_command(c, exe, ["db", "prepare", "--database", target.clone()])
-    prepare.timeout_ns = 15_000_000_000
-    let result = std.sys.Process.run_status(prepare)?
-    require(result.status == .Code(0) && result.stdout.contains("\"applied\":4,"), "database preparation")?
+    let first = prepare_schema(c, exe, target)?
+    check_preparation(c, first, prepare_schema(c, exe, target)?)?
     info.prepare_ns = std.sys.Clock.now() - began
     if !c.size.is_empty() {
         let parent = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "trial directory")
@@ -97,23 +141,31 @@ priv fn run_app(c: Config, b: Budget, group: str, target: str, mut info: Started
         info.import_ns = std.sys.Clock.now() - started
         require(loaded.status == .Code(0), "benchmark fixture import")?
     }
+    if c.mode == "mongodb" {
+        mongo_inspect(c, mut info)?
+        require(info.db_version == first.version, "different MongoDB version after import")?
+    }
+    check_server_settings(c.mode, info)?
     let started = std.sys.Clock.now()
-    let cmd = app_command(c, exe, ["server", "--database", target.clone(), "--port", "0", "--workers", "2"])
+    let workers = if c.mode == "mysql" { 1u64 } else { 2u64 }
+    let cmd = app_command(c, exe, ["server", "--database", target.clone(), "--port", "0", "--workers", "$workers"])
     let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
     defer child.abort()
-    let startup_limit = if c.size == "scored" { 180_000_000_000u64 } else { 25_000_000_000u64 }
-    let ready = std.json.decode<Ready>(startup(mut child, startup_limit)?) ?? fail std.sys.io(.Invalid, "app announcement")
-    require(ready.event == "ready" && ready.workers == 2 && ready.port > 0, "app readiness")?
+    let limit = if c.size == "scored" { 180_000_000_000u64 } else { 25_000_000_000u64 }
     info.app_pid = child.pid().to_u64()
-    verify_connector(exe, info.app_pid)?
-    info.port = ready.port
-    info.startup_ns = std.sys.Clock.now() - started
-    let _ = verify_members(group, b.cpus, members(info), info.postmaster)?
-    std.sys.Stdio.write_out("${std.json.encode(info)}\n")?
-    // Stay idle in the service. Only the external driver sends requests and
-    // samples counters. EOF on a dead driver unwinds both child handles.
-    let input = std.bytes.Bytes.new()
-    require(std.sys.Stdio.read_in(mut input)? == 1 && input.byte(0) == 120, "driver disconnected")?
+    info.port = announce(mut child, workers, exe, limit)?
+    if c.mode == "mysql" {
+        let second = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+        defer second.abort()
+        info.second_pid = second.pid().to_u64()
+        info.second_port = announce(mut second, workers, exe, limit)?
+        info.startup_ns = std.sys.Clock.now() - started
+        wait_for_driver(info, group, b)?
+        stop(mut second)?
+    } else {
+        info.startup_ns = std.sys.Clock.now() - started
+        wait_for_driver(info, group, b)?
+    }
     stop(mut child)?
 }
 
@@ -126,12 +178,16 @@ priv fn endpoint(line: str, pid: u64) -> str fails { std.sys.IoError } {
     "hc://127.0.0.1:$port"
 }
 
+priv fn native_provider(mode: str) -> bool {
+    mode == "postgres" || mode == "mysql" || mode == "mongodb"
+}
+
 priv fn check_config(c: Config) fails { std.sys.IoError } {
     require(c.app == "nightwire" || c.app == "coven" || c.app == "fangmates", "unknown app")?
-    if c.mode == "postgres" {
-        require(!c.size.is_empty() && c.pg_bin.starts_with("/"), "local PostgreSQL binaries required")?
+    if native_provider(c.mode) {
+        require(!c.size.is_empty() && c.native_bin.starts_with("/"), "local database binaries required")?
     } else {
-        require(c.pg_bin.is_empty() && (c.mode == "server" || c.mode == "embedded" || c.mode == "sqlite"),
+        require(c.native_bin.is_empty() && (c.mode == "server" || c.mode == "embedded" || c.mode == "sqlite"),
                 "local databases only")?
     }
     require(c.root.starts_with("/") && c.dir.starts_with("/") && c.dir.ends_with("/trial"), "absolute checkout and disposable trial")?
@@ -139,7 +195,7 @@ priv fn check_config(c: Config) fails { std.sys.IoError } {
 }
 
 priv fn supervise(c: Config)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Net } fails { std.sys.IoError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Random } fails { std.sys.IoError } {
     check_config(c)?
     let b = budget(c.profile, c.first)?
     let pid = std.sys.Process.pid().to_u64()
@@ -151,6 +207,8 @@ priv fn supervise(c: Config)
     std.sys.Fs.create_dir_mode(c.dir, 448)?
     let info = Started { supervisor: pid, app_pid: 0, port: 0 }
     if c.mode == "postgres" { return postgres(c, b, group, mut info)? }
+    if c.mode == "mysql" { return mysql(c, b, group, mut info)? }
+    if c.mode == "mongodb" { return mongod(c, b, group, mut info)? }
     let file = journal(c)
     if c.mode != "server" { return run_app(c, b, group, file, mut info)? }
     let meter = begin_peak(group)?
