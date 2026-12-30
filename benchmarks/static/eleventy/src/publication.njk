@@ -1,0 +1,24 @@
+---
+pagination:
+  data: publication
+  size: 1
+  alias: entry
+permalink: "{{ entry.output }}"
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ entry.title | escape }} · field_notes</title>
+  <link rel="stylesheet" href="/assets/vamp.css">
+</head>
+<body>
+  <nav><a class="link font-semibold" href="/">field_notes</a><a class="link" href="/posts/">All posts</a></nav>
+  <main>{% if entry.post -%}
+    <article><a href="/posts/">← All posts</a><h1>{{ entry.title | escape }}</h1>{% if entry.post.cover %}<img src="/media/{{ entry.post.cover | escape }}.png" alt="{{ entry.post.alt | escape }}">{% endif %}{% for line in entry.paragraphs %}<p>{{ line | escape }}</p>{% endfor %}</article>
+  {%- else -%}
+    <small>field_notes</small><h1>{{ entry.title | escape }}</h1><ul>{% for item in entry.items %}<li><a href="/posts/{{ item.slug | escape }}/">{{ item.title | escape }}</a></li>{% endfor %}</ul>
+  {%- endif %}</main>
+  <footer>Built with Eleventy</footer>
+</body>
+</html>

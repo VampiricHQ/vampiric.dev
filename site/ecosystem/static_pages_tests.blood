@@ -53,8 +53,13 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert guide.contains("vamp new field_notes --static --hemocortex --no-wasm")
         assert guide.contains("post_images") && guide.contains("asset_id") && guide.contains("position")
         assert guide.contains("id=\"timings\"") && guide.contains("/benchmarks/results/static-builds.csv")
-        assert !guide.contains("@build-times") && guide.count("class=\"build-pair\"") == 3
-        assert std.sys.Fs.read(dir.join("benchmarks/results/static-builds.csv")?)? == std.sys.Fs.read(STATIC_TIMES)?
+        assert !guide.contains("@build-times") && guide.count("class=\"build-run\"") == 3
+        for name in ["vamp", "astro", "eleventy", "hugo", "gatsby"] {
+            assert guide.count("data-generator=\"$name\"") == 3
+        }
+        assert guide.contains("/benchmarks/results/static-generators.csv")
+        assert std.sys.Fs.read(dir.join("benchmarks/results/static-generators.csv")?)? == std.sys.Fs.read(STATIC_TIMES)?
+        assert std.sys.Fs.read(dir.join("benchmarks/results/static-builds.csv")?)? == std.sys.Fs.read(STATIC_PAIRS)?
         let start = std.sys.Fs.read_text(dir.join("docs/index.html")?)?
         for term in ["id=\"new\"", "vamp new field_notes --yes", "daisyUI (Tailwind)", "Preact", "wasm-validate"] {
             assert start.contains(term)
@@ -69,14 +74,23 @@ test "all public pages use the Web route plan and the same catalog and report li
     }
 }
 
-test "comparison uses paired trials, checks ordering and computes the middle two timings" {
-    let times: Vec<u64> = [8000000000, 1000000000, 4000000000, 2000000000, 3000000000, 7000000000]
-    assert elapsed_label(median_ms(mut times)) == "3.50 s"
-    assert elapsed_label(602) == "0.60 s"
+test "comparison validates all five trials and reports each generator's median" {
+    let times: Vec<u64> = [8000000000, 1000000000, 4000000000, 2000000000, 3000000000]
+    assert elapsed_label(median_ms(mut times)) == "3.000 s"
+    assert elapsed_label(602) == "602 ms"
     assert (try build_comparison("pair,scenario,first,vamp_ns,gatsby_ns\n")) is .Err(_)
     provide { std.sys.SystemFs } {
         let samples = std.sys.Fs.read_text(STATIC_TIMES)?
+        let comparison = build_comparison(samples)?
+        for value in ["3.875 s", "609 ms", "263 ms", "33 ms", "7.612 s", "472 ms", "482 ms", "492 ms"] {
+            assert comparison.contains("<strong>$value</strong>")
+        }
         assert (try build_comparison(samples.replace("1,first,vamp", "2,first,vamp"))) is .Err(_)
-        assert (try build_comparison(samples.replace("1,edit,vamp", "1,edit,gatsby"))) is .Err(_)
+        assert (try build_comparison(samples.replace("1,edit,eleventy", "1,edit,gatsby"))) is .Err(_)
+        assert (try build_comparison(samples.replace("hugo_ns", "other_ns"))) is .Err(_)
+        let row = samples.lines()[1]
+        let field = row.split(",")[6]
+        assert (try build_comparison(samples.replace(field, "0"))) is .Err(_)
+        assert (try build_comparison(samples.replace(field, "300000000001"))) is .Err(_)
     }
 }

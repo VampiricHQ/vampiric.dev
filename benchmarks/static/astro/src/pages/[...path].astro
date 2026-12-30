@@ -1,0 +1,33 @@
+---
+import { readFileSync } from "node:fs"
+
+export function getStaticPaths() {
+  const records = JSON.parse(readFileSync("stories.json", "utf8"))
+  const posts = records.filter(row => row.published).reverse()
+  const links = posts.map(({ slug, title }) => ({ slug, title }))
+  return [
+    { params: { path: undefined }, props: { title: "Latest stories", items: links.slice(0, 5) } },
+    { params: { path: "posts" }, props: { title: "All posts", items: links } },
+    ...posts.map(post => ({ params: { path: "posts/" + post.slug }, props: { title: post.title, post } })),
+  ]
+}
+
+const { title, items, post } = Astro.props
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{title} · field_notes</title>
+  <link rel="stylesheet" href="/assets/vamp.css" is:inline />
+</head>
+<body>
+  <nav><a class="link font-semibold" href="/">field_notes</a><a class="link" href="/posts/">All posts</a></nav>
+  <main>{post ? (
+    <article><a href="/posts/">← All posts</a><h1>{title}</h1>{post.cover && <img src={"/media/" + post.cover + ".png"} alt={post.alt} />}{post.body.split("\n").filter(line => line.trim()).map(line => <p>{line}</p>)}</article>
+  ) : (
+    <Fragment><small>field_notes</small><h1>{title}</h1><ul>{items.map(item => <li><a href={"/posts/" + item.slug + "/"}>{item.title}</a></li>)}</ul></Fragment>
+  )}</main>
+  <footer>Built with Astro</footer>
+</body>
+</html>

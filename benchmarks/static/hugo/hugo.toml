@@ -1,0 +1,2 @@
+title = "field_notes"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "robotsTXT", "404"]

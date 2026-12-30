@@ -1,0 +1,12 @@
+{{/* Match the feed's reverse insertion order, including after an edit. */}}
+{{ $stories := hugo.Data.stories }}
+{{ range $index, $story := $stories }}
+  {{ if $story.published }}
+    {{ $.AddPage (dict
+      "path" (printf "posts/%s" $story.slug)
+      "title" $story.title
+      "weight" (sub (len $stories) $index)
+      "params" (dict "body" $story.body "cover" $story.cover "alt" $story.alt)
+    ) }}
+  {{ end }}
+{{ end }}

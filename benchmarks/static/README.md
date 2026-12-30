@@ -1,41 +1,63 @@
-# Static publication benchmark
+# Building the same 252 pages with five static generators
 
-This fixture measures the time from starting a build process to successful exit. Each run builds 250 published stories, a home page and an archive. A separate draft must remain absent. Two small PNGs are referenced by many stories. There is no image transformation, remote content fetch or GraphQL query.
+[See the charts](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/static/#timings) · [Download the 75 raw timings](generators.csv)
 
-Vampiric Web uses the static Hemocortex publication starter with compiled daisyUI and plain HTML. Gatsby 5.16.3 uses React 18.3.1 and receives the same stories as local JSON via `createPages`. The two paths do different work. Vampiric reads an embedded database during the build. Gatsby creates a browser bundle and hydration data. This test cannot predict the relative speed of a different application or a new machine without tool caches.
+Each build starts a new process. The publication contains 250 short articles, a homepage, an archive, two shared PNGs and a stylesheet. A private draft must stay out of the output. The first run starts with a prepared project and no previous site output. We then run the command again unchanged and once more after revising the newest article.
+
+## Results from 30 December 2026
+
+Median elapsed time in milliseconds across five trials, rounded to the nearest millisecond. Lower is faster.
+
+| Generator | First build | No changes | One article edited |
+| --- | ---: | ---: | ---: |
+| Hugo 0.173.2 | 33 | 30 | 31 |
+| Eleventy 3.2.0 | 263 | 257 | 259 |
+| Astro 7.5.5 | 609 | 494 | 492 |
+| Vampiric Web 0.0.3 | 3,875 | 472 | 482 |
+| Gatsby 5.16.3 | 7,612 | 4,372 | 4,321 |
+
+Hugo had the shortest median in each scenario. Vampiric Web took about half as long as Gatsby on a first build and about one ninth as long after an edit. Astro and Vampiric Web had overlapping repeat times. Five trials on one host are too few to draw conclusions from small differences.
+
+## What each command does
+
+- Vamp CLI 0.0.3 builds the static Hemocortex starter using Blood 0.0.24, daisyUI and plain HTML. The exporter reads the embedded database and copies referenced images. Studio edits the database through MCP before the timed edit build.
+- [Astro](astro/src/pages/) uses a static catch-all page. [Eleventy](eleventy/src/) paginates a local data module with a Nunjucks template. [Hugo](hugo/content/) creates pages with a content adapter. [Gatsby](gatsby/gatsby-node.js) uses React 18.3.1 and passes page context through `createPages`. These four read matching JSON and copy the same assets. Gatsby additionally produces React hydration files.
+- The timer covers each full build command from process launch to successful exit. It excludes package installation, project setup, editing, copying fixtures, verification and deployment. There are no network content queries, image transformations or long-running watch servers. Tool caches are warm. First-build measurements include compiling the Blood exporter. A fresh CI machine, a larger site or different plugins could give different results.
+
+The [Blood driver](main.blood) rotates the starting tool by one position after each scenario and trial. The cyclic order is Vampiric Web, Astro, Eleventy, Hugo and Gatsby. Each tool runs in every position once per scenario. The CSV records the first tool and all elapsed times in nanoseconds. After each group, the verifier compares every main region (normalizing self-closing image syntax), article text, archive order, links, both PNGs and CSS bytes. It rejects draft pages and stops on a mismatch.
 
 ## Reproduce on Linux
 
-For a new run, use Blood 0.0.24 and [Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/latest). Follow the [installation steps](../../site/README.md) and record your installed version and archive digest. The published samples used an earlier Linux x64 development bundle with SHA-256 `0a28dbf66cd94a9c6b859bde0eac9d42bda435606603f2d280de11d314a5f5bd`. Keep results from different toolchains separate.
-
-Run from `benchmarks/static` on a checkout with the two brand preview images. Use Node 22.24.0 and npm 11.20.0. Pick four physical cores for both builds. Use an empty scratch directory outside the checkout with about 6 GiB free.
+The measured machine used Linux x64, an AMD Ryzen AI 9 HX 370, four physical cores and tmpfs storage. The installed [Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/tag/v0.0.3) archive had SHA-256 `ec0241dc5c4c6edd2620704bef98ba0c54323672e94e49c66421e462004d9a68`. Use the [installation guide](../../site/README.md), Blood 0.0.24, Node 22.24.0, npm 11.20.0 and Hugo 0.173.2 on PATH. Start at `benchmarks/static` with the two brand previews present. Pick four physical cores available to your process and allow at least 8 GiB of scratch space.
 
 ```sh
 set -euo pipefail
-export BLOOD_JOBS=4 GATSBY_CPU_COUNT=4 GATSBY_TELEMETRY_DISABLED=1
+export BLOOD_JOBS=4 GOMAXPROCS=4 GATSBY_CPU_COUNT=4
+export GATSBY_TELEMETRY_DISABLED=1 ASTRO_TELEMETRY_DISABLED=1
 root=$(mktemp -d)
 mkdir -p tmp "$root/input"
 blood check --frozen
 blood lint
 blood test --engine native
 blood build --release --frozen static_bench.main -o tmp/run
-cp -a gatsby "$root/input/"
-(cd "$root/input/gatsby" && npm ci --no-audit --no-fund)
+cp -a astro eleventy hugo gatsby "$root/input/"
+for tool in astro eleventy gatsby; do
+  (cd "$root/input/$tool" && npm ci --no-audit --no-fund)
+done
 (cd "$root/input" && vamp new field_notes --static --hemocortex --no-wasm)
 tmp/run "$root/input" prepare
-printf 'pair,scenario,first,vamp_ns,gatsby_ns\n' > "$root/run.csv"
-for pair in 1 2 3 4 5 6; do
-  cp -a "$root/input" "$root/$pair"
-  taskset -c 0-3 tmp/run "$root/$pair" "$pair" | tee -a "$root/run.csv"
+printf 'trial,scenario,first,vamp_ns,astro_ns,eleventy_ns,hugo_ns,gatsby_ns\n' > "$root/run.csv"
+for trial in 1 2 3 4 5; do
+  cp -a "$root/input" "$root/$trial"
+  taskset -c 0-3 tmp/run "$root/$trial" "$trial" | tee -a "$root/run.csv"
 done
+echo "$root/run.csv"
 ```
 
-The driver seeds the private database with Studio’s local MCP tools and makes a matching Gatsby feed. It alternates build order across trials and phases. A first project build has no prior `dist`, Gatsby `public` or Gatsby `.cache`. The second build changes no inputs. Then Studio edits the newest article and the same revision is applied to the JSON feed. Each build runs in its own process. Setup, content changes, copying, dependency installation and output verification happen outside the timer. The machine has warm tool caches and the generated project has already completed its setup checks.
+Keep the scratch directory private. It holds disposable databases and local package installations. The measured Astro and Eleventy fixtures used npm install with exact direct versions to produce the committed locks. Use npm ci to reproduce those resolutions. Use clean fixture directories for every experiment.
 
-The verifier compares every main region (normalizing image tag endings), checks text, archive order, links, images, CSS bytes and draft exclusion after each pair. Any failed pair stops the run. Command errors can include local paths. Keep the scratch area private.
+## Publishing and history
 
-## Evidence
+The [guide renderer](../../site/ecosystem/app/views/static_comparison.blood) validates all 15 rows and computes medians from [generators.csv](generators.csv). When publishing another run, review the procedure, update the interpretation, table and assertions, then rebuild the site. Keep the tested toolchain and any changes to the workload with each dataset.
 
-The [raw pairs](samples.csv) were collected on 30 December 2026 on an AMD Ryzen AI 9 HX 370 running Linux x64 with tmpfs storage. Other test work ran on separate cores. The first-tool column specifies order and durations are in nanoseconds. The static guide validates the trial sequence, computes each median from the middle two of six observations and includes the raw CSV in the generated site.
-
-An earlier smoke run used the older stylesheet and two preliminary pairs. Those trials are excluded. A separate Studio test exposed a separate limit on reading many long bodies together. The starter now batches body reads and relationships separately. The timed fixture contains short articles.
+[Earlier paired trials](samples.csv) used a development CLI archive with SHA-256 `0a28dbf66cd94a9c6b859bde0eac9d42bda435606603f2d280de11d314a5f5bd` and Gatsby alone. The original [two-generator driver](https://github.com/VampiricHQ/vampiric.dev/tree/193e21ef0b5552cea1c0903c56c9ee0411b2e6c9/benchmarks/static) ran six pairs with alternating order. Its CSV remains available separately at `/benchmarks/results/static-builds.csv`. None of those timings enter the new medians.

@@ -53,24 +53,31 @@ priv fn stories(revision: u64) -> Vec<Story> needs { std.sys.Fs } fails { std.sy
 }
 
 priv fn write_feed(root: str, rows: Vec<Story>) needs { std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.write_text("$root/gatsby/stories.json", std.json.encode(rows))?
+    let feed = std.json.encode(rows)
+    for folder in ["gatsby", "astro", "eleventy", "hugo/data"] {
+        std.sys.write_text("$root/$folder/stories.json", feed)?
+    }
 }
 
 priv fn prepare(root: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
-    let dir = "$root/gatsby/static"
-    std.sys.Fs.create_dir(dir)?
-    std.sys.Fs.make_dir_all("$dir/media")?
-    std.sys.Fs.make_dir_all("$dir/assets")?
+    std.sys.Fs.make_dir_all("$root/hugo/data")?
+    let assets = ["gatsby/static", "astro/public", "eleventy/public", "hugo/static"]
     let view = std.sys.Fs.read_text("$root/field_notes/app/views/publication.blood") ?? fail std.sys.io(.Invalid, "starter view")
     let parts = view.split("\"\"\"")
     if parts.len() < 3 || !parts[1].contains(":root") { fail std.sys.io(.Invalid, "expected the starter stylesheet") }
     let theme = std.sys.Fs.read_text("$root/field_notes/public/assets/vamp.css") ?? fail std.sys.io(.Invalid, "compiled theme")
-    std.sys.write_text("$dir/assets/vamp.css", "$theme\n${parts[1].trim()}")?
+    for folder in assets {
+        std.sys.Fs.make_dir_all("$root/$folder/media")?
+        std.sys.Fs.make_dir_all("$root/$folder/assets")?
+        std.sys.write_text("$root/$folder/assets/vamp.css", "$theme\n${parts[1].trim()}")?
+    }
     for photo in ["identity", "project"] {
         let bytes = std.sys.Fs.read("../../brand/previews/$photo.png")?
         let content = std.enc.base64_str(bytes, .Standard)
         call(root, "upload", "{\"name\":\"$photo.png\",\"content\":\"$content\"}")?
-        std.sys.Fs.write("$dir/media/${cover_id(photo)?}.png", bytes)?
+        for folder in assets {
+            std.sys.Fs.write("$root/$folder/media/${cover_id(photo)?}.png", bytes)?
+        }
     }
     let rows = stories(0)?
     let inserts = Vec.new<str>()

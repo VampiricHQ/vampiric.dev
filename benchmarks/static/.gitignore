@@ -2,3 +2,14 @@
 /gatsby/.cache/
 /gatsby/node_modules/
 /gatsby/public/
+/gatsby/static/
+/gatsby/stories.json
+/astro/.astro/
+/astro/dist/
+/astro/node_modules/
+/astro/public/
+/astro/stories.json
+/eleventy/dist/
+/eleventy/node_modules/
+/eleventy/public/
+/eleventy/stories.json

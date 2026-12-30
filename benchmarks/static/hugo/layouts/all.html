@@ -1,0 +1,25 @@
+{{- $title := cond .IsHome "Latest stories" (cond .IsSection "All posts" .Title) -}}
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ $title }} · field_notes</title><link rel="stylesheet" href="/assets/vamp.css">
+</head><body>
+<nav><a class="link font-semibold" href="/">field_notes</a><a class="link" href="/posts/">All posts</a></nav>
+<main>
+  {{- if .IsPage -}}
+    <article><a href="/posts/">← All posts</a><h1>{{ $title }}</h1>
+    {{- with .Params.cover -}}<img src="/media/{{ . }}.png" alt="{{ $.Params.alt }}">{{- end -}}
+    {{- range split .Params.body "\n" -}}
+      {{- if strings.TrimSpace . -}}<p>{{ . }}</p>{{- end -}}
+    {{- end -}}
+    </article>
+  {{- else -}}
+    {{- $items := site.RegularPages.ByWeight -}}
+    {{- if .IsHome }}{{ $items = first 5 $items }}{{ end -}}
+    <small>field_notes</small><h1>{{ $title }}</h1><ul>
+    {{- range $items -}}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>{{- end -}}
+    </ul>
+  {{- end -}}
+</main>
+<footer>Built with Hugo</footer>
+</body></html>

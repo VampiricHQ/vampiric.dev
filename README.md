@@ -25,9 +25,9 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 ## Measure static builds
 
 The [static benchmark](benchmarks/static/README.md) builds a 252-page
-publication from Studio and a matching Gatsby site. The guide under
-`/docs/static/#timings` calculates medians from [the saved measurements](benchmarks/static/samples.csv)
-and publishes the source CSV. Rebuilding the website requires no Node setup.
+publication with Vampiric Web, Astro, Eleventy, Hugo and Gatsby. The guide under
+`/docs/static/#timings` calculates medians from [75 saved measurements](benchmarks/static/generators.csv)
+and publishes the raw CSV. Rebuilding the website requires only the Blood and Vamp toolchains.
 
 ## Verify the saved runs
 
