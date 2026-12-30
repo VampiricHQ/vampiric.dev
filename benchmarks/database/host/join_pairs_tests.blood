@@ -1,0 +1,40 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "Q05 and B04 replay both pairs for each Fangmates transport including six simultaneous choices" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        for (mode, pin) in [
+            ("server", "360a8f04c4c86d3a5e8864f9fce1317f5f0822ad7ec1d1e0178ac897f692a4d8"),
+            ("embedded", "f46fa1780ab0b968c8f15afe30a8951dec967b7ec3fe4eff33fb5a8f9357794b"),
+        ] {
+            let dir = "../results/joins-v1/$mode"
+            assert (try replay_join(dir, hash_bytes("substitute"))) is .Err(_)
+            let (csv, svg) = replay_join(dir, pin)?
+            assert csv == exact_text("$dir/summary.csv")?
+            assert svg == exact_text("$dir/latency.svg")?
+            assert svg.contains("Hemocortex $mode on Fangmates") && svg.contains("Shorter is faster")
+            let before = exact_text("$dir/before-1.json")?
+            let report = std.json.decode<Sample>(before)?.driver ?? fail std.sys.io(.Invalid, mode)
+            let (single, paired, post, get) = join_decisions(report)?
+            assert single > 0 && paired > 0 && post > 0 && get > 0
+            for row in mut report.observations {
+                if row.kind == "decision" {
+                    row.post_finished_ns = row.read_finished_ns
+                    break
+                }
+            }
+            assert (try join_decisions(report)) is .Err(_)
+            report = std.json.decode<Sample>(before)?.driver ?? fail std.sys.io(.Invalid, mode)
+            report.missed_races = 1
+            assert (try join_decisions(report)) is .Err(_)
+            report.missed_races = 0
+            for i in 1u64..report.observations.len() {
+                if report.observations[i-1].due_ns == report.observations[i].due_ns {
+                    report.observations[i].due_ns += 1
+                    break
+                }
+            }
+            assert (try join_decisions(report)) is .Err(_)
+        }
+    }
+}

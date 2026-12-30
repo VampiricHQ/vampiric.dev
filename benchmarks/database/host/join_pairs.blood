@@ -1,0 +1,101 @@
+namespace db_host
+
+// The fixed schedule expands six reciprocal likes into pairs with an
+// identical arrival. Keep them in overall latency and also show both
+// subsets. Group by scheduled time, never measured overlap or duration.
+priv fn join_decisions(report: Report) -> (u64, u64, u64, u64) fails { std.sys.IoError } {
+    let solo = Vec.new<u64>()
+    let paired = Vec.new<u64>()
+    let post = 0u64
+    let read = 0u64
+    let rows = report.observations
+    for i in 0u64..rows.len() {
+        let r = rows[i]
+        if r.kind != "decision" { continue }
+        require(r.post_disposition == "acknowledged" && r.post_status == 303 && r.follow_status == 200 &&
+                r.post_started_ns < r.post_finished_ns && r.post_finished_ns <= r.read_started_ns &&
+                r.read_started_ns < r.read_finished_ns && r.read_finished_ns == r.finished_ns &&
+                r.finished_ns > r.due_ns && r.finished_ns - r.due_ns < 2_000_000_000,
+                "incomplete decision timing")?
+        post += r.post_finished_ns - r.post_started_ns
+        read += r.read_finished_ns - r.read_started_ns
+        let time = r.finished_ns - r.due_ns
+        if (i > 0 && rows[i-1].due_ns == r.due_ns) ||
+           (i+1 < rows.len() && rows[i+1].due_ns == r.due_ns) {
+            paired.push(time)
+        } else { solo.push(time) }
+    }
+    require(solo.len() == 168 && paired.len() == 12 && report.missed_races == 0, "unexpected decision schedule")?
+    solo.sort()
+    paired.sort()
+    let count = solo.len() + paired.len()
+    (solo[(solo.len()*95-1)/100], paired[(paired.len()*95-1)/100], post/count, read/count)
+}
+
+// Server pairs use the same application executable. Embedded pairs
+// necessarily relink the app. Bind both repeats to their original build.
+priv fn replay_join(dir: str, pin: str) -> (str, str)
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let manifest = exact_text("$dir/SHA256SUMS")?
+    require(hash_bytes(manifest) == pin, "join manifest SHA-256 mismatch")?
+    let hashes = Map.new<str, str>()
+    let computed = ""
+    let mode = ""
+    let times = Vec.new<u64>()
+    let csv = "mode,trial,p50_ns,p95_ns,p99_ns,discover_p95_ns,match_p95_ns,decision_p95_ns,solo_decision_p95_ns,paired_decision_p95_ns,decision_post_mean_ns,decision_get_mean_ns,db_calls,db_ns,cpu_us,peak_bytes,reopened_rows\n"
+    for (name, build) in [("before-1", "before"), ("after-1", "after"), ("after-2", "after"), ("before-2", "before")] {
+        let raw = exact_text("$dir/$name.json")?
+        let sha = hash_bytes(raw)
+        computed.push("$sha  $name.json\n")
+        require(manifest.starts_with(computed), "unexpected join report $name")?
+        let audit = audit_control(raw, sha)?
+        let sample = std.json.decode<Sample>(raw) ?? fail std.sys.io(.Invalid, name)
+        let d = sample.driver ?? fail std.sys.io(.Invalid, name)
+        let m = audit.metrics
+        if mode.is_empty() { mode = audit.mode.clone() }
+        require(audit.exploratory && audit.app == "fangmates" && audit.mode == mode &&
+                (mode == "embedded" || mode == "server") && audit.profile == "micro" &&
+                audit.round == 1 && audit.window_ns == 60_000_000_000 && d.fixture == "scored" &&
+                sample.budget.cpus == "0" && sample.host.driver_cpu == "8", "unexpected join workload")?
+        require(audit.failure.is_empty() && audit.history_verified && audit.reopened_rows == .Some(260_186) &&
+                m.offered == 600 && m.successes == 600 && m.errors == 0 && m.retries == 0 &&
+                m.actions.len() == 3 && m.missing_timings == 0, "incomplete join evidence")?
+        bind_build(mut hashes, "machine", hash_bytes(std.json.encode(sample.host)))?
+        bind_build(mut hashes, "driver", d.host_sha256)?
+        bind_build(mut hashes, "fixture", d.fixture_sha256)?
+        bind_build(mut hashes, "schedule", d.trace_sha256)?
+        bind_build(mut hashes, "warmup", d.warmup_sha256)?
+        if mode == "server" {
+            bind_build(mut hashes, "fangmates", d.app_sha256)?
+            bind_build(mut hashes, build, d.db_sha256)?
+        } else {
+            require(d.db_sha256.is_empty(), "unexpected standalone executable")?
+            bind_build(mut hashes, build, d.app_sha256)?
+        }
+        let discover = 0u64
+        let matches = 0u64
+        let decision = 0u64
+        for a in m.actions {
+            if a.kind == "discover" && a.successes == 360 { discover = a.p95_ns }
+            if a.kind == "match" && a.successes == 60 { matches = a.p95_ns }
+            if a.kind == "decision" && a.successes == 180 { decision = a.p95_ns }
+        }
+        require(discover > 0 && matches > 0 && decision > 0, "incomplete action breakdown")?
+        let (solo, paired, post, get) = join_decisions(d)?
+        let count = audit.reopened_rows ?? fail std.sys.io(.Invalid, name)
+        times.push(m.p95_ns)
+        csv.push("$mode,$name,${m.p50_ns},${m.p95_ns},${m.p99_ns},$discover,$matches,$decision,$solo,$paired,$post,$get,${m.db_calls},${m.db_ns},${m.cpu_us},${m.peak_bytes},$count\n")
+    }
+    require(computed == manifest, "unexpected join manifest entry")?
+    require((hashes.get("before") ?? "") != (hashes.get("after") ?? ""), "unchanged join build")?
+    let svg = paired_chart(times, .{ app: "Fangmates", mode, title: "Fangmates before and after indexed joins",
+        workload: "360 discovery pages, 180 decisions and 60 match pages", count: 600, memory: "512 MiB" })?
+    (move csv, move svg)
+}
+
+priv fn verify_join(dir: str, pin: str, chart: bool)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let (csv, svg) = replay_join(dir, pin)?
+    if chart { std.sys.Stdio.write_out(svg)? }
+    else { std.sys.Stdio.write_out(csv)? }
+}

@@ -16,6 +16,8 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Compare Coven and Fangmates at 512 MiB](results/communities-v1/). Both Hemocortex modes completed 600 actions in each app and verified every row after reopening. SQLite and PostgreSQL had the shortest p95 in their groups. The archive includes all 12 attempts and commands to reproduce both charts offline.
 
+- [Replay the Fangmates join change](results/joins-v1/). Looking up a visitor before joining the room improved p95 by 1.57–1.63× on the server and 1.63–1.64× embedded. All eight trials verified the page history and 260,186 records after reopening. The archive separates ordinary decisions from simultaneous likes.
+
 - [Review the previous six Nightwire runs](results/snapshots-v1/). SQLite and PostgreSQL passed. The chart explains the four exclusions.
 
 - [Trace two HTTP failures and replay four complete Nightwire runs](results/burst-v1/). After fixing writer contention, each server trial finished 600 actions without HTTP retries and verified 260,174 records after reopening. Reducing the work per write made p95 1.83× and 2.02× faster in two pairs at the same offered rate.
