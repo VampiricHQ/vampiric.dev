@@ -1,0 +1,119 @@
+namespace database_benchmark
+
+priv fn night_card_example() -> str {
+    r#"<article class="story"><p class="kicker">Shared by Mira</p>
+        <h1><a href="/stories/42">The Moon, mapped in a year of changing light</a></h1>
+        <a href="https://science.nasa.gov/moon/" class="source">science.nasa.gov ↗</a>
+        <form action="/stories/42/vote"><button class="vote">▲ Upvote · 0</button></form>
+        <a href="/stories/42#discussion">4 comments</a></article>"#
+}
+
+test "Nightwire ranked pages must show the right story, score, total and personal vote" {
+    let a = Action { id: 1, slot: 0, actor: 22, kind: "ranked", target: 2, path: "/page/2" }
+    let model = night_start("quick")
+    let initial = "${night_card_example()}<span>Rank 2 of 200</span>"
+    let expected = night_expect(model, a, false, 0)
+    assert night_read("quick", a, false, 0, initial)? == expected
+    assert expected.subject == 42 && expected.count == 0 && expected.ids == [0u64, 4]
+    for altered in [initial.replace("200</span>", "50000</span>"), initial.replace("Rank 2", "Rank 1"),
+        initial.replace("Shared by Mira", "Shared by Sol"), initial.replace("The Moon,", "A story,"),
+        initial.replace("nasa.gov", "example.org"), initial.replace("4 comments", "18446744073709551615 comments"),
+        initial.replace("Upvote · 0", "Upvote · 00"), "$initial${night_card_example()}"] {
+        assert (try night_read("quick", a, false, 0, altered)) is .Err(_)
+    }
+    let vote = Action { id: 2, slot: 1, actor: 22, kind: "vote", method: "POST", race: 2,
+                        target: 42, value: "up", path: "/stories/42/vote" }
+    assert night_apply(mut model, vote, false, 0)
+    vote.id = 3
+    assert night_apply(mut model, vote, false, 0)
+    assert night_expect(model, a, false, 0).subject == 7
+    a.target = 1
+    let voted = initial.replace("Rank 2", "Rank 1").replace("<button class=\"vote\">▲ Upvote · 0</button>",
+        "<span class=\"voted\">✓ Upvoted · 1</span>")
+    let page = night_read("quick", a, false, 0, voted)?
+    assert page == night_expect(model, a, false, 0)
+    assert page.count == 1 && page.ids == [1u64, 4]
+    a.actor = 33
+    assert page != night_expect(model, a, false, 0)
+    vote.actor = 11
+    vote.target = 43
+    assert night_apply(mut model, vote, false, 0)
+    assert night_expect(model, a, false, 0).subject == 42
+    vote.actor = 33
+    assert night_apply(mut model, vote, false, 0)
+    assert night_expect(model, a, false, 0).subject == 43
+}
+
+priv fn night_comment_example(id: u64, name: str, body: str, child: str = "") -> str {
+    "<article class=\"comment\" id=\"comment-$id\"><h3>$name</h3><p>$body</p>$child</article>"
+}
+
+test "Nightwire rejects reordered roots and wrong reply parents, authors and bodies" {
+    let a = Action { id: 91, slot: 90, actor: 11, kind: "reply", method: "POST", target: 72,
+                     value: "Reply 91", path: "/stories/42/comments" }
+    let model = night_start("quick")
+    assert !night_apply(mut model, a, false, 802)
+    assert !night_apply(mut model, a, true, 801)
+    assert night_apply(mut model, a, false, 801)
+    assert !night_apply(mut model, a, false, 801)
+    let reply = night_comment_example(801, "Mira", "Reply 91")
+    let first = night_comment_example(72, "Ren", "Comment 72", reply)
+    let second = night_comment_example(272, "Sol", "Comment 272")
+    let root = night_card_example().replace("4 comments", "5 comments")
+    root.push("<h2>Discussion</h2>")
+    let tail = night_comment_example(472, "Mira", "Comment 472")
+    tail.push(night_comment_example(672, "Ren", "Comment 672"))
+    let page = "$root$first$second$tail"
+    let expected = night_expect(model, a, false, 801)
+    assert night_read("quick", a, false, 801, page)? == expected
+    assert expected.ids == [0u64, 5] && expected.detail.len() == 64
+    let other_parent = night_comment_example(72, "Ren", "Comment 72")
+    other_parent.push(night_comment_example(272, "Sol", "Comment 272", reply))
+    for changed in ["$root$other_parent$tail", "$root$second$first$tail",
+        page.replace("Reply 91", "Reply 90"), page.replace("comment-801", "comment-803"),
+        page.replace("<h3>Mira", "<h3>Sol"), page.replace("Upvote · 0", "Upvote · 1")] {
+        assert night_read("quick", a, false, 801, changed)? != expected
+    }
+    assert (try night_read("quick", a, false, 801, page.replace(reply, ""))) is .Err(_)
+}
+
+test "Nightwire scored comments and static titles follow large fixture IDs" {
+    let m = night_start("scored")
+    let a = Action { id: 1, slot: 0, actor: 2, kind: "reply", method: "POST", target: 48_273,
+                     value: "Reply 1", path: "/stories/43/comments" }
+    assert !night_apply(mut m, a, false, 801)
+    assert night_apply(mut m, a, false, 200_001)
+    let card = night_card_example().replace("/42", "/43").replace("The Moon, mapped in a year of changing light", "Story 43")
+        .replace("https://science.nasa.gov/moon/", "https://example.org/43")
+        .replace("Shared by Mira", "Shared by Member1841").replace("4 comments", "5 comments")
+    let html = "$card<h2>Discussion</h2>"
+    for id in [48_273u64, 98_273u64, 148_273u64, 198_273u64] {
+        let child = if id == 48_273 { night_comment_example(200_001, "Member2", "Reply 1") } else { "" }
+        html.push(night_comment_example(id, member_name(author(id + 50_000, 10_000)), "Comment $id", child))
+    }
+    assert night_read("scored", a, false, 200_001, html)? == night_expect(m, a, false, 200_001)
+    assert (try night_read("quick", a, false, 200_001, html)) is .Err(_)
+}
+
+test "Nightwire quick trace ranks all 200 stories across 20 blocks, including score ties" {
+    let model = night_start("quick")
+    let comment = 800u64
+    for block in 0u64..20 {
+        for a in trace_block("nightwire", scale("quick"), SEED, block) {
+            if a.method != "POST" { continue }
+            if a.kind == "reply" { comment += 1 }
+            assert night_apply(mut model, a, false, if a.kind == "reply" { comment } else { 0u64 })
+        }
+    }
+    // 380 distinct votes fill three stories and part of a fourth. The
+    // coprime reply stride has covered every story once by this point.
+    assert comment == 1000
+    for rank in 1u64..201 {
+        let action = Action { id: rank, slot: rank-1, actor: 22, kind: "ranked", target: rank, path: "/page/$rank" }
+        let page = night_expect(model, action, false, 0)
+        let expected = if rank < 5 { 41 + rank } else if rank == 5 { 7u64 } else { 40 + rank }
+        assert page.subject == expected && page.ids[1] == 5
+        assert page.count == (if rank < 4 { 100u64 } else if rank == 4 { 80u64 } else { 0u64 })
+        assert page.ids[0] == (if rank < 5 { 1u64 } else { 0u64 })
+    }
+}

@@ -5,7 +5,15 @@ namespace database_benchmark
 /// that physical ID after checking it is fresh, unique and within the dense
 /// range allocated by the transactional post counter. Do not infer read
 /// visibility, request latency or acknowledgement from a persisted post.
-pub fn check_timed_coven(size: str, actions: [Action], writes: [TimedWrite], snapshot: str)
+priv fn check_timed_coven(size: str, actions: [Action], writes: [TimedWrite], snapshot: str)
+    -> Reconciliation fails { std.sys.IoError } {
+    let published = Vec.new<u64>()
+    check_coven_posts(size, actions, writes, snapshot, mut published)?
+}
+
+// A feed observation needs the database-allocated ID, not the position of
+// a writer in the arrival trace. Bind each ID to its immutable public body.
+pub fn check_coven_posts(size: str, actions: [Action], writes: [TimedWrite], snapshot: str, mut published: Vec<u64>)
     -> Reconciliation fails { std.sys.IoError } {
     let results = timed_writes(size, actions, writes)?
     let s = scale(size)
@@ -56,6 +64,7 @@ pub fn check_timed_coven(size: str, actions: [Action], writes: [TimedWrite], sna
                 fail std.sys.io(.Invalid, "invalid Coven fixture")
             }
             let id = post_ids.get(action.value) ?? 0
+            published.push(id)
             if receipt.acknowledged || (receipt.uncertain && id > initial) {
                 // ID 0 is outside the post domain. It gives a deterministic
                 // missing-key mismatch even if an invalid row copied a body.

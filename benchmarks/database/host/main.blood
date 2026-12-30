@@ -131,8 +131,9 @@ priv fn probe(c: Config, omit_memory: bool, driver_path: str) -> Sample
     let threads_before = verify_members(group, b.cpus, pids, info.postmaster)?
     let window = if schedule is .Some(work) {
         let cookies = load_sessions("$parent/roster.jsonl", c.app, work.members)?
-        let fields = forms(info.port, c.app, work, cookies, info.second_port)?
-        live_window(c, info, work, cookies, fields, group, host.driver_cpu, b)?
+        let warm = Vec.new<database_benchmark.Screen>()
+        let fields = forms(info.port, c.app, work, cookies, mut warm, info.second_port)?
+        live_window(c, info, work, cookies, fields, move warm, group, host.driver_cpu, b)?
     } else if driver_path.is_empty() {
         let meter = begin_peak(group)?
         defer std.sys.Fs.close_quiet(move meter)
@@ -177,6 +178,8 @@ priv fn probe(c: Config, omit_memory: bool, driver_path: str) -> Sample
                 sample.records = .Some(RecordAudit { matched: false, error: "reopen or evidence check failed" })
             },
         }
+        bind_views(c, work, sample.records, mut report)
+        sample.driver = .Some(move report)
     }
     move sample
 }
@@ -206,7 +209,7 @@ priv fn run(args: Vec<str>) -> u8
     let sample = probe(config, args[0] == "--missing-limit", if driven { args[7] } else { "" })?
     std.sys.Stdio.write_out("${std.json.encode(sample)}\n")?
     if sample.records is .Some(records) && !records.matched { return 1 }
-    if sample.driver is .Some(report) && !report.valid { return 1 }
+    if sample.driver is .Some(report) && (!report.valid || (trial && !report.state_checked)) { return 1 }
     if sample.memory_events_clear { 0 } else { 1 }
 }
 

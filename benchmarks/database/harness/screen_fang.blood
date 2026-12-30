@@ -1,0 +1,133 @@
+namespace database_benchmark
+
+// The fixture seeds the two neighbors as reciprocal matches and complete
+// rounds of directed passes beginning 24 positions ahead. Represent those
+// edges arithmetically. Only the choices made during this trial need space.
+priv struct FangModel {
+    members: u64 = 0,
+    pass_rounds: u64 = 0,
+    choices: Map<u64, bool> = Map.new<u64, bool>(),
+    added: Map<u64, u64> = Map.new<u64, u64>(),
+}
+
+priv fn fang_start(size: str) -> FangModel {
+    let s = scale(size)
+    FangModel { members: s.members, pass_rounds: s.related / s.members - 3 }
+}
+
+priv fn fang_decided(model: FangModel, actor: u64, other: u64) -> bool {
+    let n = model.members
+    let distance = (other + n - actor) % n
+    distance <= 1 || distance == n - 1 || (distance >= 24 && distance < 24 + model.pass_rounds) ||
+        model.choices.contains(actor * n + other)
+}
+
+// The redirect into chat is correct for precisely the second like. A
+// rejected serialization attempt must not change the state for the next.
+priv fn fang_apply(mut model: FangModel, a: Action, matched: bool, generated: u64) -> bool {
+    let n = model.members
+    if generated != 0 || a.kind != "decision" || a.method != "POST" ||
+       a.actor == 0 || a.actor > n || a.target == 0 || a.target > n ||
+       (a.value != "like" && a.value != "pass") || fang_decided(model, a.actor, a.target) {
+        return false
+    }
+    let like = a.value == "like"
+    let mutual = like && (model.choices.get(a.target * n + a.actor) ?? false)
+    if mutual != matched || (mutual && a.if_matched != "/matches/${a.target}") { return false }
+    model.choices.insert(a.actor * n + a.target, like)
+    if mutual {
+        for id in [a.actor, a.target] {
+            let count = model.added.get(id) ?? 0u64
+            model.added.insert(id, count + 1)
+        }
+    }
+    true
+}
+
+priv fn fang_expect(model: FangModel, a: Action, matched: bool, _generated: u64) -> Screen {
+    let n = model.members
+    if a.actor == 0 || a.actor > n { return Screen {} }
+    let count = 2 + (model.added.get(a.actor) ?? 0u64)
+    if a.kind == "match" {
+        if matched || a.target != 1 + a.actor % n { return Screen {} }
+        return Screen { subject: a.target, count }
+    }
+    if matched {
+        if a.kind != "decision" || !(model.choices.get(a.actor * n + a.target) ?? false) ||
+           !(model.choices.get(a.target * n + a.actor) ?? false) { return Screen {} }
+        return Screen { subject: a.target, count }
+    }
+    let id = n
+    while id > 0 && fang_decided(model, a.actor, id) { id -= 1 }
+    Screen { subject: id, count }
+}
+
+priv fn fang_number(html: str, prefix: str, suffix: str) -> u64 fails { std.sys.IoError } {
+    let start = html.split_once(prefix) ?? fail std.sys.io(.Invalid, "missing Fangmates value")
+    let field = start.after.split_once(suffix) ?? fail std.sys.io(.Invalid, "incomplete Fangmates value")
+    let id = std.num.parse_u64(field.before) ?? fail std.sys.io(.Invalid, "invalid Fangmates value")
+    if field.before != "$id" { fail std.sys.io(.Invalid, "noncanonical Fangmates value") }
+    id
+}
+
+// None of the first three fields in the public fixture contains a comma.
+// Sol's date is quoted and contains one. Compare all fields to the card
+// identified by both sets of choice buttons, never storing the page.
+priv fn fang_card(html: str, id: u64) -> bool {
+    let fields = profile_fields(id)
+    let home = fields.split_once(",") ?? return false
+    let bio = home.after.split_once(",") ?? return false
+    let interest = bio.after.split_once(",") ?? return false
+    let date = interest.after.replace("\"", "")
+    let name = member_name(id)
+    let card = html.split_once("<article class=\"card\">") ?? return false
+    let body = card.after.split_once("</article>") ?? return false
+    let shown = body.before
+    html.count("<article") == 1 && html.count("<h2>") == 2 && html.contains("<h1>Discover</h1>") &&
+        html.contains("<small>More profiles</small>") && !html.contains("class=\"thread") &&
+        !html.contains("class=\"conversation\"") && html.count("action=\"/decisions\"") == 4 &&
+        html.count("name=\"target\"") == 4 && html.count("name=\"target\" value=\"$id\"") == 4 &&
+        html.count("name=\"choice\" value=\"pass\" aria-label=\"Pass $name\"") == 2 &&
+        html.count("name=\"choice\" value=\"like\" aria-label=\"Like $name\"") == 2 &&
+        shown.contains("<div class=\"kicker\">✦ &nbsp; ${home.before}</div>") &&
+        shown.contains("<h2>$name<span>, ${member_age(id)}</span></h2>") &&
+        shown.contains("<p>${bio.before}</p>") && shown.contains("<span class=\"tag\">${interest.before}</span>") &&
+        shown.contains("<strong>My perfect first date</strong><p>$date</p>")
+}
+
+priv fn fang_chat(html: str, id: u64) -> bool {
+    let name = member_name(id)
+    let letters = html.split_once("<div class=\"letters\">") ?? return false
+    let body = letters.after.split_once("</div>") ?? return false
+    body.before.trim() == "<p class=\"hint\">It’s a match! Send the first note.</p>" &&
+        html.count("class=\"letters\"") == 1 && html.count("class=\"thread") == 1 &&
+        html.count("<section class=\"conversation\">") == 1 && html.contains("<h1>Notes</h1>") &&
+        !html.contains("<article") && !html.contains("name=\"target\"") &&
+        html.count("<small>Mutual match</small>") == 1 && html.contains("<span>$name<small>Mutual match</small></span>") &&
+        html.count("action=\"/matches/") == 2 && html.contains("action=\"/matches/$id/messages\"") &&
+        html.contains("action=\"/matches/$id/block\"") && html.contains("<summary>Block $name</summary>")
+}
+
+priv fn fang_read(size: str, a: Action, matched: bool, _generated: u64, html: str) -> Screen fails { std.sys.IoError } {
+    let n = scale(size).members
+    let actor = member_name(a.actor)
+    let count = fang_number(html, "Matches <b>", "</b>")?
+    if a.actor == 0 || a.actor > n || count < 2 || count >= n ||
+       html.count("Matches <b>") != 1 || html.count("<h1>") != 1 || html.count("<h2>Signed in as ") != 1 ||
+       !html.contains("<h2>Signed in as $actor</h2>") || !html.contains("<span>$actor<small>Isolated trial</small></span>") ||
+       html.contains("class=\"note") || html.contains("href=\"/matches/") {
+        fail std.sys.io(.Invalid, "invalid Fangmates viewer, visible threads or match count")
+    }
+    if a.kind == "match" || (a.kind == "decision" && matched) {
+        if a.target == 0 || a.target > n || a.actor == a.target || !fang_chat(html, a.target) {
+            fail std.sys.io(.Invalid, "wrong or nonempty Fangmates conversation")
+        }
+        return Screen { subject: a.target, count }
+    }
+    let id = fang_number(html, "name=\"target\" value=\"", "\"")?
+    if matched || (a.kind != "discover" && a.kind != "decision") ||
+       id == 0 || id > n || id == a.actor || !fang_card(html, id) {
+        fail std.sys.io(.Invalid, "incorrect Fangmates discovery card")
+    }
+    Screen { subject: id, count }
+}

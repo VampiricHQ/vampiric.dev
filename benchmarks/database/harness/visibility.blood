@@ -1,0 +1,134 @@
+namespace database_benchmark
+
+// A redirect is two transactions. The successful GET has its own interval
+// even when an earlier GET attempt was retried. Never stretch a write
+// through the follow-up read to make an impossible history look possible.
+pub struct Visit {
+    pub write_begin: u64 = 0, pub write_end: u64 = 0,
+    pub read_begin: u64, pub read_end: u64, pub matched: bool = false,
+    pub generated: u64 = 0, pub page: Screen,
+}
+
+@derive(Copy)
+priv struct Moment { token: u64, begin: u64, end: u64 }
+
+priv fn moments(actions: [Action], visits: [Visit]) -> Vec<Moment> fails { std.sys.IoError } {
+    if actions.is_empty() || actions.len() != visits.len() || actions.len() > MAX_OFFER {
+        fail std.sys.io(.Invalid, "incomplete page history")
+    }
+    let events = Vec.new<Moment>()
+    for i in 0..actions.len() {
+        let a = actions[i]
+        let v = visits[i]
+        if a.id != i + 1 || v.read_begin >= v.read_end || (v.matched && a.if_matched.is_empty()) ||
+           (v.generated != 0) != (a.kind == "publish" || a.kind == "reply") {
+            fail std.sys.io(.Invalid, "invalid page binding")
+        }
+        if a.method == "POST" {
+            if v.write_begin >= v.write_end || v.write_end > v.read_begin {
+                fail std.sys.io(.Invalid, "invalid write interval")
+            }
+            events.push(Moment { token: 2*i + 1, begin: v.write_begin, end: v.write_end })
+        } else if a.method != "GET" || v.write_begin != 0 || v.write_end != 0 {
+            fail std.sys.io(.Invalid, "unexpected write interval")
+        }
+        events.push(Moment { token: 2*i + 2, begin: v.read_begin, end: v.read_end })
+    }
+    events.sort_by(|x: Moment, y: Moment| -> std.Ordering {
+        let a = if x.begin == y.begin { x.token } else { x.begin }
+        let b = if x.begin == y.begin { y.token } else { y.begin }
+        if a == b { .Equal } else if a < b { .Less } else { .Greater }
+    })
+    move events
+}
+
+// Track only alternative writer choices. Retrying a path starts from the
+// fixture. No copy of a large database is needed at each arrival.
+@derive(Copy)
+priv struct Alternative { depth: u64, next: u64 }
+
+priv struct Search {
+    choices: Vec<u64> = [],
+    alternatives: Vec<Alternative> = [],
+}
+
+priv fn next_path(mut search: Search) -> bool {
+    let last = search.alternatives.pop() ?? return false
+    search.choices.truncate(last.depth)
+    search.choices.push(last.next)
+    search.alternatives.clear()
+    true
+}
+
+priv fn choose_event(mut state: World, active: [Moment], actions: [Action], visits: [Visit],
+                     depth: u64, mut search: Search) -> Option<u64> {
+    // Compatible reads can always go first. They change no records and
+    // each active operation starts before the first outstanding deadline.
+    for i in 0..active.len() {
+        if active[i].token % 2 != 0 { continue }
+        let j = (active[i].token - 1)/2
+        let v = visits[j]
+        if project(state, actions[j], v.matched, v.generated) == v.page { return .Some(i) }
+    }
+    let start = if depth < search.choices.len() { search.choices[depth] } else { 0u64 }
+    for i in start..active.len() {
+        if active[i].token % 2 == 0 { continue }
+        let j = (active[i].token - 1)/2
+        let v = visits[j]
+        if !apply_view_write(mut state, actions[j], v.matched, v.generated) { continue }
+        if depth == search.choices.len() { search.choices.push(i) }
+        else { search.choices[depth] = i }
+        for other in (i+1)..active.len() {
+            if active[other].token % 2 == 1 {
+                search.alternatives.push(Alternative { depth, next: other })
+                break
+            }
+        }
+        return .Some(i)
+    }
+    .None
+}
+
+priv fn history_path(mut state: World, events: [Moment], actions: [Action], visits: [Visit],
+                     mut search: Search) -> Vec<u64> fails { std.sys.IoError } {
+    let order = Vec.new<u64>()
+    let active = Vec.new<Moment>()
+    let cursor = 0u64
+    let depth = 0u64
+    while order.len() < events.len() {
+        // Sweep by start time. An event can go next exactly when no
+        // remaining interval ends before (or at) its start.
+        let end = std.u64.MAX
+        for e in active { end = std.num.min(end, e.end) }
+        while cursor < events.len() && events[cursor].begin < end {
+            let e = events[cursor]
+            active.push(e)
+            end = std.num.min(end, e.end)
+            cursor += 1
+        }
+        // One in-flight operation per client. The bound also prevents
+        // forged timings from turning offline replay into quadratic work.
+        if active.len() > 16 { fail std.sys.io(.Invalid, "too many concurrent transactions") }
+        let pick = choose_event(mut state, active, actions, visits, depth, mut search) ?? return []
+        let e = active.remove(pick) ?? fail std.sys.io(.Invalid, "invalid history choice")
+        if e.token % 2 == 1 { depth += 1 }
+        order.push(e.token)
+    }
+    move order
+}
+
+// Token 2*i-1 is action i's POST, 2*i its GET. Return a complete
+// serial order as evidence. A failure to find one always excludes a run.
+// The bounded search can leave a valid but ambiguous history unresolved.
+pub fn read_order(app: str, size: str, actions: [Action], visits: [Visit]) -> Vec<u64>
+    fails { std.sys.IoError } {
+    let events = moments(actions, visits)?
+    let search = Search {}
+    for _ in 0..32 {
+        let state = initial_world(app, size)?
+        let tokens = history_path(mut state, events, actions, visits, mut search)?
+        if !tokens.is_empty() { return move tokens }
+        if !next_path(mut search) { fail std.sys.io(.Invalid, "no compatible read order") }
+    }
+    fail std.sys.io(.Invalid, "unresolved read order")
+}

@@ -120,7 +120,8 @@ priv fn finish_action(app: str, port: u16, a: database_benchmark.Action, cookie:
 priv fn play(mut run: Replay, app: str, port: u16, peer: u16, cookies: Vec<str>, schedule: database_benchmark.Plan)
     needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
     let views = database_benchmark.quick_views(app)
-    let fields = forms(port, app, schedule, cookies)?
+    let warm = Vec.new<database_benchmark.Screen>()
+    let fields = forms(port, app, schedule, cookies, mut warm)?
     before_block(mut run, app, port, cookies)?
     let origin = std.sys.Clock.now()
     for i in 0..schedule.actions.len() {

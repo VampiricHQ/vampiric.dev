@@ -16,6 +16,8 @@ priv struct Observation {
     post_disposition: str = "", post_status: u16 = 0, comment_id: u64 = 0,
     post_started_ns: u64 = 0, post_finished_ns: u64 = 0,
     follow_started_ns: u64 = 0, follow_status: u16 = 0,
+    read_started_ns: u64 = 0, read_finished_ns: u64 = 0,
+    page: Option<database_benchmark.Screen> = .None,
 }
 
 @derive(std.Json)
@@ -31,6 +33,8 @@ priv struct Report {
     missed_races: u64 = 0,
     protocol_sha256: str = "", host_sha256: str = "", app_sha256: str = "", db_sha256: str = "",
     valid: bool, state_checked: bool, observations: Vec<Observation>,
+    state_error: str = "",
+    warm_views: Vec<database_benchmark.Screen> = [], read_order: Vec<u64> = [],
 }
 
 priv struct Window {

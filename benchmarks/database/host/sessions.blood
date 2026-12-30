@@ -68,7 +68,8 @@ priv fn authenticated(port: u16, app: str, row: database_benchmark.Action, cooki
 
 // Provision forms before warmup. Only the driver holds the opaque proof.
 // A race uses independent sessions, even when both votes have one author.
-priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: Vec<str>, second_port: u16 = 0) -> Vec<str>
+priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: Vec<str>,
+              mut warm: Vec<database_benchmark.Screen>, second_port: u16 = 0) -> Vec<str>
     needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
     let fields = Vec.new<str>()
     for row in schedule.actions {
@@ -87,9 +88,12 @@ priv fn forms(port: u16, app: str, schedule: database_benchmark.Plan, cookies: V
         let command = submit(row.kind, page, page.body, form)?
         fields.push(move command.form)
     }
+    let size = if schedule.members == 100 { "quick" } else { "scored" }
     for i in 0..schedule.warm.len() {
         let row = schedule.warm[i]
-        let _ = authenticated(listener_port(port, second_port, i), app, row, cookies[lane(row)], row.path)?
+        let reply = authenticated(listener_port(port, second_port, i), app, row, cookies[lane(row)], row.path)?
+        warm.push(database_benchmark.read_screen(app, size, row, false, 0, reply.body)?)
     }
+    database_benchmark.check_warmup(app, size, schedule.warm, warm)?
     fields
 }

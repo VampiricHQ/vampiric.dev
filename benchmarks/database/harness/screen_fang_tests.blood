@@ -1,0 +1,137 @@
+namespace database_benchmark
+
+priv fn fang_test_page(actor: u64, count: u64, body: str) -> str {
+    let name = member_name(actor)
+    "<a href=\"/matches\">Matches <b>$count</b></a><span>$name<small>Isolated trial</small></span><section class=\"stage\">$body</section><h2>Signed in as $name</h2>"
+}
+
+priv fn fang_test_card(actor: u64, subject: u64, count: u64) -> str {
+    let name = member_name(subject)
+    let target = "<input type=\"hidden\" name=\"target\" value=\"$subject\">"
+    let pass = "<form method=\"post\" action=\"/decisions\">$target<button name=\"choice\" value=\"pass\" aria-label=\"Pass $name\">Pass</button></form>"
+    let like = "<form method=\"post\" action=\"/decisions\">$target<button name=\"choice\" value=\"like\" aria-label=\"Like $name\">Like</button></form>"
+    let profile = if subject == 22 {
+        "<div class=\"kicker\">✦ &nbsp; Mile End</div><h2>Sol<span>, 29</span></h2><p>I restore old organs and make very good coffee. My cat has the final say.</p><span class=\"tag\">Pipe organs</span><div class=\"prompt\"><strong>My perfect first date</strong><p>A midnight set at the jazz club, then bagels.</p></div>"
+    } else {
+        "<div class=\"kicker\">✦ &nbsp; Ward ${1 + subject % 23}</div><h2>$name<span>, ${member_age(subject)}</span></h2><p>I sketch the night sky from rooftop $subject.</p><span class=\"tag\">Astronomy</span><div class=\"prompt\"><strong>My perfect first date</strong><p>Meet at observatory ${1 + subject % 11}.</p></div>"
+    }
+    fang_test_page(actor, count, "<h1>Discover</h1><small>More profiles</small>$pass<article class=\"card\"><div class=\"about\">$profile</div></article>$like$pass$like")
+}
+
+priv fn fang_test_chat(actor: u64, peer: u64, count: u64) -> str {
+    let name = member_name(peer)
+    fang_test_page(actor, count, "<h1>Notes</h1><section class=\"conversation\"><div class=\"thread\"><span>$name<small>Mutual match</small></span></div>
+        <div class=\"letters\"><p class=\"hint\">It’s a match! Send the first note.</p></div>
+        <form method=\"post\" action=\"/matches/$peer/messages\" class=\"composer\"></form></section>
+        <summary>Block $name</summary><form method=\"post\" action=\"/matches/$peer/block\"></form>")
+}
+
+test "B04 Fangmates validates all card fields and rejects mixed actions, private notes and an extra thread" {
+    let a = Action { id: 1, slot: 0, actor: 11, kind: "discover", target: 11, path: "/" }
+    let page = fang_test_card(11, 100, 2)
+    let card = fang_read("quick", a, false, 0, page)?
+    assert card == fang_expect(fang_start("quick"), a, false, 0)
+    assert card.subject == 100 && card.count == 2
+    assert fang_read("quick", a, false, 0, fang_test_card(11, 22, 2))?.subject == 22
+    assert fang_read("quick", a, false, 0, fang_test_card(11, 99, 2))? != card
+    for changed in [
+        page.replace("rooftop 100", "rooftop 99"), page.replace("Ward 9", "Ward 3"),
+        page.replace("Meet at observatory", "Different date"), page.replace("Astronomy", "Private label"),
+        page.replace("Member100<span>", "Member99<span>"), page.replace(", 50</span>", ", 51</span>"),
+        page.replace("value=\"100\"><button name=\"choice\" value=\"pass\"", "value=\"99\"><button name=\"choice\" value=\"pass\""),
+        page.replace("Signed in as Mira", "Signed in as Ren"), page.replace("More profiles", "Last profile"),
+        "$page<div class=\"note mine\">Private</div>", "$page<a class=\"thread\" href=\"/matches/33\">Private</a>",
+    ] {
+        assert changed != page
+        assert (try fang_read("quick", a, false, 0, changed)) is .Err(_)
+    }
+}
+
+test "B04 Fangmates chats verify both participants, the empty conversation and match visibility" {
+    let a = Action { id: 1, slot: 0, actor: 21, kind: "match", target: 22, path: "/matches/22" }
+    let chat = fang_test_chat(21, 22, 2)
+    let model = fang_start("quick")
+    let screen = fang_read("quick", a, false, 0, chat)?
+    assert screen == fang_expect(model, a, false, 0)
+    assert screen.subject == 22 && screen.count == 2
+    assert fang_read("quick", a, false, 0, fang_test_chat(21, 22, 3))? != screen
+    for changed in [
+        chat.replace("Sol<small>", "Ren<small>"), chat.replace("/22/messages", "/33/messages"),
+        chat.replace("/22/block", "/33/block"), chat.replace("Member21<small>", "Member25<small>"),
+        chat.replace("It’s a match!", "A message"), "$chat<div class=\"note\">Private</div>",
+        "$chat<a class=\"thread\" href=\"/matches/99\">Private</a>", "$chat$chat",
+    ] {
+        assert changed != chat
+        assert (try fang_read("quick", a, false, 0, changed)) is .Err(_)
+    }
+    let likes = racing_likes()
+    let first = likes[0]
+    let second = likes[1]
+    assert !fang_apply(mut model, first, true, 0)
+    assert fang_apply(mut model, first, false, 0)
+    assert !fang_apply(mut model, first, false, 0)
+    assert !fang_apply(mut model, second, false, 0)
+    let new_chat = fang_read("quick", second, true, 0, fang_test_chat(22, 11, 3))?
+    assert new_chat != fang_expect(model, second, true, 0)
+    assert fang_expect(model, first, false, 0).count == 2
+    assert fang_apply(mut model, second, true, 0)
+    assert new_chat == fang_expect(model, second, true, 0)
+    assert fang_expect(model, first, false, 0).count == 3
+    assert !fang_apply(mut model, second, true, 0)
+    let reverse = fang_start("scored")
+    assert fang_apply(mut reverse, second, false, 0) && fang_apply(mut reverse, first, true, 0)
+    assert fang_expect(reverse, first, true, 0).subject == 22
+    assert fang_expect(reverse, second, false, 0).count == 3
+}
+
+test "B04 Fangmates discovers the greatest undecided member across seeded wraps and new passes" {
+    for size in ["quick", "scored"] {
+        let model = fang_start(size)
+        let n = scale(size).members
+        let a = Action { id: 1, slot: 0, actor: 1, kind: "discover", target: 1, path: "/" }
+        // Member one already liked the last member. The seed also skips
+        // self, both neighbors, and directed passes at cyclic offsets 24+.
+        assert fang_expect(model, a, false, 0).subject == n - 1
+        a.actor = n
+        a.target = n
+        assert fang_expect(model, a, false, 0).subject == n - 2
+        a.actor = n - 24
+        a.target = a.actor
+        assert fang_expect(model, a, false, 0).subject == n - 1
+        a.actor = n - 31
+        a.target = a.actor
+        assert fang_expect(model, a, false, 0).subject == (if size == "quick" { n } else { n - 8 })
+        let decision = Action { id: 2, slot: 1, actor: 10, target: n, method: "POST", kind: "decision",
+                                path: "/decisions", value: "pass", follow: "/" }
+        assert fang_apply(mut model, decision, false, 0)
+        assert fang_expect(model, decision, false, 0).subject == n - 1
+        assert !fang_apply(mut model, decision, false, 0)
+        decision.target = 11
+        assert !fang_apply(mut model, decision, false, 0)
+        decision.target = 34
+        assert !fang_apply(mut model, decision, false, 0)
+        decision.target = 10
+        assert !fang_apply(mut model, decision, false, 0)
+    }
+}
+
+test "B04 Fangmates serial projections agree with complete quick records through all twenty blocks" {
+    let model = fang_start("quick")
+    let rows = seed_records("fangmates")
+    let next = 0u64
+    for block in 0u64..20 {
+        for a in trace_block("fangmates", scale("quick"), SEED, block) {
+            let matched = a.race != 0 && a.race != a.id
+            if a.method == "POST" { assert fang_apply(mut model, a, matched, 0) }
+            apply_action(a, mut rows, mut next)
+            let seen = fang_expect(model, a, matched, 0)
+            let count = 0u64
+            for row in rows {
+                if row.entity == "match" && (row.actor == a.actor || row.target == a.actor) { count += 1 }
+            }
+            assert seen.count == count
+            if a.kind == "match" || matched { assert seen.subject == a.target }
+            else { assert view_matches(profile_view(a, rows), "name=\"target\" value=\"${seen.subject}\"") }
+        }
+    }
+}

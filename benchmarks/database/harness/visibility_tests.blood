@@ -1,0 +1,86 @@
+namespace database_benchmark
+
+priv fn vision_vote(id: u64, actor: u64) -> Action {
+    Action { id, actor, kind: "vote", method: "POST", slot: id - 1, target: 42, value: "up",
+             path: "/stories/42/vote", follow: "/stories/42" }
+}
+
+test "B04 retry an overlapping writer order when a later follow-up reveals who voted first" {
+    let first = vision_vote(1, 11)
+    let second = vision_vote(2, 22)
+    let state = night_start("quick")
+    assert night_apply(mut state, second, false, 0)
+    let page_b = night_expect(state, second, false, 0)
+    assert page_b.count == 1 && page_b.ids[0] == 1
+    assert night_apply(mut state, first, false, 0)
+    let page_a = night_expect(state, first, false, 0)
+    assert page_a.count == 2 && page_a.ids[0] == 1
+    let a = Visit { write_begin: 1, write_end: 10, read_begin: 12, read_end: 13, page: page_a }
+    let b = Visit { write_begin: 2, write_end: 5, read_begin: 6, read_end: 8, page: page_b }
+    let order = read_order("nightwire", "quick", [first.clone(), second.clone()], [a.clone(), b.clone()])?
+    assert order == [3u64, 4, 1, 2]
+    // Now A finished before B read the one-point page. The same two
+    // final votes and HTTP results cannot make that read legal.
+    a.write_end = 6
+    assert (try read_order("nightwire", "quick", [first, second], [a, b])) is .Err(_)
+}
+
+test "B04 reads cannot see a commit then unsee it even when they both overlap the write" {
+    let vote = vision_vote(1, 11)
+    let a = Action { id: 2, slot: 1, actor: 33, kind: "ranked", path: "/page/1", target: 1 }
+    let b = a.clone()
+    b.id = 3
+    b.slot = 2
+    let state = night_start("quick")
+    let old = night_expect(state, b, false, 0)
+    assert night_apply(mut state, vote, false, 0)
+    let new = night_expect(state, a, false, 0)
+    assert old.subject == 7 && new.subject == 42
+    let post = Visit { write_begin: 1, write_end: 12, read_begin: 14, read_end: 15,
+                       page: night_expect(state, vote, false, 0) }
+    let early = Visit { read_begin: 2, read_end: 4, page: new }
+    let later = Visit { read_begin: 5, read_end: 7, page: old }
+    let actions: Vec<Action> = [vote, a, b]
+    assert (try read_order("nightwire", "quick", actions, [post.clone(), early.clone(), later.clone()])) is .Err(_)
+    later.read_begin = 3
+    assert read_order("nightwire", "quick", actions, [post.clone(), early.clone(), later.clone()])? == [6u64, 1, 4, 2]
+    later.read_end = later.read_begin
+    assert (try read_order("nightwire", "quick", actions, [post, early, later])) is .Err(_)
+}
+
+test "B04 a matched Fangmates redirect can only follow the completing transaction" {
+    let a = Action { id: 1, actor: 11, target: 22, slot: 0, method: "POST", kind: "decision",
+                     value: "like", race: 1, path: "/decisions", follow: "/", if_matched: "/matches/22" }
+    let b = Action { id: 2, actor: 22, target: 11, slot: 0, method: "POST", kind: "decision",
+                     value: "like", race: 1, path: "/decisions", follow: "/", if_matched: "/matches/11" }
+    let m = fang_start("quick")
+    assert fang_apply(mut m, b, false, 0)
+    assert fang_apply(mut m, a, true, 0)
+    let one = Visit { write_begin: 1, write_end: 4, read_begin: 6, read_end: 9, matched: true,
+                      page: fang_expect(m, a, true, 0) }
+    let two = Visit { write_begin: 2, write_end: 5, read_begin: 7, read_end: 10,
+                      page: fang_expect(m, b, false, 0) }
+    let actions: Vec<Action> = [a, b]
+    assert read_order("fangmates", "quick", actions, [one.clone(), two.clone()])?[0] == 3
+    two.matched = true
+    assert (try read_order("fangmates", "quick", actions, [one, two])) is .Err(_)
+}
+
+test "B04 a new Coven post keeps its allocated ID despite out-of-order writers" {
+    let a = Action { id: 1, actor: 11, target: 11, slot: 0, kind: "publish", method: "POST",
+                     path: "/posts", value: "Friends post 1", follow: "/" }
+    let b = Action { id: 2, actor: 33, target: 33, slot: 1, kind: "publish", method: "POST",
+                     path: "/posts", value: "Friends post 2", follow: "/" }
+    let m = coven_start("quick")
+    assert coven_apply(mut m, b, false, 801)
+    assert coven_apply(mut m, a, false, 802)
+    let one = Visit { write_begin: 1, write_end: 5, read_begin: 6, read_end: 9, generated: 802,
+                      page: coven_expect(m, a, false, 802) }
+    let two = Visit { write_begin: 2, write_end: 4, read_begin: 7, read_end: 10, generated: 801,
+                      page: coven_expect(m, b, false, 801) }
+    let actions: Vec<Action> = [a, b]
+    assert read_order("coven", "quick", actions, [one.clone(), two.clone()])?[0] == 3
+    one.generated = 801
+    two.generated = 802
+    assert (try read_order("coven", "quick", actions, [one, two])) is .Err(_)
+}

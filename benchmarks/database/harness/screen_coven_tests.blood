@@ -1,0 +1,130 @@
+namespace database_benchmark
+
+priv fn coven_test_card(id: u64, name: str, body: str) -> str {
+    "<article class=\"card note\">\n<header><span>☾</span><div class=\"byline\"><strong>$name</strong><small>Friends only</small></div>\n<a href=\"/posts/$id\">Note #$id ↗</a></header>\n<p>$body</p>\n</article>"
+}
+
+priv fn coven_test_page(total: u64, cards: str, direct: bool = false) -> str {
+    let heading = if direct { "One note" } else { "The night feed" }
+    "<h1>$heading</h1><div class=\"feed-line\"><strong>$total notes</strong><a href=\"/\">Refresh</a></div>$cards"
+}
+
+test "B04 Coven direct pages bind an author's link, audience, body and total to the same note" {
+    let model = coven_start("quick")
+    let a = Action { id: 1, slot: 0, actor: 11, kind: "post", target: 42, path: "/posts/42" }
+    let expected = coven_expect(model, a, false, 0)
+    let card = coven_test_card(42, "Mira", "Meet at moonrise")
+    let page = coven_test_page(expected.count, card, true)
+    assert coven_read("quick", a, false, 0, page)? == expected
+    assert expected.ids == [42u64] && expected.subject == 42 && expected.count > 50
+    assert coven_read("quick", a, false, 0, coven_test_page(expected.count - 1, card, true))? != expected
+    for corrupt in [
+        page.replace("One note", "The night feed"),
+        page.replace("/posts/42", "/posts/43"),
+        page.replace("Note #42", "Note #43"),
+        page.replace(">Mira<", ">Member11<"),
+        page.replace(">Mira<", ">Sol<"),
+        page.replace("Friends only", "Everyone"),
+        page.replace("Meet at moonrise", "Post 42"),
+        "${page.replace("Meet at moonrise", "Post 42")}<p>Meet at moonrise</p>",
+        "$page$card",
+        "$page<article>unexpected post</article>",
+    ] {
+        assert (try coven_read("quick", a, false, 0, corrupt)) is .Err(_)
+    }
+    a.actor = 22
+    assert (try coven_read("quick", a, false, 0, page)) is .Err(_)
+}
+
+test "B04 all Coven quick views match the full fixture replay including invitation and publication follows" {
+    let model = coven_start("quick")
+    let rows = seed_records("coven")
+    let next = 801u64
+    for a in trace_block("coven", scale("quick"), SEED, 0) {
+        let post = if a.kind == "publish" { next } else { 0u64 }
+        if a.method == "POST" {
+            assert coven_apply(mut model, a, false, post)
+            apply_action(a, mut rows, mut next)
+        }
+        let reference = feed_view(a, rows)
+        let expected = coven_expect(model, a, false, post)
+        assert reference.post_ids == expected.ids
+        assert reference.markers.contains("<strong>${expected.count} notes</strong>")
+        let cards = ""
+        for id in reference.post_ids {
+            for row in rows {
+                if row.entity == "post" && row.id == id {
+                    cards.push(coven_test_card(id, member_name(row.actor), row.value))
+                    break
+                }
+            }
+        }
+        let page = coven_test_page(expected.count, cards, a.kind == "post")
+        assert coven_read("quick", a, false, 0, page)? == expected
+    }
+    assert next == 811
+}
+
+test "B04 pending requests never reveal an author's new note and rejected proposals have no effect" {
+    let model = coven_start("quick")
+    let feed = Action { id: 1, slot: 0, actor: 14, kind: "feed", target: 14, path: "/" }
+    let hidden = coven_expect(model, feed, false, 0)
+    let invite = Action { id: 2, slot: 1, actor: 11, kind: "friendship", target: 14, method: "POST",
+                          path: "/friends/14", value: "invite" }
+    assert coven_apply(mut model, invite, false, 0)
+    assert !coven_apply(mut model, invite, false, 0)
+    invite.target = 22
+    assert !coven_apply(mut model, invite, false, 0)
+    invite.target = 33
+    assert !coven_apply(mut model, invite, false, 0)
+    let publish = Action { id: 3, slot: 2, actor: 11, kind: "publish", target: 11, method: "POST",
+                           path: "/posts", value: "Friends post 3" }
+    let before = coven_expect(model, publish, false, 0)
+    for id in [0u64, 800, 802] { assert !coven_apply(mut model, publish, false, id) }
+    assert coven_expect(model, publish, false, 0) == before
+    assert coven_apply(mut model, publish, false, 801)
+    assert !coven_apply(mut model, publish, false, 801)
+    assert coven_expect(model, feed, false, 0) == hidden
+    let after = coven_expect(model, publish, false, 801)
+    assert after.ids[0] == 801 && after.ids.len() == 50 && after.count == before.count + 1
+    feed.actor = 33
+    feed.target = 33
+    assert coven_expect(model, feed, false, 0).ids[0] == 801
+}
+
+test "B04 Coven generated note bodies and authors bind independently of physical post IDs" {
+    let a = Action { id: 3, slot: 2, actor: 11, kind: "feed", target: 11, path: "/" }
+    let new = coven_test_card(802, "Mira", "Friends post 9")
+    let old = coven_test_card(801, "Ren", "Friends post 34")
+    let page = coven_test_page(2, "$new$old")
+    let view = coven_read("quick", a, false, 0, page)?
+    assert view.ids == [802u64, 801] && view.detail.len() == 64 && std.enc.is_lower_hex(view.detail)
+    assert coven_read("quick", a, false, 0, page.replace("Mira", "Ren"))?.detail != view.detail
+    assert coven_read("quick", a, false, 0, page.replace("post 9", "post 7"))?.detail != view.detail
+    for invalid in [coven_test_page(2, "$old$new"), coven_test_page(2, "$new$new"),
+                    coven_test_page(3, "$new$old"), page.replace("Friends post 9", "not fixture data")] {
+        assert (try coven_read("quick", a, false, 0, invalid)) is .Err(_)
+    }
+}
+
+test "B04 scored Coven keeps the fifty newest visible notes even when one writer fills the page" {
+    let model = coven_start("scored")
+    let feed = Action { id: 1, slot: 0, actor: 33, kind: "feed", target: 33, path: "/" }
+    let before = coven_expect(model, feed, false, 0)
+    let count = 0u64
+    for i in 1u64..230_001 {
+        let actor = if i == 42 { 11u64 } else { author(i, 10_000) }
+        if actor == 11 || (actor >= 31 && actor <= 35) { count += 1 }
+    }
+    assert before.count == count && before.ids.len() == 50
+    let cards = ""
+    for i in 1u64..62 {
+        let a = Action { id: i, slot: i - 1, actor: 11, kind: "publish", method: "POST",
+                         path: "/posts", target: 11, value: "Friends post $i" }
+        assert coven_apply(mut model, a, false, 230_000 + i)
+        if i > 11 { cards = "${coven_test_card(230_000 + i, "Mira", a.value)}$cards" }
+    }
+    let after = coven_expect(model, feed, false, 0)
+    assert after.count == count + 61 && after.ids[0] == 230_061 && after.ids[49] == 230_012
+    assert coven_read("scored", feed, false, 0, coven_test_page(count + 61, cards))? == after
+}

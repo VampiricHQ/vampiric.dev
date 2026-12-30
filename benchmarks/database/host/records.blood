@@ -1,7 +1,7 @@
 namespace db_host
 
 // Record equality is narrower than full correctness. It does not establish
-// what a reader saw mid-flight. Leave Report.state_checked false.
+// what a reader saw mid-flight. A separate replay checks those screens.
 @derive(std.Json)
 priv struct RecordAudit {
     matched: bool,
@@ -10,6 +10,7 @@ priv struct RecordAudit {
     observed: Option<database_benchmark.Inventory> = .None,
     missing: u64 = 0,
     extra: u64 = 0,
+    post_ids: Vec<u64> = [],
 }
 
 priv fn write_receipt(a: database_benchmark.Action, row: Observation) -> database_benchmark.TimedWrite
@@ -70,15 +71,16 @@ priv fn check_reopened(c: Config, work: database_benchmark.Plan, report: Report,
         else if c.mode == "mysql" { mysql_export(c, report.app_sha256)? }
         else if c.mode == "mongodb" { mongo_export(c, report.app_sha256)? }
         else { run_export(c, journal(c), report.app_sha256)? }
+    let published = Vec.new<u64>()
     let compared = match c.app {
         "nightwire" => database_benchmark.check_timed_nightwire(c.size, work.actions, receipts, snapshot)?,
-        "coven" => database_benchmark.check_timed_coven(c.size, work.actions, receipts, snapshot)?,
+        "coven" => database_benchmark.check_coven_posts(c.size, work.actions, receipts, snapshot, mut published)?,
         "fangmates" => database_benchmark.check_timed_fangmates(c.size, work.actions, receipts, snapshot)?,
         _ => fail std.sys.io(.Invalid, "unsupported timed app"),
     }
     RecordAudit {
         matched: compared.reason.is_empty(), error: if compared.reason.is_empty() { "" } else { "recovered record mismatch" },
         expected: .Some(compared.expected.clone()), observed: .Some(compared.observed.clone()),
-        missing: compared.missing.len(), extra: compared.extra.len(),
+        missing: compared.missing.len(), extra: compared.extra.len(), post_ids: move published,
     }
 }

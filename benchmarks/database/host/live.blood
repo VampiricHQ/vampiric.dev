@@ -16,10 +16,12 @@ priv fn record_timing(page: Reply, mut row: Observation) {
     } else { row.timing_complete = false }
 }
 
-priv fn measured_get(port: u16, path: str, cookie: str, deadline: u64, mut row: Observation) -> Reply
+priv fn measured_get(port: u16, path: str, cookie: str, start: u64, deadline: u64, mut row: Observation) -> Reply
     needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
     loop {
+        row.read_started_ns = std.sys.Clock.now() - start
         let page = exchange(port, path, cookie, "", deadline)?
+        row.read_finished_ns = std.sys.Clock.now() - start
         record_timing(page, mut row)
         if page.status != 503 || row.retries != 0 || std.sys.Clock.now() >= deadline {
             return move page
@@ -56,13 +58,24 @@ priv fn reply_visible(action: database_benchmark.Action, id: u64, body: str) -> 
     text.before.trim() == "<p>${action.value}"
 }
 
+// Finish the latency clock at the final response. Project the body while
+// it is still local to the driver. A malformed page is a failed action.
+priv fn capture_page(c: Config, a: database_benchmark.Action, reply: Reply, mut row: Observation) {
+    row.status = reply.status
+    if reply.status != 200 || !signed_in(c.app, a.actor, reply.body) { return }
+    if a.kind == "reply" && !reply_visible(a, row.comment_id, reply.body) { return }
+    if (try database_benchmark.read_screen(c.app, c.size, a, row.matched, row.comment_id, reply.body)) is .Ok(page) {
+        row.page = .Some(move page)
+        row.successful = true
+    }
+}
+
 priv fn transaction(c: Config, port: u16, action: database_benchmark.Action, cookie: str,
                     fields: str, start: u64, deadline: u64, mut row: Observation)
     needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
     if action.method == "GET" {
-        let page = measured_get(port, action.path, cookie, deadline, mut row)?
-        row.status = page.status
-        row.successful = page.status == 200 && signed_in(c.app, action.actor, page.body)
+        let page = measured_get(port, action.path, cookie, start, deadline, mut row)?
+        capture_page(c, action, page, mut row)
         return
     }
     // A failed connect cannot have sent the POST. After attempting the
@@ -93,11 +106,9 @@ priv fn transaction(c: Config, port: u16, action: database_benchmark.Action, coo
     row.matched = path != action.follow
     row.status = 0
     row.follow_started_ns = std.sys.Clock.now() - start
-    let result = measured_get(port, path, cookie, deadline, mut row)?
+    let result = measured_get(port, path, cookie, start, deadline, mut row)?
     row.follow_status = result.status
-    row.status = result.status
-    row.successful = result.status == 200 && signed_in(c.app, action.actor, result.body)
-    if action.kind == "reply" && !reply_visible(action, id, result.body) { row.successful = false }
+    capture_page(c, action, result, mut row)
 }
 
 priv fn dispatch(c: Config, port: u16, action: database_benchmark.Action, cookie: str, fields: str,
@@ -111,7 +122,8 @@ priv fn dispatch(c: Config, port: u16, action: database_benchmark.Action, cookie
         row.timing_complete = false
         row.successful = false
     }
-    row.finished_ns = std.sys.Clock.now() - start
+    row.finished_ns = if row.read_finished_ns > row.read_started_ns { row.read_finished_ns }
+                      else { std.sys.Clock.now() - start }
     if action.method == "POST" && row.post_finished_ns == 0 { row.post_finished_ns = row.finished_ns }
     row
 }
@@ -151,7 +163,7 @@ priv fn app_digest(info: Started) -> str needs { std.sys.Fs } fails { std.sys.Io
 }
 
 priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, cookies: Vec<str>, fields: Vec<str>,
-                    group: str, driver: str, b: Budget) -> Window
+                    move warm: Vec<database_benchmark.Screen>, group: str, driver: str, b: Budget) -> Window
     needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
     let pids = members(info)
     let app_hash = app_digest(info)?
@@ -205,6 +217,7 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
         for row in move part { rows.push(move row) }
     }
     let report = live_report(c, work, span, polls, move rows)?
+    report.warm_views = move warm
     report.protocol_sha256 = database_benchmark.PROTOCOL_SHA256
     report.host_sha256 = executable_digest(std.sys.Process.pid().to_u64())?
     require(app_digest(info)? == app_hash, "application changed during trial")?

@@ -1,0 +1,185 @@
+namespace database_benchmark
+
+// The frozen trace changes scores and adds replies. Only the prefix
+// through the highest voted story needs to be sorted. Every untouched
+// story after that prefix still has score zero and its original rank.
+@derive(Copy)
+priv struct NightReply { id: u64, parent: u64, actor: u64, action: u64 }
+
+priv struct NightModel {
+    members: u64 = 0, stories: u64 = 0, next_comment: u64 = 0,
+    ranking: Vec<u64> = [], points: Map<u64, u64> = Map.new<u64, u64>(),
+    votes: Set<u64> = Set.new<u64>(),
+    replies: Map<u64, Vec<NightReply>> = Map.new<u64, Vec<NightReply>>(),
+}
+
+priv fn night_start(size: str) -> NightModel {
+    let s = scale(size)
+    let stories = s.related / 5
+    NightModel { members: s.members, stories, next_comment: 4 * stories + 1 }
+}
+
+priv fn night_index(story: u64, stories: u64) -> u64 {
+    if story == 7 { 0 } else if story >= 42 && story <= 40 + stories { story - 41 } else { stories }
+}
+
+priv fn night_apply(mut model: NightModel, a: Action, matched: bool, generated: u64) -> bool {
+    if matched || a.method != "POST" || a.actor == 0 || a.actor > model.members { return false }
+    if a.kind == "reply" {
+        if generated != model.next_comment || a.target == 0 || a.target > 4 * model.stories ||
+           a.value != "Reply ${a.id}" { return false }
+        let story = story_id((a.target + SEED) % model.stories)
+        let rows = model.replies.get(story) ?? Vec.new<NightReply>()
+        rows.push(NightReply { id: generated, actor: a.actor, parent: a.target, action: a.id })
+        model.replies.insert(story, move rows)
+        model.next_comment += 1
+        return true
+    }
+    let index = night_index(a.target, model.stories)
+    if a.kind != "vote" || generated != 0 || a.value != "up" || index >= model.stories { return false }
+    // Both racing requests can return success. The second cannot add a point.
+    if !model.votes.insert(a.target * model.members + a.actor) { return true }
+    while model.ranking.len() <= index { model.ranking.push(story_id(model.ranking.len())) }
+    let points = (model.points.get(a.target) ?? 0u64) + 1
+    model.points.insert(a.target, points)
+    let i = 0u64
+    while model.ranking[i] != a.target { i += 1 }
+    while i > 0 {
+        let previous = model.ranking[i - 1]
+        let score = model.points.get(previous) ?? 0u64
+        if score > points || (score == points && previous < a.target) { break }
+        model.ranking.swap(i, i - 1)
+        i -= 1
+    }
+    true
+}
+
+// IDs alone cannot distinguish a reply attached to a different parent, a
+// body swap or a wrong author. Hash the ordered public comment tuples.
+priv fn night_thread(model: NightModel, story: u64, replies: [NightReply]) -> str {
+    let index = night_index(story, model.stories)
+    let first = 1 + (index + model.stories - ((SEED + 1) % model.stories)) % model.stories
+    let data = ""
+    for i in 0u64..4 {
+        let id = first + i * model.stories
+        let name = member_name(author(model.stories + id, model.members))
+        data.push("$id,0,$name,Comment $id\n")
+        for row in replies {
+            if row.parent == id {
+                data.push("${row.id},$id,${member_name(row.actor)},Reply ${row.action}\n")
+            }
+        }
+    }
+    digest(data)
+}
+
+priv fn night_expect(model: NightModel, a: Action, matched: bool, generated: u64) -> Screen {
+    if matched || a.target == 0 || model.stories == 0 || ((a.kind == "reply") != (generated != 0)) {
+        return Screen {}
+    }
+    let story = match a.kind {
+        "ranked" => if a.target <= model.ranking.len() { model.ranking[a.target-1] } else { story_id(a.target-1) },
+        "vote" => a.target,
+        _ => story_id((a.target + SEED) % model.stories),
+    }
+    let voted = if model.votes.contains(story * model.members + a.actor) { 1u64 } else { 0u64 }
+    let replies = model.replies.get(story) ?? Vec.new<NightReply>()
+    let detail = if a.kind == "ranked" { "" } else { night_thread(model, story, replies) }
+    Screen { subject: story, count: model.points.get(story) ?? 0, ids: [voted, 4 + replies.len()], detail }
+}
+
+priv fn night_check(ok: bool) fails { std.sys.IoError } {
+    if !ok { fail std.sys.io(.Invalid, "unexpected Nightwire response") }
+}
+
+priv fn night_number(text: str) -> u64 fails { std.sys.IoError } {
+    let value = std.num.parse_u64(text) ?? fail std.sys.io(.Invalid, "Nightwire response number")
+    night_check(text == "$value")?
+    value
+}
+
+priv fn night_between(text: str, left: str, right: str) -> str fails { std.sys.IoError } {
+    let tail = text.split_once(left) ?? fail std.sys.io(.Invalid, "Nightwire response field")
+    let value = tail.after.split_once(right) ?? fail std.sys.io(.Invalid, "Nightwire response end")
+    value.before.clone()
+}
+
+priv fn night_story(card: str, s: Scale) -> u64 fails { std.sys.IoError } {
+    let story = night_number(night_between(card, "<h1><a href=\"/stories/", "\">")?)?
+    let index = night_index(story, s.related / 5)
+    night_check(index < s.related / 5)?
+    let (owner, title, source) = match story {
+        7 => (33u64, "A field guide to the bats above our rooftops", "https://www.nps.gov/subjects/bats/index.htm"),
+        42 => (11u64, "The Moon, mapped in a year of changing light", "https://science.nasa.gov/moon/"),
+        _ => (author(index + 1, s.members), "Story $story", "https://example.org/$story"),
+    }
+    night_check(card.count("<h1>") == 1 && card.count("Shared by ") == 1 &&
+        card.contains("<p class=\"kicker\">Shared by ${member_name(owner)}</p>") &&
+        card.contains("<h1><a href=\"/stories/$story\">$title</a></h1>") &&
+        card.contains("<a href=\"$source\" class=\"source\""))?
+    story
+}
+
+// The benchmark template nests replies directly inside the parent article.
+// Record depth from close tags, independently of the reply form's hidden
+// parent field. The v3 trace permits only roots and depth-one replies.
+priv fn night_comments(html: str, count: u64, members: u64) -> str fails { std.sys.IoError } {
+    let parts = html.split("<article class=\"comment\" id=\"comment-")
+    night_check(parts.len() == count + 1 && parts[0].contains("<h2>Discussion</h2>"))?
+    let depth = 0u64
+    let root = 0u64
+    let data = ""
+    for i in 1..parts.len() {
+        let row = parts[i]
+        let id = night_number((row.split_once("\">") ?? fail std.sys.io(.Invalid, "Nightwire comment ID")).before)?
+        let name = night_between(row, "<h3>", "</h3>")?
+        let body = night_between(row, "<p>", "</p>")?
+        if name != "Mira" && name != "Sol" && name != "Ren" {
+            let member = night_number(name.strip_prefix("Member") ?? fail std.sys.io(.Invalid, "Nightwire comment member"))?
+            night_check(member > 0 && member <= members && name == member_name(member))?
+        }
+        let parent = if depth == 0 { 0u64 } else { root }
+        if depth == 0 {
+            night_check(body == "Comment $id")?
+            root = id
+        } else {
+            let action = night_number(body.strip_prefix("Reply ") ?? fail std.sys.io(.Invalid, "Nightwire reply"))?
+            night_check(depth == 1 && action > 0)?
+        }
+        data.push("$id,$parent,$name,$body\n")
+        depth += 1
+        let closed = row.count("</article>")
+        night_check(closed <= depth)?
+        depth -= closed
+    }
+    night_check(depth == 0)?
+    digest(data)
+}
+
+priv fn night_read(size: str, a: Action, matched: bool, generated: u64, html: str) -> Screen fails { std.sys.IoError } {
+    let s = scale(size)
+    night_check((size == "quick" || size == "scored") &&
+        (a.kind == "ranked" || a.kind == "reply" || a.kind == "vote"))?
+    night_check(!matched && (a.kind == "reply") == (generated != 0) && html.count("<article class=\"story\">") == 1)?
+    let card = night_between(html, "<article class=\"story\">", "</article>")?
+    let story = night_story(card, s)?
+    let voted = card.contains("<span class=\"voted\">✓ Upvoted · ")
+    let lead = if voted { "<span class=\"voted\">✓ Upvoted · " } else { "<button class=\"vote\">▲ Upvote · " }
+    let close = if voted { "</span>" } else { "</button>" }
+    night_check(card.count("Upvote · ") + card.count("Upvoted · ") == 1 &&
+                (voted || card.contains("action=\"/stories/$story/vote\"")))?
+    let points = night_number(night_between(card, lead, close)?)?
+    let comments = night_number(night_between(card, "<a href=\"/stories/$story#discussion\">", " comments</a>")?)?
+    // At most one vote per member and at most twenty additional replies
+    // per story under v3. Bound response numbers before adding to counts.
+    night_check(points <= s.members && comments >= 4 && comments <= 24)?
+    let detail = if a.kind == "ranked" {
+        night_check(html.count("<article") == 1 && html.count("<span>Rank ") == 1 &&
+            html.contains("<span>Rank ${a.target} of ${s.related/5}</span>"))?
+        ""
+    } else {
+        night_check(html.count("<article") == comments + 1 && !html.contains("<span>Rank "))?
+        night_comments(html, comments, s.members)?
+    }
+    Screen { subject: story, count: points, ids: [if voted { 1u64 } else { 0u64 }, comments], detail }
+}

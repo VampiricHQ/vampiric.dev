@@ -1,0 +1,67 @@
+namespace db_host
+
+// State verification is stricter than a successful request or a matching
+// final database. Require all three, including the last actual GET interval
+// on a retry, and the POST receipt independently of the redirected page.
+priv fn visits(work: database_benchmark.Plan, report: Report, audit: RecordAudit)
+    -> Vec<database_benchmark.Visit> fails { std.sys.IoError } {
+    require(report.observations.len() == work.actions.len() && !work.actions.is_empty(), "incomplete read evidence")?
+    let result = Vec.new<database_benchmark.Visit>()
+    let post = 0u64
+    for i in 0..work.actions.len() {
+        let a = work.actions[i]
+        let row = report.observations[i]
+        require(a.id == row.id && a.kind == row.kind && row.status == 200 && row.successful,
+                "unsuccessful or unbound read")?
+        let page = row.page ?? fail std.sys.io(.Invalid, "missing read content")
+        let generated = row.comment_id
+        let earliest = row.dispatched_ns
+        if a.method == "POST" {
+            let receipt = write_receipt(a, row)?
+            require(receipt.acknowledged && row.follow_status == 200 && row.post_started_ns >= row.dispatched_ns &&
+                    row.post_finished_ns <= row.follow_started_ns, "unverified POST receipt")?
+            earliest = row.follow_started_ns
+            if a.kind == "publish" {
+                require(post < audit.post_ids.len(), "missing allocated post ID")?
+                generated = audit.post_ids[post]
+                post += 1
+            }
+        }
+        require(row.read_started_ns >= earliest && row.read_finished_ns == row.finished_ns &&
+                row.read_started_ns < row.read_finished_ns, "inconsistent final GET timing")?
+        result.push(database_benchmark.Visit { write_begin: row.post_started_ns, write_end: row.post_finished_ns,
+            read_begin: row.read_started_ns, read_end: row.read_finished_ns,
+            matched: row.matched, generated, page: page.clone() })
+    }
+    require(post == audit.post_ids.len(), "unbound post ID")?
+    move result
+}
+
+priv fn verify_views(c: Config, work: database_benchmark.Plan, records: Option<RecordAudit>, report: Report)
+    -> Vec<u64> fails { std.sys.IoError } {
+    let audit = records ?? fail std.sys.io(.Invalid, "missing reopen evidence")
+    let expected = audit.expected ?? fail std.sys.io(.Invalid, "missing expected records")
+    let observed = audit.observed ?? fail std.sys.io(.Invalid, "missing recovered records")
+    require(audit.matched && audit.error.is_empty() && audit.missing == 0 && audit.extra == 0 &&
+            std.json.encode(expected) == std.json.encode(observed), "recovered record mismatch")?
+    database_benchmark.check_warmup(c.app, c.size, work.warm, report.warm_views)?
+    let pages = visits(work, report, audit)?
+    database_benchmark.read_order(c.app, c.size, work.actions, pages)?
+}
+
+priv fn bind_views(c: Config, work: database_benchmark.Plan, records: Option<RecordAudit>, mut report: Report) {
+    match try verify_views(c, work, records, report) {
+        .Ok(tokens) => { report.read_order = move tokens; report.state_checked = true },
+        .Err(reason) => {
+            // Only an allowlist of static reasons leaves the private driver.
+            report.state_error = match reason.path {
+                "unresolved read order" | "no compatible read order" | "inconsistent final GET timing" |
+                "unsuccessful or unbound read" | "missing read content" | "unverified POST receipt" |
+                "missing expected records" | "recovered record mismatch" => reason.path.clone(),
+                _ => "incomplete or invalid screen evidence",
+            }
+            report.state_checked = false
+            report.valid = false
+        },
+    }
+}

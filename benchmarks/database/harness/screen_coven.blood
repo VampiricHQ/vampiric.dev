@@ -1,0 +1,197 @@
+namespace database_benchmark
+
+// Keep only public fixture identities. A publication's generated ID
+// establishes its order; the action ID in its body identifies the write.
+@derive(Copy)
+priv struct CovenCard {
+    id: u64,
+    owner: u64,
+    action: u64 = 0,
+}
+
+priv fn coven_number(text: str, limit: u64) -> u64 fails { std.sys.IoError } {
+    let n = std.num.parse_u64(text) ?? fail std.sys.io(.Invalid, "Coven numeric marker")
+    if n == 0 || n > limit || text != "$n" { fail std.sys.io(.Invalid, "Coven ID or count") }
+    n
+}
+
+priv fn coven_owner(name: str, members: u64) -> u64 fails { std.sys.IoError } {
+    let id = match name {
+        "Mira" => 11u64, "Sol" => 22u64, "Ren" => 33u64,
+        _ => coven_number(name.strip_prefix("Member") ?? fail std.sys.io(.Invalid, "Coven author"), members)?,
+    }
+    if member_name(id) != name { fail std.sys.io(.Invalid, "Coven author name") }
+    id
+}
+
+priv fn coven_seed_author(id: u64, n: u64) -> u64 {
+    if id == 42 { 11 } else { author(id, n) }
+}
+
+// Each byline, audience, link, label and body must belong to this card.
+// A matching string elsewhere on the page cannot repair a stale card.
+priv fn coven_card(s: Scale, part: str) -> CovenCard fails { std.sys.IoError } {
+    let initial = s.related - 2 * s.members
+    let article = part.split_once("</article>") ?? fail std.sys.io(.Invalid, "unclosed Coven note")
+    let header = article.before.split_once("</header>") ?? fail std.sys.io(.Invalid, "missing Coven header")
+    let note = header.after.trim().strip_prefix("<p>") ?? fail std.sys.io(.Invalid, "Coven body")
+    let body = note.strip_suffix("</p>") ?? fail std.sys.io(.Invalid, "Coven body")
+    let byline = header.before.split_once("<div class=\"byline\"><strong>") ?? fail std.sys.io(.Invalid, "Coven byline")
+    let fields = byline.after.split_once("</strong><small>Friends only</small></div>") ??
+        fail std.sys.io(.Invalid, "Coven audience")
+    let owner = coven_owner(fields.before, s.members)?
+    let link = fields.after.trim().strip_prefix("<a href=\"/posts/") ?? fail std.sys.io(.Invalid, "Coven link")
+    let pair = link.split_once("\">") ?? fail std.sys.io(.Invalid, "Coven link label")
+    let id = coven_number(pair.before, initial + s.max_blocks * 10)?
+    if pair.after != "Note #$id ↗</a>" { fail std.sys.io(.Invalid, "wrong Coven link label") }
+    if id <= initial {
+        let expected = if id == 42 { "Meet at moonrise" } else { "Post $id" }
+        if body != expected || owner != coven_seed_author(id, s.members) {
+            fail std.sys.io(.Invalid, "wrong seeded Coven note")
+        }
+        return CovenCard { id, owner }
+    }
+    let request = body.strip_prefix("Friends post ") ?? fail std.sys.io(.Invalid, "Coven publication")
+    CovenCard { id, owner, action: coven_number(request, s.max_blocks * 100)? }
+}
+
+priv fn coven_screen(subject: u64, count: u64, notes: [CovenCard]) -> Screen {
+    let ids = Vec.new<u64>()
+    let facts = ""
+    for card in notes {
+        ids.push(card.id)
+        facts.push("${card.id}/${card.owner}/${card.action}\n")
+    }
+    Screen { subject, count, ids: move ids, detail: digest(facts) }
+}
+
+priv fn coven_read(size: str, a: Action, matched: bool, generated: u64, html: str) -> Screen fails { std.sys.IoError } {
+    let s = scale(size)
+    let single = a.kind == "post"
+    let title = if single { "One note" } else { "The night feed" }
+    let marker = "<div class=\"feed-line\"><strong>"
+    if matched || generated != 0 || html.count("<h1>$title</h1>") != 1 || html.count(marker) != 1 {
+        fail std.sys.io(.Invalid, "Coven page type")
+    }
+    let line = html.split_once(marker) ?? fail std.sys.io(.Invalid, "Coven feed line")
+    let value = line.after.split_once("</strong>") ?? fail std.sys.io(.Invalid, "Coven count")
+    let count = if value.before == "1 note" { 1u64 } else {
+        let raw = value.before.strip_suffix(" notes") ?? fail std.sys.io(.Invalid, "Coven count")
+        coven_number(raw, s.related - 2 * s.members + s.max_blocks * 10)?
+    }
+    let items = value.after.split("<article class=\"card note\">")
+    let n = items.len() - 1
+    if n != (if single { 1u64 } else { std.num.min(count, 50u64) }) ||
+       html.count("<article") != n || html.count("</article>") != n || html.count("href=\"/posts/") != n {
+        fail std.sys.io(.Invalid, "wrong number of Coven cards")
+    }
+    let notes = Vec.new<CovenCard>()
+    for i in 1..items.len() {
+        let card = coven_card(s, items[i])?
+        if (single && (card.id != a.target || card.owner != a.actor)) ||
+           (i > 1 && card.id >= notes[i-2].id) { fail std.sys.io(.Invalid, "Coven note order or target") }
+        notes.push(card)
+    }
+    coven_screen(if single { a.target } else { 0 }, count, notes)
+}
+
+// No timed action accepts or removes a friendship. Both the reader and
+// the total include the viewer and accepted peers, never pending edges.
+// Ring buffers keep only the newest fifty IDs per author. Those suffice
+// even if every slot on the first page belongs to a single person.
+priv struct CovenAuthor {
+    total: u64 = 0,
+    recent: Vec<CovenCard> = [],
+}
+
+priv struct CovenModel {
+    initial: u64 = 0,
+    head: u64 = 0,
+    members: u64 = 0,
+    writers: Vec<CovenAuthor> = [],
+    allowed: Vec<Vec<u64>> = [],
+    pending: Set<u64> = Set.new<u64>(),
+}
+
+priv fn coven_append(mut writer: CovenAuthor, card: CovenCard) {
+    if writer.total < 50 { writer.recent.push(card) }
+    else { writer.recent[writer.total % 50] = card }
+    writer.total += 1
+}
+
+priv fn coven_pair(left: u64, right: u64, n: u64) -> u64 {
+    std.num.min(left, right) * n + std.num.max(left, right)
+}
+
+priv fn coven_start(size: str) -> CovenModel {
+    let s = scale(size)
+    let initial = s.related - 2 * s.members
+    let m = CovenModel { initial, head: initial, members: s.members }
+    for who in 0u64..s.members + 1 {
+        m.writers.push(CovenAuthor {})
+        m.allowed.push([who])
+    }
+    for i in 0u64..2 * s.members {
+        let edge = network_edge(i, s.members)
+        if i == 1 {
+            let _ = m.pending.insert(coven_pair(edge.left, edge.right, s.members))
+        } else {
+            m.allowed[edge.left].push(edge.right)
+            m.allowed[edge.right].push(edge.left)
+        }
+    }
+    for id in 1u64..initial + 1 {
+        let owner = coven_seed_author(id, s.members)
+        coven_append(mut m.writers[owner], CovenCard { id, owner })
+    }
+    move m
+}
+
+priv fn coven_apply(mut model: CovenModel, a: Action, matched: bool, generated: u64) -> bool {
+    if matched || a.method != "POST" || a.actor == 0 || a.actor > model.members ||
+       a.target == 0 || a.target > model.members { return false }
+    if a.kind == "friendship" {
+        if a.value != "invite" || generated != 0 || model.allowed[a.actor].contains(a.target) { return false }
+        return model.pending.insert(coven_pair(a.actor, a.target, model.members))
+    }
+    if a.kind != "publish" || generated != model.head + 1 || a.actor != a.target ||
+       a.value != "Friends post ${a.id}" { return false }
+    model.head = generated
+    coven_append(mut model.writers[a.actor], CovenCard { id: generated, owner: a.actor, action: a.id })
+    true
+}
+
+// Merge just the accepted authors' tails. Even on the large fixture this
+// work depends on the viewer's circle and the page size, not the post count.
+priv fn coven_expect(model: CovenModel, a: Action, matched: bool, generated: u64) -> Screen {
+    if a.actor == 0 || a.actor > model.members || matched || (a.kind == "publish" && generated > model.head) {
+        return Screen {}
+    }
+    let visible = model.allowed[a.actor]
+    let cursors = Vec.new<u64>()
+    let total = 0u64
+    for person in visible {
+        total += model.writers[person].total
+        cursors.push(0)
+    }
+    if a.kind == "post" {
+        if a.target == 0 || a.target > model.initial ||
+           coven_seed_author(a.target, model.members) != a.actor { return Screen {} }
+        return coven_screen(a.target, total, [CovenCard { id: a.target, owner: a.actor }])
+    }
+    let cards = Vec.new<CovenCard>()
+    while cards.len() < 50 {
+        let best = CovenCard { id: 0, owner: 0 }
+        let at = 0u64
+        for i in 0..visible.len() {
+            let writer = model.writers[visible[i]]
+            if cursors[i] >= writer.total { continue }
+            let card = writer.recent[(writer.total - 1 - cursors[i]) % 50]
+            if card.id > best.id { best = card; at = i }
+        }
+        if best.id == 0 { break }
+        cards.push(best)
+        cursors[at] += 1
+    }
+    coven_screen(0, total, cards)
+}

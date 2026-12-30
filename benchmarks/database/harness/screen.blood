@@ -1,0 +1,71 @@
+namespace database_benchmark
+
+// Only public business identifiers and aggregates leave the browser driver.
+// detail, where needed, is the digest of validated fixture content.
+@derive(Eq, std.Json)
+pub struct Screen {
+    pub subject: u64 = 0,
+    pub count: u64 = 0,
+    pub ids: Vec<u64> = [],
+    pub detail: str = "",
+}
+
+pub fn read_screen(app: str, size: str, a: Action, matched: bool, generated: u64, html: str) -> Screen
+    fails { std.sys.IoError } {
+    let page = match app {
+        "nightwire" => night_read(size, a, matched, generated, html)?,
+        "coven" => coven_read(size, a, matched, generated, html)?,
+        "fangmates" => fang_read(size, a, matched, generated, html)?,
+        _ => fail std.sys.io(.Invalid, "unsupported screen"),
+    }
+    if !page.detail.is_empty() && (page.detail.len() != 64 || !std.enc.is_lower_hex(page.detail)) {
+        fail std.sys.io(.Invalid, "unexpected projection data")
+    }
+    move page
+}
+
+priv struct World {
+    app: str,
+    night: NightModel = NightModel {},
+    coven: CovenModel = CovenModel {},
+    fang: FangModel = FangModel {},
+}
+
+priv fn initial_world(app: str, size: str) -> World fails { std.sys.IoError } {
+    if size != "quick" && size != "scored" { fail std.sys.io(.Invalid, "unsupported screen scale") }
+    match app {
+        "nightwire" => World { app: "nightwire", night: night_start(size) },
+        "coven" => World { app: "coven", coven: coven_start(size) },
+        "fangmates" => World { app: "fangmates", fang: fang_start(size) },
+        _ => fail std.sys.io(.Invalid, "unsupported application"),
+    }
+}
+
+priv fn project(w: World, a: Action, matched: bool, generated: u64) -> Screen {
+    match w.app {
+        "nightwire" => night_expect(w.night, a, matched, generated),
+        "coven" => coven_expect(w.coven, a, matched, generated),
+        _ => fang_expect(w.fang, a, matched, generated),
+    }
+}
+
+// A failed proposal leaves the model unchanged. The other concurrent
+// writer may have committed first, including either half of a race.
+priv fn apply_view_write(mut w: World, a: Action, matched: bool, generated: u64) -> bool {
+    match w.app {
+        "nightwire" => night_apply(mut w.night, a, matched, generated),
+        "coven" => coven_apply(mut w.coven, a, matched, generated),
+        _ => fang_apply(mut w.fang, a, matched, generated),
+    }
+}
+
+pub fn check_warmup(app: str, size: str, reads: [Action], pages: [Screen]) fails { std.sys.IoError } {
+    if reads.len() != 100 || pages.len() != reads.len() { fail std.sys.io(.Invalid, "incomplete warmup") }
+    let state = initial_world(app, size)?
+    for i in 0..reads.len() {
+        let a = reads[i]
+        if a.method != "GET" || project(state, a, false, 0) != pages[i] {
+            fail std.sys.io(.Invalid, "warmup content mismatch on action ${a.id}")
+        }
+    }
+}

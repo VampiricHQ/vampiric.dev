@@ -57,8 +57,17 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
     expected.host_sha256 = actual.host_sha256.clone()
     expected.app_sha256 = actual.app_sha256.clone()
     expected.db_sha256 = actual.db_sha256.clone()
+    if !actual.warm_views.is_empty() {
+        expected.warm_views = actual.warm_views.clone()
+        bind_views(c, work, sample.records, mut expected)
+    } else {
+        for row in actual.observations {
+            require(row.page is .None && row.read_started_ns == 0 && row.read_finished_ns == 0,
+                    "missing warmup evidence")?
+        }
+    }
     require(std.json.encode(actual) == std.json.encode(expected), "report differs from recomputation")?
-    actual.valid
+    actual.valid && (actual.warm_views.is_empty() || actual.state_checked)
 }
 
 priv fn verify_controls(dir: str) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
