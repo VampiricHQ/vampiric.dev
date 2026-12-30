@@ -1,0 +1,76 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct PgConfig { user: str, database: str, password: str, port: u16 }
+
+priv fn private_text(path: str, text: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(path), .CreateNew, 384)?
+    defer std.sys.Fs.close_quiet(move file)
+    std.sys.Fs.write_all(file, text)?
+}
+
+priv fn port_number() -> u16 needs { std.sys.Net } fails { std.sys.IoError } {
+    let socket = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), .{})?
+    defer std.sys.Net.close_quiet(move socket)
+    std.sys.Net.local_port(socket)?
+}
+
+// Refuse the trial if another process wins the ephemeral port. The live
+// postmaster must have written its own PID, directory, port and listening
+// address into the fresh cluster before any app is given a configuration.
+priv fn pg_ready(text: str, pid: u64, dir: str, port: u16) -> bool {
+    let lines = text.split("\n")
+    lines.len() >= 8 && lines[0] == "$pid" && lines[1] == dir && lines[3] == "$port" &&
+        lines[4].is_empty() && lines[5] == "127.0.0.1" && lines[7].trim() == "ready"
+}
+
+priv fn postgres(c: Config, b: Budget, group: str, mut info: Started)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Random, std.sys.Net } fails { std.sys.IoError } {
+    let began = std.sys.Clock.now()
+    let data = "${c.dir}/data"
+    let tmp = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "missing trial directory")
+    let key = std.enc.hex_str(std.sys.Random.bytes(24) ?? fail std.sys.io(.Invalid, "trial credentials"))
+    private_text("$tmp/pw", "$key\n")?
+    let init = std.sys.command("${c.pg_bin}/initdb")
+    init.args = ["-D", data.clone(), "-U", "postgres", "--encoding=UTF8", "--locale=C",
+                 "--auth=scram-sha-256", "--pwfile=$tmp/pw", "--data-checksums"]
+    init.timeout_ns = 60_000_000_000
+    require(std.sys.Process.run_status(init)?.status == .Code(0), "initdb failed")?
+    std.sys.Fs.remove("$tmp/pw")?
+    check_file(c)?
+    let port = port_number()?
+    let cmd = std.sys.command("${c.pg_bin}/postgres")
+    cmd.args = ["-D", data.clone(), "-p", "$port", "-h", "127.0.0.1", "-k", "",
+        "-c", "logging_collector=on", "-c", "log_directory=log", "-c", "fsync=on",
+        "-c", "synchronous_commit=on", "-c", "full_page_writes=on"]
+    let meter = begin_peak(group)?
+    defer std.sys.Fs.close_quiet(move meter)
+    info.before_database_bytes = number(read("$group/memory.current")?)?
+    let db = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    info.db_pid = db.pid().to_u64()
+    info.postmaster = info.db_pid
+    let end = std.sys.Clock.now() + 30_000_000_000
+    while !pg_ready(read("$data/postmaster.pid") ?? "", info.db_pid, data, port) {
+        require(std.sys.Clock.now() < end && db.try_wait()? is .None, "PostgreSQL startup")?
+        std.sys.Clock.sleep(std.time.millis(20))
+    }
+    info.database_start_ns = std.sys.Clock.now() - began
+    let _ = verify_members(group, b.cpus, [info.supervisor, info.db_pid], info.postmaster)?
+    let dirty = field(read("/proc/${info.db_pid}/smaps_rollup")?, "Private_Dirty:")?
+    info.db_private_dirty_bytes = number(dirty.split(" ")[0])? * 1024
+    info.with_database_peak_bytes = peak(meter)?
+    require(info.with_database_peak_bytes > info.before_database_bytes, "missing PostgreSQL memory charge")?
+    let config = PgConfig { user: "postgres", database: "postgres", password: key, port }
+    private_text("$tmp/db.json", std.json.encode(config))?
+    run_app(c, b, group, "pg:$tmp/db.json", mut info)?
+    stop(mut db)?
+    std.sys.Fs.remove("$tmp/db.json")?
+    let control = std.sys.command("${c.pg_bin}/pg_controldata")
+    control.env = .Some(["LC_ALL=C"])
+    control.args = [move data]
+    control.timeout_ns = 5_000_000_000
+    let result = std.sys.Process.run_status(control)?
+    require(result.status == .Code(0) && field(result.stdout, "Database cluster state:")? == "shut down",
+            "PostgreSQL clean shutdown")?
+}

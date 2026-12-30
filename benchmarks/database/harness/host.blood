@@ -1,0 +1,43 @@
+namespace database_benchmark
+
+// The host accepts only pinned public workloads. Keep generation here so
+// that offline validation and live requests use exactly the same action IDs.
+pub struct Plan {
+    pub members: u64,
+    pub fixture_sha256: str,
+    pub trace_sha256: str,
+    pub warmup_sha256: str,
+    pub warm: Vec<Action>,
+    pub actions: Vec<Action>,
+}
+
+pub fn prepare(app: str, size: str, round: u64, offered: u64, file: str) -> Plan
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let s = scale(size)
+    if !apps().contains(app) || (size != "quick" && size != "scored") ||
+       round < 1 || round > ROUNDS || offered > s.max_blocks * 100 ||
+       !whole_offer(app, offered) { fail std.sys.io(.Invalid, "unsupported trial or split pair") }
+    let protocol = std.sys.Fs.read_text("../protocol.json") ?? fail std.sys.io(.Invalid, "missing protocol")
+    let manifest = std.sys.Fs.read_text("../inputs.sha256") ?? fail std.sys.io(.Invalid, "missing manifest")
+    let records = fixture(app, s)
+    let fixture_sha256 = digest(records)
+    if digest(protocol) != PROTOCOL_SHA256 || !manifest.contains("$fixture_sha256  $app-$size.csv\n") ||
+       !manifest.contains("${digest(trace_lines(trace_block(app, s, SEED, 0)))}  $app-$size.jsonl\n") ||
+       !manifest.contains("${digest(trace_lines(warmup(app, s, SEED)))}  $app-$size-warmup.jsonl\n") {
+        fail std.sys.io(.Invalid, "changed protocol or workload")
+    }
+    let seed = SEED + round - 1
+    let actions = Vec.new<Action>()
+    for block in 0..((offered + 99) / 100) {
+        let batch = trace_block(app, s, seed, block)
+        for row in move batch {
+            if actions.len() == offered { break }
+            actions.push(move row)
+        }
+    }
+    let warm = warmup(app, s, seed)
+    let trace_sha256 = digest(trace_lines(actions))
+    let warmup_sha256 = digest(trace_lines(warm))
+    std.sys.write_text(file, records)?
+    Plan { members: s.members, fixture_sha256, trace_sha256, warmup_sha256, warm, actions }
+}

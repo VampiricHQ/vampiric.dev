@@ -66,6 +66,40 @@ The supplied implementation supports the fixed `private-control-v1` schema. A 25
 - Coven schedules seven feeds, one direct post read, one friendship removal and one publication in Mira's private world. It checks the new post and the invitation control after removal.
 - Fangmates prepares a private matched conversation and three fresh private decks. It schedules six discovery reads, three decisions and a conversation read. It checks each decision advanced the deck and the prepared chat remains accessible.
 
+## Drive the imported workloads
+
+Use the release host built above from this directory. The host shares a Blood workspace with the offline generator. It checks the protocol and input hashes before it creates a service. The application needs its separate benchmark build. These builds are for disposable loopback trials only. Keep them out of production and public demo deployments.
+
+The application checkouts document the fixture loaders and their differences from the public demos in [Nightwire](https://github.com/VampiricHQ/nightwire/tree/main/benchmark), [Coven](https://github.com/VampiricHQ/coven/tree/main/benchmark) and [Fangmates](https://github.com/VampiricHQ/fangmates/tree/main/benchmark).
+
+```sh
+app=/work/nightwire
+(cd "$app" && blood run benchmark/build/main.blood -- --release)
+(cd "$app" && blood build demo_db.main --frozen --release -o tmp/demo_db)
+taskset -c 2 "$build/db_host" --exercise micro 0 nightwire "$app" embedded quick 1 100
+taskset -c 2 "$build/db_host" --exercise micro 0 nightwire "$app" sqlite quick 1 100
+taskset -c 2 "$build/db_host" --trial small-vps 0 nightwire "$app" server quick 1 100
+taskset -c 2 "$build/db_host" --trial standard-vps 0 nightwire "$app" postgres quick 1 100 /usr/lib/postgresql/18/bin
+```
+
+The last arguments select the mode, fixture (`quick` or `scored`), paired round (1 through 6) and total offered actions. Quick accepts up to 2,000 actions and scored up to 10,000,000. A cut through a simultaneous pair in any paired round is refused. Large offers require sufficient memory outside the service to materialize the trace, forms and observations. The driver does no capacity search. The five-second `--exercise` control compresses the arrival schedule. Only `--trial` uses a full 60 seconds. Neither command proves eligibility for a performance comparison.
+
+For `postgres`, substitute the absolute PostgreSQL 18 binary directory containing `initdb`, `postgres` and `pg_controldata`. A new cluster uses data checksums, fsync, synchronous commit and full page writes. It listens on a fresh IPv4 loopback port with a random password. The host checks the postmaster's PID file, accounts for its backend processes and verifies clean shutdown. Configuration, password and session files are private and outside the measured data directory. PostgreSQL logs and WAL stay inside it.
+
+The runner prepares the schema, imports the CSV and checks two distinct cookie lanes per actor. It discards the roster file before using authenticated pages to obtain form proofs. The 100 warmup reads run serially. The scheduled requests start again at ID 1. Each request gets a fresh connection. The final GET following a write belongs to that action. The driver follows only the destination specified by the action and permits at most one immediate retry of a GET after HTTP 503. A failed mutation is never replayed automatically.
+
+Sixteen driver tasks claim actions in order and wait for their absolute deadlines. Each action has two seconds from its assigned slot, including dispatch lag and retries. A late completion stays in the distribution. The host records the number of overlapping requests at dispatch and rejects a race if its two requests did not overlap. A driver lag over 10 ms invalidates the run. The service budget, process inventory, CPU placement and driver thread affinity are checked before and after the run and sampled about every 100 ms during it. This is periodic sampling. A short-lived change between samples can escape detection.
+
+### Read the report
+
+The command writes one JSON object per completed run. Preserve output even on a nonzero exit. A setup failure prints a diagnostic and exits without a measurement. The report contains no session cookies or form proofs.
+
+- `processes` separates database startup, schema preparation, import and app startup from the measured workload.
+- `driver` records trace, fixture, warmup, protocol and executable SHA-256 digests, request counts, lag, retries, failures, timeouts and nearest-rank latency percentiles. Offered actions per second equal `offered * 1000000000 / window_ns`. Use `successes` for completed throughput.
+- `observations` records each scheduled action once in ID order. Subtract `due_ns` from `finished_ns` for user-visible latency. The independent `db_ns` value sums elapsed time across the app's outer SQL calls, including waits, redirects and retries. Missing instrumentation is counted. Do not interpret these values as server CPU time.
+- `cpu_us` and `peak_bytes` cover the service, including helpers and charged file cache. `disk_live_bytes` and `disk_final_bytes` cover the entire data directory before and after shutdown. `memory_events_clear` reports limit events. Startup and warmup use the same enforced limits.
+- `driver.valid` here checks the HTTP and scheduling control, with zero tolerated errors. `state_checked` remains false for imported trials until an independent reader verifies the stored outcome. The top-level `exploratory` flag remains true even for a valid 60-second run on the larger fixture.
+
 ## Operational evidence and limits
 
 On a local Linux user manager with Btrfs, release probes ran the three apps against all three local modes. Nightwire used micro, Coven small-vps and Fangmates standard-vps. A complete nine-case control pass verified the HTTP workflows, clean shutdown, observed database memory participation, and separate driver affinity. Omitting `MemoryMax` or selecting a driver on a target's sibling hardware thread returned exit 1. The [unit tests](host_tests.blood) simulate an absent controller, tighter ancestor, moved database PID, extra process, wrong worker affinity, charged swap and memory events. The [driver tests](driver_tests.blood) include an ephemeral delayed HTTP responder that returns 503 then 200, and negative admission and timing cases.
@@ -74,4 +108,4 @@ Repeated controls also exposed failures. One of two simultaneous Nightwire votes
 
 A follow-up used Nightwire 5700542 with the [adapter f175c3f](https://github.com/VampiricHQ/vamp_hemocortex/tree/f175c3fa4f2c3822078fd2b5d78f9cb93a18f634) and [engine e4fe600](https://github.com/VampiricHQ/hemocortex/tree/e4fe600bb4f5ba5352139a03119ab190c109e952) pinned for this build. The adapter waits once after an explicit immediate-lock refusal before issuing any application statement. Ten standalone micro controls each completed all ten actions, including both overlapping votes, and verified final state. The fourth control was invalid because the maximum dispatch lag was 13,804,963 ns. This sample cannot establish that contention failures are eliminated.
 
-B02 remains incomplete. The public applications still need shared benchmark-only roster provisioning, a v3 importer and the large fixture forms. This host has no PostgreSQL, MySQL or MongoDB lifecycle, per-database-call instrumentation, continuous process monitor, full 60-second v3 scheduler or independent post-reopen reconciliation. It cannot certify a quiet machine, a release build, durable hardware or comparative performance. Do not archive its controls as scored trials.
+The [imported workload checks](CONTROLS.md) also cover the two Hemocortex modes, SQLite and PostgreSQL. The host does not yet run MySQL or MongoDB, verify every persisted outcome after reopen, certify a quiet machine or establish hardware durability. Keep these observations separate from scored trials.

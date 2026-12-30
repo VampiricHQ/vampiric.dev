@@ -19,7 +19,7 @@ priv fn apps() -> Vec<str> {
     ["nightwire", "coven", "fangmates"]
 }
 
-priv fn member_name(id: u64) -> str {
+pub fn member_name(id: u64) -> str {
     match id {
         11 => "Mira",
         22 => "Sol",

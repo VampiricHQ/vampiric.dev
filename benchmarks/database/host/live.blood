@@ -1,0 +1,146 @@
+namespace db_host
+
+priv fn wait_until(at: u64) needs { std.sys.Clock } {
+    loop {
+        let now = std.sys.Clock.now()
+        if now >= at { return }
+        std.sys.Clock.sleep(std.time.nanos(at - now))
+    }
+}
+
+priv fn measured(port: u16, path: str, cookie: str, fields: str, deadline: u64, mut row: Observation) -> Reply
+    needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
+    loop {
+        let page = exchange(port, path, cookie, fields, deadline)?
+        if page.calls is .Some(count) && page.db_ns is .Some(elapsed) {
+            require(count <= 1_000_000 && elapsed <= 2_000_000_000, "invalid database instrumentation")?
+            row.db_calls += count
+            row.db_ns += elapsed
+        } else { row.timing_complete = false }
+        if page.status != 503 || !fields.is_empty() || row.retries != 0 || std.sys.Clock.now() >= deadline {
+            return move page
+        }
+        row.retries += 1
+    }
+}
+
+priv fn destination(action: database_benchmark.Action, location: str) -> str fails { std.sys.IoError } {
+    if action.kind == "reply" {
+        let parts = location.split_once("#comment-") ?? fail std.sys.io(.Invalid, "missing comment redirect")
+        require(parts.before == action.follow && number(parts.after)? > 0, "unexpected comment redirect")?
+    } else if !action.if_matched.is_empty() && location == action.if_matched {
+        return action.if_matched.clone()
+    } else { require(location == action.follow, "unexpected mutation redirect")? }
+    action.follow.clone()
+}
+
+priv fn transaction(c: Config, port: u16, action: database_benchmark.Action, cookie: str,
+                    fields: str, deadline: u64, mut row: Observation)
+    needs { std.sys.Clock, std.sys.Poll, std.sys.Net } fails { std.sys.IoError } {
+    let page = measured(port, action.path, cookie, fields, deadline, mut row)?
+    row.status = page.status
+    if action.method == "GET" {
+        row.successful = page.status == 200 && signed_in(c.app, action.actor, page.body)
+        return
+    }
+    if page.status != 303 { return }
+    let path = destination(action, page.location)?
+    row.redirected = true
+    row.matched = path != action.follow
+    let result = measured(port, path, cookie, "", deadline, mut row)?
+    row.status = result.status
+    row.successful = result.status == 200 && signed_in(c.app, action.actor, result.body)
+    if action.kind == "reply" && !result.body.contains(action.value) { row.successful = false }
+}
+
+priv fn dispatch(c: Config, port: u16, action: database_benchmark.Action, cookie: str, fields: str,
+                 start: u64, window: u64) -> Observation needs { std.sys.Clock, std.sys.Poll, std.sys.Net } {
+    let offset = action.slot * window / c.offered
+    let due_at = start + offset
+    wait_until(due_at)
+    let row = Observation { id: action.id, kind: action.kind.clone(), due_ns: offset,
+        dispatched_ns: std.sys.Clock.now() - start, finished_ns: 0, retries: 0, status: 0, timing_complete: true }
+    if (try transaction(c, port, action, cookie, fields, due_at + 2_000_000_000, mut row)) is .Err(_) {
+        row.timing_complete = false
+        row.successful = false
+    }
+    row.finished_ns = std.sys.Clock.now() - start
+    row
+}
+
+priv fn watch(group: str, b: Budget, pids: Vec<u64>, postmaster: u64, driver: str, stop_at: u64, done: std.sync.Atomic<u64>) -> u64
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let polls = 0u64
+    loop {
+        verify_budget(group, b)?
+        let _ = verify_members(group, b.cpus, pids, postmaster)?
+        check_driver(std.sys.Process.pid().to_u64(), group, driver)?
+        polls += 1
+        if done.load(.SeqCst) != 0 || std.sys.Clock.now() >= stop_at { break }
+        std.sys.Clock.sleep(std.time.millis(100))
+    }
+    polls
+}
+
+priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, cookies: Vec<str>, fields: Vec<str>,
+                    group: str, driver: str, b: Budget) -> Window
+    needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll, std.tasks.Tasks } fails { std.sys.IoError } {
+    let pids = members(info)
+    check_driver(std.sys.Process.pid().to_u64(), group, driver)?
+    let _ = verify_members(group, b.cpus, pids, info.postmaster)?
+    let cursor = std.sync.Atomic.new<u64>(0)
+    let done = std.sync.Atomic.new<u64>(0)
+    let span = if c.exercise { 5_000_000_000u64 } else { 60_000_000_000u64 }
+    let gate = std.sync.Atomic.new<u64>(0)
+    let meter = begin_peak(group)?
+    defer std.sys.Fs.close_quiet(move meter)
+    let stop_at = std.sys.Clock.now() + span + 3_000_000_000
+    let counters: Option<Window> = .None
+    let polls = 0u64
+    let groups = Vec.new<Vec<Observation>>()
+    scope {
+        let watcher = fork { watch(group, b, pids, info.postmaster, driver, stop_at, done) ?? 0u64 }
+        let clients = fork { std.tasks.run_workers<Vec<Observation>>(16, |_: u64| -> Vec<Observation> {
+            let part = Vec.new<Observation>()
+            while gate.load(.SeqCst) == 0 && done.load(.SeqCst) == 0 && std.sys.Clock.now() < stop_at {
+                std.sys.Clock.sleep(std.time.nanos(100_000))
+            }
+            let start = gate.load(.SeqCst)
+            if start == 0 { return move part }
+            loop {
+                let i = cursor.fetch_add(1, .SeqCst)
+                if i >= c.offered { break }
+                let action = work.actions[i]
+                part.push(dispatch(c, info.port, action, cookies[lane(action)], fields[i], start, span))
+            }
+            move part
+        }) }
+        std.sys.Clock.sleep(std.time.millis(25))
+        let begin = try snapshot(group)
+        let start = std.sys.Clock.now()
+        if begin is .Ok(_) { gate.store(start, .SeqCst) } else { done.store(1, .SeqCst) }
+        groups = std.tasks.Task.join_ok(move clients)
+        if begin is .Ok(before) {
+            wait_until(start + span)
+            if (try snapshot(group)) is .Ok(after) && (try peak(meter)) is .Ok(peak_bytes) {
+                counters = .Some(Window { before, after, peak_bytes, driver: .None })
+            }
+        }
+        done.store(1, .SeqCst)
+        polls = std.tasks.Task.join_ok(move watcher)
+    }
+    check_driver(std.sys.Process.pid().to_u64(), group, driver)?
+    require(polls >= span / 200_000_000, "lost service monitor or resource isolation")?
+    let rows = Vec.new<Observation>()
+    for part in move groups {
+        for row in move part { rows.push(move row) }
+    }
+    let report = live_report(c, work, span, polls, move rows)?
+    report.protocol_sha256 = database_benchmark.PROTOCOL_SHA256
+    report.host_sha256 = executable_digest(std.sys.Process.pid().to_u64())?
+    report.app_sha256 = executable_digest(info.app_pid)?
+    if info.db_pid != 0 { report.db_sha256 = executable_digest(info.db_pid)? }
+    let window = counters ?? fail std.sys.io(.Invalid, "missing window")
+    window.driver = .Some(move report)
+    move window
+}

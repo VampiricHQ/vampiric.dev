@@ -4,9 +4,11 @@ namespace db_host
 priv struct Config {
     app: str, root: str, dir: str, mode: str,
     unit: str, first: u64, profile: str,
+    size: str = "", round: u64 = 1, offered: u64 = 100, exercise: bool = false,
+    pg_bin: str = "",
 }
 
-@derive(Copy, std.Json)
+@derive(std.Json)
 priv struct Started {
     supervisor: u64,
     app_pid: u64,
@@ -15,6 +17,11 @@ priv struct Started {
     before_database_bytes: u64 = 0,
     with_database_peak_bytes: u64 = 0,
     db_private_dirty_bytes: u64 = 0,
+    prepare_ns: u64 = 0,
+    import_ns: u64 = 0,
+    startup_ns: u64 = 0,
+    database_start_ns: u64 = 0,
+    postmaster: u64 = 0,
 }
 
 @derive(std.Json)
@@ -22,9 +29,9 @@ priv struct Ready {
     event: str, port: u16, workers: u64, max_in_flight: u64, drain_ms: u64, realtime: str,
 }
 
-priv fn startup(mut child: std.sys.IoChild) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+priv fn startup(mut child: std.sys.IoChild, wait_ns: u64 = 25_000_000_000) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
     let out = std.bytes.Bytes.new()
-    let end = std.sys.Clock.now() + 25_000_000_000
+    let end = std.sys.Clock.now() + wait_ns
     loop {
         let now = std.sys.Clock.now()
         if now >= end { fail std.sys.io(.TimedOut, "child startup") }
@@ -61,18 +68,34 @@ priv fn members(info: Started) -> Vec<u64> {
 
 priv fn run_app(c: Config, b: Budget, group: str, target: str, mut info: Started)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
-    let prepare = app_command(c, c.app, ["db", "prepare", "--database", target.clone()])
+    let exe = if c.size.is_empty() { c.app.clone() } else { "bench_app" }
+    let began = std.sys.Clock.now()
+    let prepare = app_command(c, exe, ["db", "prepare", "--database", target.clone()])
     prepare.timeout_ns = 15_000_000_000
     let result = std.sys.Process.run_status(prepare)?
     require(result.status == .Code(0) && result.stdout.contains("\"applied\":4,"), "database preparation")?
-    let cmd = app_command(c, c.app, ["server", "--database", target.clone(), "--port", "0", "--workers", "2"])
+    info.prepare_ns = std.sys.Clock.now() - began
+    if !c.size.is_empty() {
+        let parent = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "trial directory")
+        let load = app_command(c, exe, ["bench-import", "--database", target.clone(), "--fixture",
+                                         "$parent/fixture.csv", "--roster", "$parent/roster.jsonl"])
+        load.timeout_ns = 600_000_000_000
+        let started = std.sys.Clock.now()
+        let loaded = std.sys.Process.run_status(load)?
+        info.import_ns = std.sys.Clock.now() - started
+        require(loaded.status == .Code(0), "benchmark fixture import")?
+    }
+    let started = std.sys.Clock.now()
+    let cmd = app_command(c, exe, ["server", "--database", target.clone(), "--port", "0", "--workers", "2"])
     let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
     defer child.abort()
-    let ready = std.json.decode<Ready>(startup(mut child)?) ?? fail std.sys.io(.Invalid, "app announcement")
+    let startup_limit = if c.size == "scored" { 180_000_000_000u64 } else { 25_000_000_000u64 }
+    let ready = std.json.decode<Ready>(startup(mut child, startup_limit)?) ?? fail std.sys.io(.Invalid, "app announcement")
     require(ready.event == "ready" && ready.workers == 2 && ready.port > 0, "app readiness")?
     info.app_pid = child.pid().to_u64()
     info.port = ready.port
-    let _ = verify_members(group, b.cpus, members(info))?
+    info.startup_ns = std.sys.Clock.now() - started
+    let _ = verify_members(group, b.cpus, members(info), info.postmaster)?
     std.sys.Stdio.write_out("${std.json.encode(info)}\n")?
     // Stay idle in the service. Only the external driver sends requests and
     // samples counters. EOF on a dead driver unwinds both child handles.
@@ -92,13 +115,18 @@ priv fn endpoint(line: str, pid: u64) -> str fails { std.sys.IoError } {
 
 priv fn check_config(c: Config) fails { std.sys.IoError } {
     require(c.app == "nightwire" || c.app == "coven" || c.app == "fangmates", "unknown app")?
-    require(c.mode == "server" || c.mode == "embedded" || c.mode == "sqlite", "local databases only")?
+    if c.mode == "postgres" {
+        require(!c.size.is_empty() && c.pg_bin.starts_with("/"), "local PostgreSQL binaries required")?
+    } else {
+        require(c.pg_bin.is_empty() && (c.mode == "server" || c.mode == "embedded" || c.mode == "sqlite"),
+                "local databases only")?
+    }
     require(c.root.starts_with("/") && c.dir.starts_with("/") && c.dir.ends_with("/trial"), "absolute checkout and disposable trial")?
     require(c.unit.starts_with("db-host-") && c.unit.ends_with(".service") && !c.unit.contains("/"), "transient trial service")?
 }
 
 priv fn supervise(c: Config)
-    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio, std.sys.Random, std.sys.Net } fails { std.sys.IoError } {
     check_config(c)?
     let b = budget(c.profile, c.first)?
     let pid = std.sys.Process.pid().to_u64()
@@ -109,16 +137,19 @@ priv fn supervise(c: Config)
     // Exclusive creation prevents taking over an existing directory.
     std.sys.Fs.create_dir_mode(c.dir, 448)?
     let info = Started { supervisor: pid, app_pid: 0, port: 0 }
+    if c.mode == "postgres" { return postgres(c, b, group, mut info)? }
     let file = journal(c)
     if c.mode != "server" { return run_app(c, b, group, file, mut info)? }
     let meter = begin_peak(group)?
     defer std.sys.Fs.close_quiet(move meter)
     info.before_database_bytes = number(read("$group/memory.current")?)?
     let cmd = app_command(c, "demo_db", [file.clone(), "0"])
+    let started = std.sys.Clock.now()
     let db = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
     defer db.abort()
     info.db_pid = db.pid().to_u64()
     let target = endpoint(startup(mut db)?, info.db_pid)?
+    info.database_start_ns = std.sys.Clock.now() - started
     let _ = verify_members(group, b.cpus, [pid, info.db_pid])?
     let dirty = field(read("/proc/${info.db_pid}/smaps_rollup")?, "Private_Dirty:")?
     info.db_private_dirty_bytes = number(dirty.split(" ")[0])? * 1024

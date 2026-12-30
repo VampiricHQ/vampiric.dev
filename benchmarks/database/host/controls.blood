@@ -1,0 +1,69 @@
+namespace db_host
+
+// Check our published controls independently of any local database, systemd
+// or network. Agreement here says nothing about stored data after reopening.
+priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan) -> bool fails { std.sys.IoError } {
+    let limits = budget(c.profile, c.first)?
+    let proc = sample.processes
+    require(sample.exploratory && sample.app == c.app && sample.mode == c.mode &&
+        std.json.encode(sample.budget) == std.json.encode(limits), "control identity")?
+    check_limits(limits, "${sample.budget.memory_bytes}", "${sample.budget.swap_bytes}", sample.cpu_max)?
+    require(proc.app_pid != 0 && proc.supervisor != 0 && proc.port != 0 &&
+        proc.prepare_ns > 0 && proc.import_ns > 0 && proc.startup_ns > 0 &&
+        sample.host.core_ids.len() == limits.cores + 1 && !sample.host.filesystem.is_empty(),
+        "missing environment or preparation")?
+    let external = c.mode == "server" || c.mode == "postgres"
+    require(external == (proc.db_pid != 0) && (c.mode == "postgres") == (proc.postmaster != 0),
+            "wrong database process")?
+    if external {
+        require(proc.with_database_peak_bytes > proc.before_database_bytes && proc.database_start_ns > 0,
+                "missing helper charge")?
+    }
+    require(sample.threads_before >= members(proc).len() && sample.threads_after >= members(proc).len() &&
+        sample.after.cpu_us > sample.before.cpu_us && sample.cpu_us == sample.after.cpu_us - sample.before.cpu_us &&
+        sample.peak_bytes > 0 && sample.disk_live_bytes > 0 && sample.disk_final_bytes > 0 &&
+        sample.disk_allocated_bytes > 0 && sample.memory_events_clear && no_pressure(sample.before) &&
+        no_pressure(sample.after) && sample.peak_bytes <= limits.memory_bytes, "invalid resource sample")?
+    let actual = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+    let span = if c.exercise { 5_000_000_000u64 } else { 60_000_000_000u64 }
+    require(actual.protocol_sha256 == database_benchmark.PROTOCOL_SHA256 &&
+            actual.monitor_checks >= span / 200_000_000 && external == !actual.db_sha256.is_empty(),
+            "missing protocol, binary or periodic checks")?
+    let db = if external { actual.db_sha256.clone() } else { actual.app_sha256.clone() }
+    for hash in [actual.host_sha256.clone(), actual.app_sha256.clone(), move db] {
+        require(hash.len() == 64 && std.enc.is_lower_hex(hash), "missing executable digest")?
+    }
+    let expected = live_report(c, work, span, actual.monitor_checks, actual.observations.clone())?
+    expected.protocol_sha256 = actual.protocol_sha256.clone()
+    expected.host_sha256 = actual.host_sha256.clone()
+    expected.app_sha256 = actual.app_sha256.clone()
+    expected.db_sha256 = actual.db_sha256.clone()
+    require(std.json.encode(actual) == std.json.encode(expected), "report differs from recomputation")?
+    actual.valid
+}
+
+priv fn verify_controls(dir: str) needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let verified = 0u64
+    let invalid = 0u64
+    for app in ["coven", "nightwire", "fangmates"] {
+        let work = database_benchmark.prepare(app, "quick", 1, 100, temp.join("$app.csv")?)?
+        for profile in ["micro", "small-vps", "standard-vps"] {
+            for mode in ["embedded", "server", "sqlite", "postgres"] {
+                let file = "$profile-$app-$mode.json"
+                let source = read("$dir/$file")?
+                let sample = std.json.decode<Sample>(source) ?? fail std.sys.io(.Invalid, file)
+                let c = Config { app: app.clone(), root: "", dir: "", unit: "", mode: mode.clone(), first: 0,
+                                 profile: profile.clone(), size: "quick", exercise: true }
+                let ok = confirm_control(sample, c, work) ?? fail std.sys.io(.Invalid, "invalid evidence for $file")
+                verified += 1
+                if !ok {
+                    invalid += 1
+                    std.sys.Stdio.write_out("Excluded $file\n")?
+                }
+            }
+        }
+    }
+    std.sys.Stdio.write_out("Verified $verified records, $invalid failed controls, no scores.\n")?
+}

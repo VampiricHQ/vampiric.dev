@@ -57,7 +57,7 @@ priv fn slow_reply(port: std.sync.Channel<u16>) -> bool
         let request = std.bytes.Bytes.new()
         if std.sys.Net.recv_upto(socket, mut request, 4096)? == 0 { return false }
         std.sys.Clock.sleep(std.time.millis(30))
-        std.sys.Net.send(socket, "HTTP/1.1 $code\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok")?
+        std.sys.Net.send(socket, "HTTP/1.1 $code\r\nX-Bench-Calls: 2\r\nX-Bench-Ns: 3000\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok")?
     }
     true
 }

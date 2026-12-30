@@ -1,7 +1,7 @@
 Package {
     name: "db_host"
     version: "0.0.1"
-    toolchain: "0.0.24"
     entry: "db_host.main"
-    caps: [.Clock, .Env, .Fs, .Net, .Process, .Scheduler, .Stdio]
+    deps: [Dep { name: "database_benchmark", caps: [.Env, .Fs, .Stdio] }]
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
 }

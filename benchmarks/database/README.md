@@ -8,7 +8,7 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 ## Live checks
 
-- The [Linux resource probe](host/README.md) launches disposable release processes in a transient user cgroup, validates their limits and optionally runs a separate Blood HTTP driver. Its one-second private controls use demo records and cannot enter v3 comparisons.
+- The [Linux trial host](host/README.md#drive-the-imported-workloads) imports the frozen fixtures for all three applications and drives authenticated HTTP requests against embedded Hemocortex, standalone Hemocortex, SQLite or a new PostgreSQL 18 cluster. The app and database share one resource budget. The driver records each scheduled action, including failures, and separate database timings. All results are exploratory.
 
 - The [HTTP runner](smoke/README.md) exercises the three release builds on SQLite, embedded Hemocortex and standalone Hemocortex. An optional PostgreSQL 18 configuration adds three cases. Every case checks saved state across an app restart.
 - The [MySQL preflight](mysql/README.md) exercises relational constraints, rollback, reconnect and interrupted migrations on MySQL 8.4.13.

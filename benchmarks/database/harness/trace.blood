@@ -5,20 +5,20 @@ priv const MODULUS: u64 = 2_147_483_647
 // Only public business fields are serialized. The live driver obtains the
 // session cookie and anti-forgery field separately for each browser.
 @derive(Eq, std.Json)
-priv struct Action {
-    id: u64,
-    slot: u64,
-    created_s: u64 = 0,
-    race: u64 = 0,
-    actor: u64,
-    kind: str,
-    target: u64,
-    method: str = "GET",
-    path: str,
-    value: str = "",
-    form: str = "",
-    follow: str = "",
-    if_matched: str = "",
+pub struct Action {
+    pub id: u64,
+    pub slot: u64,
+    pub created_s: u64 = 0,
+    pub race: u64 = 0,
+    pub actor: u64,
+    pub kind: str,
+    pub target: u64,
+    pub method: str = "GET",
+    pub path: str,
+    pub value: str = "",
+    pub form: str = "",
+    pub follow: str = "",
+    pub if_matched: str = "",
 }
 
 // Reserve distances 1, 2, 11, 22 and 24..45 for initial records and

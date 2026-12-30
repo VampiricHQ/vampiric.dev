@@ -1,0 +1,78 @@
+namespace db_host
+
+priv fn order(a: u64, b: u64) -> std.Ordering {
+    if a < b { .Less } else if a > b { .Greater } else { .Equal }
+}
+
+// Count requests active at dispatch, including simultaneous starts and
+// excluding already completed actions. Two sorted event streams avoid a
+// quadratic scan at large offers.
+priv fn concurrency(mut rows: Vec<Observation>) -> u64 {
+    let ends = Vec.new<u64>()
+    for row in rows { ends.push(row.finished_ns) }
+    ends.sort()
+    rows.sort_by(|a: Observation, b: Observation| -> std.Ordering { order(a.dispatched_ns, b.dispatched_ns) })
+    let peak = 0u64
+    let begun = 0u64
+    let ended = 0u64
+    for i in 0..rows.len() {
+        let at = rows[i].dispatched_ns
+        while begun < rows.len() && rows[begun].dispatched_ns <= at { begun += 1 }
+        while ended < ends.len() && ends[ended] <= at { ended += 1 }
+        rows[i].active = begun - ended
+        peak = std.num.max(peak, begun - ended)
+    }
+    rows.sort_by(|a: Observation, b: Observation| -> std.Ordering { order(a.id, b.id) })
+    peak
+}
+
+priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: u64, move rows: Vec<Observation>) -> Report
+    fails { std.sys.IoError } {
+    let n = c.offered
+    require(n > 0 && rows.len() == n && n == work.actions.len(), "missing actions")?
+    for row in rows { require(row.finished_ns > row.dispatched_ns, "nonpositive request duration")? }
+    let out = Report {
+        trace: if c.exercise { "v3-exercise" } else { "v3" }, window_ns: span, fixture: c.size.clone(),
+        round: c.round, offered: n, monitor_checks: polls, valid: true, state_checked: false, observations: [],
+        fixture_sha256: work.fixture_sha256.clone(), trace_sha256: work.trace_sha256.clone(),
+        warmup_sha256: work.warmup_sha256.clone(), max_active: concurrency(mut rows),
+    }
+    let times = Vec.new<u64>()
+    for i in 0..n {
+        let row = rows[i]
+        let action = work.actions[i]
+        require(row.id == i + 1 && row.id == action.id && row.kind == action.kind &&
+            row.retries <= 1 && (row.retries == 0 || action.method == "GET" || row.redirected) &&
+            row.due_ns == action.slot * span / n && row.dispatched_ns >= row.due_ns, "inconsistent action")?
+        let elapsed = row.finished_ns - row.due_ns
+        times.push(elapsed)
+        let timeout = elapsed >= 2_000_000_000
+        if timeout { out.timeouts += 1 }
+        out.max_lag_ns = std.num.max(out.max_lag_ns, row.dispatched_ns - row.due_ns)
+        out.db_calls += row.db_calls
+        out.db_ns += row.db_ns
+        out.retries += row.retries
+        if !row.timing_complete || row.db_calls == 0 { out.missing_timings += 1 }
+        if row.matched && action.if_matched.is_empty() { out.valid = false }
+        if action.race != 0 && action.id != action.race {
+            require(i > 0 && rows[i - 1].id == action.race && rows[i - 1].due_ns == row.due_ns, "incomplete race")?
+            let other = rows[i - 1]
+            if row.dispatched_ns >= other.finished_ns || other.dispatched_ns >= row.finished_ns {
+                out.missed_races += 1
+                out.valid = false
+            }
+            if action.kind == "decision" && row.matched == other.matched { out.valid = false }
+        }
+        let ok = row.successful && !timeout && row.status == 200
+        if ok { out.successes += 1 } else { out.errors += 1 }
+        rows[i].successful = ok
+    }
+    times.sort()
+    out.p50_ns = times[(n * 50 - 1) / 100]
+    out.p95_ns = times[(n * 95 - 1) / 100]
+    out.p99_ns = times[(n * 99 - 1) / 100]
+    out.generator_overloaded = out.max_lag_ns > 10_000_000
+    if out.generator_overloaded || out.missing_timings > 0 || out.errors > 0 { out.valid = false }
+    out.observations = move rows
+    move out
+}

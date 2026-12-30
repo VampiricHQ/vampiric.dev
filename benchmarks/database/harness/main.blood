@@ -1,6 +1,6 @@
 namespace database_benchmark
 
-priv const PROTOCOL_SHA256: str = "342c339162516ce79d975db114ee4a36d046c35da793ac7507e421a1be57219c"
+pub const PROTOCOL_SHA256: str = "342c339162516ce79d975db114ee4a36d046c35da793ac7507e421a1be57219c"
 
 priv fn digest(text: str) -> str {
     std.enc.hex_32(std.crypto.sha256(text))

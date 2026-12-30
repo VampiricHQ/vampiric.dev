@@ -4,6 +4,8 @@ priv struct Reply {
     status: u16,
     cookie: str = "",
     location: str = "",
+    calls: Option<u64> = .None,
+    db_ns: Option<u64> = .None,
     body: str,
 }
 
@@ -59,7 +61,14 @@ priv fn exchange(port: u16, path: str, cookie: str, fields: str, deadline: u64 =
             require(cookie.is_empty() && path == "/" && reply.cookie.is_empty(), "replaced session")?
             reply.cookie = value.split(";")[0].clone()
         } else if parts.before.eq_ignore_ascii_case("location") {
+            require(reply.location.is_empty() && !value.is_empty(), "ambiguous redirect")?
             reply.location = value.clone()
+        } else if parts.before.eq_ignore_ascii_case("x-bench-calls") {
+            require(reply.calls is .None, "duplicate database calls")?
+            reply.calls = .Some(number(value)?)
+        } else if parts.before.eq_ignore_ascii_case("x-bench-ns") {
+            require(reply.db_ns is .None, "duplicate database duration")?
+            reply.db_ns = .Some(number(value)?)
         } else if parts.before.eq_ignore_ascii_case("content-length") {
             require(number(value)? == reply.body.len(), "incomplete HTTP response")?
         } else if parts.before.eq_ignore_ascii_case("transfer-encoding") {
