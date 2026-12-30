@@ -13,9 +13,11 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
 MARKS = {
+    'vampiric-cli': 'vamp cli terminal command line toolkit fangs agent north star transparent mark',
+    'vampiric-cli-icon': 'vamp cli terminal command line prompt toolkit app icon night tile',
     'hemocortex': 'brand logo blood drop database relational sql storage transparent mark',
     'hemocortex-icon': 'brand logo blood drop database relational sql storage app icon night tile',
     'vampiric-tech': 'brand logo voxel north star blood drop wings transparent mark',

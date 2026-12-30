@@ -73,6 +73,8 @@ Run `python3 tools/art.py` from the repository root with Python 3, `rsvg-convert
 
 The 180 originals include 28 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
+The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. The star glints in the motion versions.
+
 The [Vampiric Tech mark](library/marks/vampiric-tech.svg) pairs the wings with a North Star. Choose `vampiric-tech` for a transparent background or `vampiric-tech-icon` for the Night tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
 
 The [Hemocortex mark](library/marks/hemocortex.svg) uses a pink drop around a lilac database. Choose `hemocortex` for a transparent background or `hemocortex-icon` for the Night tile. Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.

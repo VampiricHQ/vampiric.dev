@@ -42,3 +42,5 @@ Tabler Icons (tabler- prefix) and Material Design Icons (mdi- prefix).
 The latter two datasets were imported from @tabler/icons 3.64.0 and
 @mdi/svg 7.4.47 with tools/import_icons.py. Names referring to companies
 and products identify the corresponding brands.
+
+Use `vi-vampiric-cli` for the Vamp CLI terminal face or `vi-vampiric-cli-icon` for its app tile. Add `vi-motion` to light up the North Star.

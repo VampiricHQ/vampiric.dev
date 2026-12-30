@@ -3,6 +3,7 @@
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
 The complete website is a Vampiric static application. The build uses Blood 0.0.24 and the `vamp` CLI. It works offline with the included assets. From this checkout beside [vampiric-web](https://github.com/VampiricHQ/web), run
+Run `git -C ../vampiric-web submodule update --init --recursive` before building the CLI.
 
 ```sh
 (cd ../vampiric-web/framework && mkdir -p tmp/bin && blood build vamp.main -o tmp/bin/vamp)

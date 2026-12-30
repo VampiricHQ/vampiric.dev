@@ -1,6 +1,7 @@
 # vampiric.dev
 
-Website, offline demo and benchmark experiments for [Vampiric](https://github.com/VampiricHQ/web). The framework and the `vamp` CLI live in that repository.
+[![Vamp CLI](brand/library/marks/vampiric-cli.svg)](https://github.com/VampiricHQ/cli) [Vamp CLI](https://github.com/VampiricHQ/cli) is the ecosystem toolkit. [Download the latest release](https://github.com/VampiricHQ/cli/releases/latest).
+Website, offline demo and benchmark experiments for [Vampiric](https://github.com/VampiricHQ/web). The framework pins the separate CLI as a Git submodule.
 
 - [Browse and install Vampiric Icons](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/) or [review the roadmap](https://vampiric-web.voxel-north-technologies-inc.workers.dev/roadmap/).
 - [Explore the benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).

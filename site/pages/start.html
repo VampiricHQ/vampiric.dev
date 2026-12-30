@@ -2,14 +2,15 @@
 <a class="button primary" href="/demo/">@icon(play) Try the browser demo</a>
 <p>Choose <strong>Publish locally</strong>, then <strong>Return to draft</strong>. The post disappears from the list. Even someone with the direct link should see “Post not found”. Everything stays in this tab.</p>
 <h2 id="install">Get Vampiric</h2>
-<p>On Linux x86-64 you can download the <a href="@repo/releases/latest">latest CLI archive</a>. Check the archive’s SHA-256 against the digest on GitHub, extract it into a new writable directory and add its <code>bin</code> folder to your <code>PATH</code>. Keep the extracted libraries beside <code>bin</code>. Run <code>vamp --version</code> to check the installation and <a href="/docs/conventions/#update"><code>vamp update</code></a> for future releases.</p>
+<p><img src="/assets/still/vampiric-cli.svg" width="42" height="42" alt=""> <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a> is the toolkit for the Vampiric ecosystem. Create Web apps today. Run <code>vamp blood</code> or <code>vamp cloud</code> to explore upcoming compiler management and hosting commands.</p>
+<p>On Linux x86-64 you can download the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest CLI archive</a>. Check the archive’s SHA-256 against the digest on GitHub, extract it into a new writable directory and add its <code>bin</code> folder to your <code>PATH</code>. Keep the extracted libraries beside <code>bin</code>. Run <code>vamp --version</code> to check the installation and <a href="/docs/conventions/#update"><code>vamp update</code></a> for future releases.</p>
 <p>Creating apps requires <a href="@blood">Blood 0.0.24</a> and Clang 16 or newer. To follow the examples below, get the source as well.</p>
 <h3>Run the examples from source</h3>
 <p>You’ll also need Git for the examples. We tested these commands on Linux x86-64. Use fictional data while the framework is experimental.</p>
 <p>Open a terminal in a folder where you keep projects. Check your tools, then download the framework once.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">blood --version
 clang --version
-git clone https://github.com/VampiricHQ/web.git vampiric-web
+git clone --recurse-submodules https://github.com/VampiricHQ/web.git vampiric-web
 cd vampiric-web</code></pre></div>
 <p>From the <code>vampiric-web</code> folder, you can <a href="/docs/journal/#server">run the sample blog</a>, <a href="/docs/conventions/#create">create your own app</a> or try the small test below.</p>
 <h2>Test what a reader can see</h2>
