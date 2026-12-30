@@ -12,7 +12,7 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Run a local example](https://hemocortex.com/) using [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) or [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally). Each README walks through setup on your own machine.
 
-- [Check the three app revisions used by the local walkthroughs](results/qualification-v1/). All 18 browser journeys and all 18 process-crash checks passed with the same source revisions. Each app also passed a second-worker check. The archive contains the inputs for a future study and no timed trials.
+- [Check the three app revisions used by the local walkthroughs](results/qualification-v2/). All 18 browser journeys and all 18 process-crash checks passed after the change to reader snapshots. Each app also passed a second-worker check. Compare the [previous check](results/qualification-v1/) to see the earlier builds. Neither archive contains scored trials.
 
 - [Replay the Nightwire vote comparison](results/votes-v1/). The indexed score update made vote p95 1.92–1.94× faster embedded and 1.02–1.44× faster on the server in eight repeat runs. Simultaneous server votes were slower on average. The archive includes the first eight attempts and both exclusions.
 

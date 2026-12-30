@@ -4,18 +4,25 @@ namespace db_host
 // to replay. Opening the campaign checks the sealed reference and recovery
 // archives, regenerates the input digests and reconstructs the first ticket.
 @timeout(ms: 120_000)
-test "B04 the public applications passed both preflights before the first reservation" {
+test "B04 both sets of public applications passed both preflights before the first reservation" {
     provide { std.sys.SystemFs, std.sys.SystemEnv } {
-        let dir = "../results/qualification-v1"
-        assert hash_bytes(exact_text("$dir/pins.json")?) == "68c4bb94e60dc66090b63b250f14f4631df74e310d8a984c286d6181cec68842"
-        let run = open_campaign(dir, hash_bytes(""))?
-        assert run.reference_verified && run.builds.len() == 18
-        assert run.state.pins.candidate_revision == "4e07c238b1190094b04fd7dcc5ac42a7da5bd6d0"
-        assert run.state.pins.driver_revision == "7ca7eca84d4638e4ef896ce79d00de56a1308209"
-        assert !run.state.finished && run.state.receipts.is_empty() && run.state.schedule.is_empty()
-        let next = run.state.next ?? fail std.sys.io(.Invalid, "missing first pilot")
-        assert next.kind == "pilot" && next.sequence == 1 && next.offered == 600
-        assert next.app == "nightwire" && next.provider == "hemocortex-embedded" && next.profile == "micro"
-        assert (try verify_receipts(dir, run)) is .Err(e) && e.path == "unfinished campaign"
+        for (archive, pins, engine, driver) in [
+            ("qualification-v1", "68c4bb94e60dc66090b63b250f14f4631df74e310d8a984c286d6181cec68842",
+             "4e07c238b1190094b04fd7dcc5ac42a7da5bd6d0", "7ca7eca84d4638e4ef896ce79d00de56a1308209"),
+            ("qualification-v2", "e0f11f1d4a6f2cdc36dcfb3ad2cbbda54c30691eb14102351a3e61cc901d61f8",
+             "bc7a0a4cf82acad02de6f2f0d74998df6f2be4f8", "f92a06bced93928e293df07f086091dd5f7506e3"),
+        ] {
+            let dir = "../results/$archive"
+            assert hash_bytes(exact_text("$dir/pins.json")?) == pins
+            let run = open_campaign(dir, hash_bytes(""))?
+            assert run.reference_verified && run.builds.len() == 18
+            assert run.state.pins.candidate_revision == engine
+            assert run.state.pins.driver_revision == driver
+            assert !run.state.finished && run.state.receipts.is_empty() && run.state.schedule.is_empty()
+            let next = run.state.next ?? fail std.sys.io(.Invalid, "missing first pilot")
+            assert next.kind == "pilot" && next.sequence == 1 && next.offered == 600
+            assert next.app == "nightwire" && next.provider == "hemocortex-embedded" && next.profile == "micro"
+            assert (try verify_receipts(dir, run)) is .Err(e) && e.path == "unfinished campaign"
+        }
     }
 }
