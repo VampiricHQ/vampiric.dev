@@ -1,6 +1,6 @@
 # MongoDB document preflight
 
-This Blood 0.0.24 workspace checks the MongoDB connector prerequisites for [A06](https://github.com/maplepreneur/hemocortex/blob/main/roadmap/05-applications.md). The [native test](preflight_tests.blood) drives the database directly with fictional records from [F03](https://github.com/maplepreneur/hemocortex/blob/main/spec/workloads.md). It collects no timing results.
+This Blood 0.0.24 workspace checks the MongoDB connector prerequisites for [A06](https://github.com/VampiricHQ/hemocortex/blob/main/roadmap/05-applications.md). The [native test](preflight_tests.blood) drives the database directly with fictional records from [F03](https://github.com/VampiricHQ/hemocortex/blob/main/spec/workloads.md). It collects no timing results.
 
 ## Reproduce the checks
 
@@ -65,6 +65,6 @@ Call `vamp_mongodb.initialize()` once inside the native provider before starting
 - `Session.update_one` combines the exact ID with an application-defined guard and runs a native update or pipeline. A false guard is a successful no-op. Read the resulting state to verify the effect. Keep every filter and mutation shape under application control.
 - A failed operation prevents a partial commit. `Session.rollback()` aborts explicitly, and leaving a transaction uncommitted aborts it automatically. Both paths return the client. A failed native commit reports `.UnknownCommit`. Reconcile authoritative state before deciding whether to retry.
 
-[The vendored connector](vendor/vamp_mongodb/) is a local development snapshot based on [vamp_mongodb at c801b33](https://github.com/maplepreneur/vamp_mongodb/tree/c801b33f83976750aae8f481f3aa3d0230aac064), under the [original license](vendor/vamp_mongodb/LICENSE). That published revision provides exact-ID methods. The snapshot adds ordered queries, indexes, guarded native updates, a bounded pool and multi-document transactions. Replace the snapshot with a pinned published dependency once the connector ships these APIs.
+[The vendored connector](vendor/vamp_mongodb/) is a local development snapshot based on [vamp_mongodb at c801b33](https://github.com/VampiricHQ/vamp_mongodb/tree/c801b33f83976750aae8f481f3aa3d0230aac064), under the [original license](vendor/vamp_mongodb/LICENSE). That published revision provides exact-ID methods. The snapshot adds ordered queries, indexes, guarded native updates, a bounded pool and multi-document transactions. Replace the snapshot with a pinned published dependency once the connector ships these APIs.
 
 Only the connector has native symbols in the probe workspace. The separate replica launcher has a small FFI allowlist for initiating its own test replica. The driver can access the network and system configuration outside Blood's capability checks.

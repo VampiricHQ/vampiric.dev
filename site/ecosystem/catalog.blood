@@ -53,7 +53,7 @@ priv fn valid_tag(version: str) -> bool {
 priv fn issue(item: Extension) -> str {
     if !valid_name(item.name) { return "Use a short name like events or public_events." }
     if !valid_owner(item.owner) { return "Use a GitHub owner name." }
-    if item.cli && item.owner != "maplepreneur" { return "Community packages install through Blood. Omit the cli field." }
+    if item.cli && item.owner != "VampiricHQ" { return "Community packages install through Blood. Omit the cli field." }
     if !valid_tag(item.version) { return "Use a release tag like v0.0.1." }
     if !categories().contains(item.category) { return "Choose Access, Data, Integrations or Publishing." }
     if item.title.trim().is_empty() || item.summary.trim().is_empty() || item.use_case.trim().is_empty() ||

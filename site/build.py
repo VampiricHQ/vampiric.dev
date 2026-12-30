@@ -12,7 +12,7 @@ import library
 from bench_data import build_bench_sections, load_data, grouped
 root = site.parent
 out = root / '_site'
-repo = 'https://github.com/maplepreneur/vampiric-web'
+repo = 'https://github.com/VampiricHQ/web'
 release = 'https://github.com/anomalyco/blood/releases/tag/v0.0.24'
 pages = [
     ('', 'Getting started', 'Run the three tests with Blood 0.0.24 and check that a draft stays private.'),
@@ -123,7 +123,7 @@ for i,(slug,title,description) in enumerate(pages):
         links+=f'<a href="/docs/{s+"/" if s else ""}"{active}>{l}</a>'
     content=fill((site/'pages'/((slug or 'start')+'.html')).read_text())
     nxt,name,_=pages[(i+1)%len(pages)]
-    main=f"""<div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">{links}</nav><a class="source" href="https://github.com/maplepreneur/vampiric.dev/tree/main/site/pages">Edit on GitHub {icon('external')}</a></aside>
+    main=f"""<div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">{links}</nav><a class="source" href="https://github.com/VampiricHQ/vampiric.dev/tree/main/site/pages">Edit on GitHub {icon('external')}</a></aside>
 <article><div class="status">Experimental release</div><h1>{title}</h1>{content}
 <a class="next" href="/docs/{nxt+"/" if nxt else ""}">{name} {icon('arrow')}</a></article></div>"""
     write('docs/'+(slug+'/' if slug else '')+'index.html',page(title+' · Vampiric docs',description,main,'Docs'))

@@ -1,6 +1,6 @@
 // Keep the offline snapshot intact until both repositories have responded.
 async function feed(repo) {
-  const url = `https://raw.githubusercontent.com/maplepreneur/${repo}/leaderboard/leaderboard.json`
+  const url = `https://raw.githubusercontent.com/VampiricHQ/${repo}/leaderboard/leaderboard.json`
   const response = await fetch(url, { credentials: 'omit' })
   if (!response.ok) throw new Error(`Missing leaderboard for ${repo}`)
   return response.json()
@@ -84,6 +84,6 @@ function updateCredits(feeds) {
   saved.replaceWith(next)
 }
 
-Promise.all(['vampiric.dev', 'vampiric-web'].map(feed))
+Promise.all(['vampiric.dev', 'web'].map(feed))
   .then(updateCredits)
   .catch(error => console.warn('Using saved team credits', error))

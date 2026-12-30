@@ -4,7 +4,7 @@
 
 ## First local run
 
-The immutable corpus is the `framework/` directory from [e6a569a](https://github.com/maplepreneur/vampiric-web/tree/e6a569a239db54937b9ba6fe8bd1c27826d18ab2/framework), with 60 Blood files. The commands ran against an exported copy on Linux x86-64, Ryzen AI 9 HX 370. Each timed sample includes starting the process and draining stdout. Six warmups and 40 measured runs per tool and query used balanced ordering. Exit codes and sorted output digests matched for every measured tool.
+The immutable corpus is the `framework/` directory from [e6a569a](https://github.com/VampiricHQ/web/tree/e6a569a239db54937b9ba6fe8bd1c27826d18ab2/framework), with 60 Blood files. The commands ran against an exported copy on Linux x86-64, Ryzen AI 9 HX 370. Each timed sample includes starting the process and draining stdout. Six warmups and 40 measured runs per tool and query used balanced ordering. Exit codes and sorted output digests matched for every measured tool.
 
 | Search | Output | GNU grep 3.12-modified | bgrep 0.1.9 | bgrep 0.1.9 with `-j1` | JetBrains |
 | --- | --- | --- | --- | --- | --- |

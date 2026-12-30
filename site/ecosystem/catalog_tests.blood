@@ -35,7 +35,7 @@ test "the Hemocortex package guide grants both dependencies before installation"
             if item.name == "hemocortex" { break item.clone() }
         } else { fail std.sys.io(.Invalid, "missing Hemocortex guide") }
         let page = guide(adapter, items)
-        let command = "blood pkg add github:maplepreneur/vamp_hemocortex@v0.0.1 --caps Clock,Fs,Net"
+        let command = "blood pkg add github:VampiricHQ/vamp_hemocortex@v0.0.1 --caps Clock,Fs,Net"
         assert page.count(command) == 1
         let before = page.split(command)[0]
         assert before.contains("workspace.blood")
@@ -110,7 +110,7 @@ test "the CLI recipe needs explicit review and cannot be enabled by a third-part
     let item = sample()
     item.cli = true
     assert !validate([item.clone()]).is_empty()
-    item.owner = "maplepreneur"
+    item.owner = "VampiricHQ"
     item.cli = false
     assert validate([item.clone()]).is_empty()
     assert !guide(item, [item.clone()]).contains("vamp add events")
@@ -180,7 +180,7 @@ test "standalone layout publishes the directory and guides without a homepage or
 test "the LLM guide shows the hosted service and a provider switch only for the CLI starter" {
     let item = sample()
     item.name = "llm"
-    item.owner = "maplepreneur"
+    item.owner = "VampiricHQ"
     item.cli = true
     let page = guide(item, [item.clone()])
     assert page.contains("Draft a support reply")

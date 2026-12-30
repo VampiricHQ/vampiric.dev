@@ -7,7 +7,7 @@ Package {
     deps: [
         Dep { name: "sql", source: .Blood, caps: [.Clock] },
         Dep { name: "vamp_mysql", source: .Git {
-            url: "https://github.com/maplepreneur/vamp_mysql.git",
+            url: "https://github.com/VampiricHQ/vamp_mysql.git",
             tag: "v0.0.1"
         }, caps: [.Clock], allow_ffi: true }
     ]

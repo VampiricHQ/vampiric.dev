@@ -2,7 +2,7 @@
 
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
-The complete website is a Vampiric static application. The build uses Blood 0.0.24 and the `vamp` CLI. It works offline with the included assets. From this checkout beside [vampiric-web](https://github.com/maplepreneur/vampiric-web), run
+The complete website is a Vampiric static application. The build uses Blood 0.0.24 and the `vamp` CLI. It works offline with the included assets. From this checkout beside [vampiric-web](https://github.com/VampiricHQ/web), run
 
 ```sh
 (cd ../vampiric-web/framework && mkdir -p tmp/bin && blood build vamp.main -o tmp/bin/vamp)
@@ -24,7 +24,7 @@ The dated benchmark sections in [the report](../benchmarks/http/report/sections.
 
 ## Code examples
 
-For Blood examples, put HTML-escaped source inside `<code data-lang="blood">…</code>`. Use the same marker for an inline expression or wrap it in `<pre>` for a full listing. The final Blood build adds [Blood Highlight](https://github.com/maplepreneur/blood_highlight) spans to the static HTML, so colours work with JavaScript disabled. Rebuild the site after changing the highlighter. The site ships a [vendored copy](ecosystem/vendor/) for offline builds.
+For Blood examples, put HTML-escaped source inside `<code data-lang="blood">…</code>`. Use the same marker for an inline expression or wrap it in `<pre>` for a full listing. The final Blood build adds [Blood Highlight](https://github.com/VampiricHQ/blood_highlight) spans to the static HTML, so colours work with JavaScript disabled. Rebuild the site after changing the highlighter. The site ships a [vendored copy](ecosystem/vendor/) for offline builds.
 
 Use `data-lang="shell"`, `html`, `js`, `css`, or `output` for the other examples. These use the browser highlighter, including the live icon picker. Set `data-lang="text"` for prose. Copy buttons read the original text.
 

@@ -1,6 +1,6 @@
 namespace ecosystem
 
-priv const FRAMEWORK: str = "https://github.com/maplepreneur/vampiric-web"
+priv const FRAMEWORK: str = "https://github.com/VampiricHQ/web"
 priv const BLOOD_RELEASE: str = "https://github.com/anomalyco/blood/releases/tag/v0.0.24"
 priv const HIGHLIGHT: str = r#"<link rel="stylesheet" href="/assets/highlight.css">
 <script defer src="/assets/highlight.js"></script>"#

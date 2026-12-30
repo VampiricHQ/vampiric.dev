@@ -12,7 +12,7 @@ Lock {
     }
     LockedDep {
       name: "vamp_mysql"
-      url: "https://github.com/maplepreneur/vamp_mysql.git"
+      url: "https://github.com/VampiricHQ/vamp_mysql.git"
       version: "0.0.1"
       ref: "refs/tags/v0.0.1"
       commit: "21ba1cbdbaff4da50e154e3066e49b9f5c3e82cf"

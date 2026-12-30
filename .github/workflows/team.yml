@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   count:
-    if: github.repository_owner == 'maplepreneur' && github.ref == 'refs/heads/main'
+    if: github.repository_owner == 'VampiricHQ' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,7 +24,7 @@ jobs:
           path: source
       - uses: actions/checkout@v4
         with:
-          repository: maplepreneur/vampiric.dev
+          repository: VampiricHQ/vampiric.dev
           ref: main
           persist-credentials: false
           path: website

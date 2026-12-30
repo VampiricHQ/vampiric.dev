@@ -13,7 +13,7 @@ test "home and benchmarks point to the database plan and preserve the HTTP secti
             assert report.contains("id=\"$section\"")
         }
         for repo in ["hemocortex", "vamp_hemocortex"] {
-            assert plan.contains("href=\"https://github.com/maplepreneur/$repo\"")
+            assert plan.contains("href=\"https://github.com/VampiricHQ/$repo\"")
         }
         assert plan.contains("href=\"/benchmarks/#performance\"")
         assert !plan.contains("vamp add hemocortex")
@@ -32,7 +32,7 @@ test "each example has one walkthrough, a source link and a route back to the st
             assert plan.contains("href=\"/examples/#$app\"")
             assert examples.count("id=\"$app\"") == 1
             assert examples.contains("href=\"#$app\"")
-            assert examples.contains("href=\"https://github.com/maplepreneur/$app\"")
+            assert examples.contains("href=\"https://github.com/VampiricHQ/$app\"")
         }
     }
 }
@@ -49,8 +49,8 @@ test "each local app has complete commands for both Hemocortex modes, SQLite, Po
             assert section.contains("mkdir -p tmp\nblood build $app.main -o tmp/$app")
             assert section.contains("http://127.0.0.1:$port/")
             assert section.contains("blood build demo_db.main -o tmp/demo_db\ntmp/demo_db tmp/remote.hcx 4949")
-            assert section.contains("https://github.com/maplepreneur/$app/blob/main/POSTGRES.md")
-            assert section.contains("https://github.com/maplepreneur/$app/blob/main/MYSQL.md")
+            assert section.contains("https://github.com/VampiricHQ/$app/blob/main/POSTGRES.md")
+            assert section.contains("https://github.com/VampiricHQ/$app/blob/main/MYSQL.md")
             assert section.contains("tmp/compare db prepare --database mysql:tmp/mysql.json")
             assert section.contains("tmp/compare server --database mysql:tmp/mysql.json --port $port --workers 1")
             for target in ["tmp/demo.hcx", "tmp/demo.sqlite3", "hc://127.0.0.1:4949", "pg:tmp/pg-local.json"] {
@@ -77,7 +77,7 @@ test "database pages separate exploratory measurements from the future full app 
         assert plan.contains("1.62× faster embedded") && plan.contains("1.74× faster on the server")
         assert plan.count("Lower is faster") == 3 && plan.contains("separate CPU core")
         assert plan.contains("SurrealDB") && plan.contains("672 simulated recoveries")
-        assert plan.contains("https://github.com/maplepreneur/hemocortex/blob/main/spec/integration.md")
+        assert plan.contains("https://github.com/VampiricHQ/hemocortex/blob/main/spec/integration.md")
         assert plan.contains("18 local browser and restart checks") && plan.contains("bench/journeys")
         assert plan.contains("exactly one match") && plan.contains("keyboard and touch")
         assert plan.contains("96.5%") && plan.contains("8 of 32 paired rounds")

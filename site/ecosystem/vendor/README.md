@@ -1,6 +1,6 @@
 # Blood Highlight
 
-The site uses [Blood Highlight v0.0.1](https://github.com/maplepreneur/blood_highlight/tree/v0.0.1)
+The site uses [Blood Highlight v0.0.1](https://github.com/VampiricHQ/blood_highlight/tree/v0.0.1)
 as a local workspace member. The package has no capabilities. This keeps a
 fresh site checkout buildable offline with Blood 0.0.24.
 

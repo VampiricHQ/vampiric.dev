@@ -72,7 +72,7 @@
     <div class="blab-method-card"><h3>Same CPU budget</h3><p>Servers pinned with <code>taskset</code> to logical CPUs <code>0-3,12-15</code> (4 fast physical cores + SMT). <code>oha</code> runs on <code>4-11,16-23</code>. Harness cgroup CPU weight 5000 (default 100).</p></div>
     <div class="blab-method-card"><h3>What the numbers exclude</h3><p>Exploratory shared-host run (load averaged 46.0, peaked 62.1). No database, auth, assets, cookies, TLS or WAN latency. Express and Go send constant bodies; Axum and Vampiric encode typed JSON per request; Phoenix and Rails render templates. Not a database or language ranking.</p></div>
   </div>
-  <p class="blab-links"><a href="/benchmarks/results/summary.csv">Summary CSV</a> · <a href="/benchmarks/results/latest.json">Run data (JSON)</a> · <a href="/benchmarks/report/">Full report</a> · <a href="/assets/http-samples-2026-12-27.zip">Raw samples (ZIP)</a> · <a href="https://github.com/maplepreneur/vampiric.dev/tree/main/benchmarks/http">Benchmark source on GitHub</a></p>
+  <p class="blab-links"><a href="/benchmarks/results/summary.csv">Summary CSV</a> · <a href="/benchmarks/results/latest.json">Run data (JSON)</a> · <a href="/benchmarks/report/">Full report</a> · <a href="/assets/http-samples-2026-12-27.zip">Raw samples (ZIP)</a> · <a href="https://github.com/VampiricHQ/vampiric.dev/tree/main/benchmarks/http">Benchmark source on GitHub</a></p>
 </section>
   <aside class="blab-panel" aria-label="Benchmark correction">
     <h2>December 27 rerun</h2>
@@ -93,7 +93,7 @@
         <div class="blab-ai-card"><span class="blab-ai-tag">Usage</span><h3>Tokens across attempts</h3><p>Input, output and cached tokens summed over every retry. Missing usage is recorded as unknown, never inferred from byte length.</p></div>
         <div class="blab-ai-card"><span class="blab-ai-tag">Four fixed conditions</span><h3>Does guidance help?</h3><p>Try each task with no extra guidance, a coding skill, access to documentation and both together. Keep simulated runs out of the rankings.</p></div>
       </div>
-      <p class="blab-links"><a class="text-link" href="https://github.com/maplepreneur/vampiric-web/blob/main/roadmap/10-proof.md#t04-give-visitors-a-reproducible-agent-walkthrough">Read the agent walkthrough plan <svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a> · <a href="https://github.com/maplepreneur/vampiric-web/blob/main/bench/agents/README.md">Scoring rules</a> · <a href="https://github.com/maplepreneur/vampiric-web/blob/main/bench/report/README.md">Replay a run</a></p>
+      <p class="blab-links"><a class="text-link" href="https://github.com/VampiricHQ/web/blob/main/roadmap/10-proof.md#t04-give-visitors-a-reproducible-agent-walkthrough">Read the agent walkthrough plan <svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a> · <a href="https://github.com/VampiricHQ/web/blob/main/bench/agents/README.md">Scoring rules</a> · <a href="https://github.com/VampiricHQ/web/blob/main/bench/report/README.md">Replay a run</a></p>
     </div>
   </section>
   <section id="maintenance" class="blab-section" aria-labelledby="blab-maint-title">
@@ -102,7 +102,7 @@
         <div class="eyebrow">Changing an existing app</div>
         <h2 id="blab-maint-title">Can a new maintainer schedule a post?</h2>
         <p>We gave a maintainer the sample blog and a request to publish posts at noon UTC. They had no access to the original conversation. They changed one function, then checked the post list and the direct link a second before noon, at noon and a second later. When we introduced a one-second delay, a test caught it.</p>
-        <p class="blab-links"><a class="text-link" href="https://github.com/maplepreneur/vampiric-web/blob/main/roadmap/10-proof.md#t02-show-that-another-maintainer-can-extend-the-rule">Read the maintenance test <svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a> · <a href="https://github.com/maplepreneur/vampiric-web/blob/main/roadmap/CONVENTIONS.md">App conventions</a></p>
+        <p class="blab-links"><a class="text-link" href="https://github.com/VampiricHQ/web/blob/main/roadmap/10-proof.md#t02-show-that-another-maintainer-can-extend-the-rule">Read the maintenance test <svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></a> · <a href="https://github.com/VampiricHQ/web/blob/main/roadmap/CONVENTIONS.md">App conventions</a></p>
       </div>
       <div class="blab-maint-stats" aria-label="Noon handoff results">
         <div><strong>7m 44s</strong><span>brief to finished change</span></div>

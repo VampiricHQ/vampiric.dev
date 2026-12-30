@@ -1,6 +1,6 @@
 # vampiric.dev
 
-Website, offline demo and benchmark experiments for [Vampiric](https://github.com/maplepreneur/vampiric-web). The framework and the `vamp` CLI live in that repository.
+Website, offline demo and benchmark experiments for [Vampiric](https://github.com/VampiricHQ/web). The framework and the `vamp` CLI live in that repository.
 
 - [Browse and install Vampiric Icons](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/) or [review the roadmap](https://vampiric-web.voxel-north-technologies-inc.workers.dev/roadmap/).
 - [Explore the benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).
@@ -24,4 +24,4 @@ blood run -- --dispatch --verify
 
 ## Source
 
-The initial import includes the December 27 six-reactor rerun. Earlier history is in [vampiric-web at 2cc704e](https://github.com/maplepreneur/vampiric-web/tree/2cc704e). The site uses copies of the Blood example sources and language comparison so a standalone checkout builds offline. Refresh those inputs from the framework when they change.
+The initial import includes the December 27 six-reactor rerun. Earlier history is in [vampiric-web at 2cc704e](https://github.com/VampiricHQ/web/tree/2cc704e). The site uses copies of the Blood example sources and language comparison so a standalone checkout builds offline. Refresh those inputs from the framework when they change.

@@ -4,7 +4,7 @@
 
 [Download the two-page reference](guide.pdf) · [Edit the usage sheet](previews/usage.svg) · [CSS tokens](tokens.css)
 
-Use **Vampiric** for the framework, **Blood** for its language and `vamp` for its command-line tool. Keep the repository name `vampiric-web` in source links and terminal commands.
+Use **Vampiric** for the framework, **Blood** for its language and `vamp` for its command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
 
 ## Positioning
 

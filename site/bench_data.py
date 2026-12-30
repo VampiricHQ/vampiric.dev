@@ -391,7 +391,7 @@ def build_bench_sections(root: Path):
     <div class="blab-method-card"><h3>Same CPU budget</h3><p>Servers pinned with <code>taskset</code> to logical CPUs <code>{escape(str(cfg['server_cpus']))}</code> (4 fast physical cores + SMT). <code>oha</code> runs on <code>{escape(str(cfg['loadgen_cpus']))}</code>. Harness cgroup CPU weight {escape(str(host['cpu_weight']))} (default 100).</p></div>
     <div class="blab-method-card"><h3>What the numbers exclude</h3><p>Exploratory shared-host run (load averaged {avg_load:.1f}, peaked {peak_load:.1f}). No database, auth, assets, cookies, TLS or WAN latency. Express and Go send constant bodies; Axum and Vampiric encode typed JSON per request; Phoenix and Rails render templates. Not a database or language ranking.</p></div>
   </div>
-  <p class="blab-links"><a href="/benchmarks/results/summary.csv">Summary CSV</a> · <a href="/benchmarks/results/latest.json">Run data (JSON)</a> · <a href="/benchmarks/report/">Full report</a> · <a href="/assets/http-samples-2026-12-27.zip">Raw samples (ZIP)</a> · <a href="https://github.com/maplepreneur/vampiric.dev/tree/main/benchmarks/http">Benchmark source on GitHub</a></p>
+  <p class="blab-links"><a href="/benchmarks/results/summary.csv">Summary CSV</a> · <a href="/benchmarks/results/latest.json">Run data (JSON)</a> · <a href="/benchmarks/report/">Full report</a> · <a href="/assets/http-samples-2026-12-27.zip">Raw samples (ZIP)</a> · <a href="https://github.com/VampiricHQ/vampiric.dev/tree/main/benchmarks/http">Benchmark source on GitHub</a></p>
 </section>'''
 
     return {

@@ -25,7 +25,7 @@ The seven implementations return byte-identical bodies. Every server is timed wi
 | Path | Purpose |
 | --- | --- |
 | [harness/](harness/) | Blood package: starts each server, verifies the response contract, runs `oha`, records raw output, aggregates medians and writes the report. |
-| [apps/vampiric_bench/](apps/vampiric_bench/) | Ignored build-output directory for the Vampiric probe. Source: [framework/probes/http_bench/](https://github.com/maplepreneur/vampiric-web/blob/main/framework/probes/http_bench/main.blood). |
+| [apps/vampiric_bench/](apps/vampiric_bench/) | Ignored build-output directory for the Vampiric probe. Source: [framework/probes/http_bench/](https://github.com/VampiricHQ/web/blob/main/framework/probes/http_bench/main.blood). |
 | [apps/express_bench/](apps/express_bench/) | Express 5.3.0 app. Node cluster: 1 primary + 8 workers. |
 | [apps/phoenix_bench/](apps/phoenix_bench/) | Phoenix 1.8.19 app on Bandit 1.16.0, built as a production release. |
 | [apps/rails_bench/](apps/rails_bench/) | Rails 8.1.4.1 app, production Puma cluster: 8 workers × 4 threads. |
@@ -39,7 +39,7 @@ The seven implementations return byte-identical bodies. Every server is timed wi
 
 ## Build the seven apps
 
-Clone [vampiric-web](https://github.com/maplepreneur/vampiric-web) alongside this checkout. For the measured probe use revision `2cc704e`. Run these from the `vampiric.dev` repository root with Blood 0.0.24, Node.js 26, Elixir/OTP 29, Ruby 4.0, Rust 1.100, Go 1.27.5 and `oha` 1.17 on `PATH`.
+Clone [vampiric-web](https://github.com/VampiricHQ/web) alongside this checkout. For the measured probe use revision `2cc704e`. Run these from the `vampiric.dev` repository root with Blood 0.0.24, Node.js 26, Elixir/OTP 29, Ruby 4.0, Rust 1.100, Go 1.27.5 and `oha` 1.17 on `PATH`.
 
 ```sh
 # Vampiric (from the framework workspace; adds no dependencies)
@@ -204,7 +204,7 @@ systemd-run --user --scope \
 | Production/logging | release binary, no per-request logs | `NODE_ENV=production`, ETag and `X-Powered-By` disabled | no per-request logs, loopback HTTP, force SSL disabled | `RAILS_ENV=production`, logger to null, force SSL disabled | `cargo build --release`, no per-request logs | `next build` + `next start`, `force-dynamic` handlers, `poweredByHeader` and compression disabled | `go build -trimpath`, no per-request logs |
 | Pipeline/middleware | router + inline handlers | Express default stack | router accepts pipeline; endpoint request id, telemetry, parsers, method override, head | Rails default production stack | Axum router | Next.js production server and App Router routing | `http.ServeMux` patterns (`GET /json`, `GET /html`) |
 
-The [Vampiric probe](https://github.com/maplepreneur/vampiric-web/blob/main/framework/probes/http_bench/README.md) runs short
+The [Vampiric probe](https://github.com/VampiricHQ/web/blob/main/framework/probes/http_bench/README.md) runs short
 handlers directly on six Blood reactors sharing one loopback port. Linux
 distributes new sockets, so a keep-alive connection stays on one reactor.
 The sweep peaks at 200 clients, below even one listener's connection limit.

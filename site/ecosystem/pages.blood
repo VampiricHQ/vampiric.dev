@@ -1,7 +1,7 @@
 namespace ecosystem
 
-priv const SOURCE: str = "https://github.com/maplepreneur/vampiric.dev"
-priv const SKILL: str = "https://github.com/maplepreneur/vampiric.dev/blob/main/skills/vampiric-extension/SKILL.md"
+priv const SOURCE: str = "https://github.com/VampiricHQ/vampiric.dev"
+priv const SKILL: str = "https://github.com/VampiricHQ/vampiric.dev/blob/main/skills/vampiric-extension/SKILL.md"
 priv const ARROW: str = r#"<svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>"#
 
 priv fn escape(value: str) -> str {
@@ -32,8 +32,8 @@ priv fn draft_example(repo: str, item: Extension) -> str {
     let html = "<h2>Draft a support reply</h2><p>Add this function below the generated service in <code>app/services/vamp_llm.blood</code>. It takes the ticket text and returns a draft for the agent to review.</p>"
     html.push(example("Draft reply · Blood", code, "blood"))
     html.push("<h2>Switch providers</h2><p>The same draft function works with both built-in protocols. In the service, change the protocol, endpoint and model together, then update the server key. The package handles authentication and translates the response into the same message type.</p>")
-    html.push("<ul><li><code data-lang=\"blood\">.OpenAI</code> supports Chat Completions and compatible gateways.</li><li><code data-lang=\"blood\">.Anthropic</code> supports the Messages API.</li><li>For another JSON API, implement <a href=\"https://github.com/maplepreneur/vamp_llm/blob/${item.version}/adapter_tests.blood\">a custom adapter</a> and call <code data-lang=\"blood\">vamp_llm.chat_using</code>.</li><li>For local Ollama, use <code data-lang=\"blood\">extension_chat</code> with an injected HTTP client or call <code data-lang=\"blood\">vamp_llm.loopback_chat</code> for a trusted local daemon. Disable its cloud features to keep prompts local.</li></ul>")
-    html.push("<p>These calls return text in one response. Streaming, tool calls and images are outside this API. Try the <a href=\"https://github.com/maplepreneur/vampiric-web/blob/main/extensions/README.md#try-chat-offline\">offline test</a> or see the <a href=\"$repo#draft-a-support-reply\">standalone package example</a>.</p>")
+    html.push("<ul><li><code data-lang=\"blood\">.OpenAI</code> supports Chat Completions and compatible gateways.</li><li><code data-lang=\"blood\">.Anthropic</code> supports the Messages API.</li><li>For another JSON API, implement <a href=\"https://github.com/VampiricHQ/vamp_llm/blob/${item.version}/adapter_tests.blood\">a custom adapter</a> and call <code data-lang=\"blood\">vamp_llm.chat_using</code>.</li><li>For local Ollama, use <code data-lang=\"blood\">extension_chat</code> with an injected HTTP client or call <code data-lang=\"blood\">vamp_llm.loopback_chat</code> for a trusted local daemon. Disable its cloud features to keep prompts local.</li></ul>")
+    html.push("<p>These calls return text in one response. Streaming, tool calls and images are outside this API. Try the <a href=\"https://github.com/VampiricHQ/web/blob/main/extensions/README.md#try-chat-offline\">offline test</a> or see the <a href=\"$repo#draft-a-support-reply\">standalone package example</a>.</p>")
     html
 }
 
@@ -88,7 +88,7 @@ priv fn directory(items: Vec<Extension>) -> str {
         let id = std.text.ascii_lower_str(category)
         html.push("<section class=\"eco-group\" aria-labelledby=\"$id\"><h2 id=\"$id\">$category</h2>")
         if category == "Data" {
-            html.push(r#"<p>New apps use SQLite. For PostgreSQL, run <code data-lang="shell">vamp add postgres</code> to install Blood’s <code>sql.pg</code> driver and a connection example. <a class="text-link" href="https://github.com/maplepreneur/vampiric-web/blob/main/extensions/README.md#choose-a-database-and-object-store">Compare database options</a></p>"#)
+            html.push(r#"<p>New apps use SQLite. For PostgreSQL, run <code data-lang="shell">vamp add postgres</code> to install Blood’s <code>sql.pg</code> driver and a connection example. <a class="text-link" href="https://github.com/VampiricHQ/web/blob/main/extensions/README.md#choose-a-database-and-object-store">Compare database options</a></p>"#)
         }
         html.push("<div class=\"eco-list\">")
         for item in items {
@@ -114,10 +114,10 @@ priv fn guide(item: Extension, items: Vec<Extension>) -> str {
     else { html.push(" Requested capabilities include <code>${std.text.join(item.caps, ", ")}</code>.") }
     if item.allow_ffi {
         html.push(" Review the <strong>native FFI bindings</strong> before installation.")
-        if item.name == "auth" && item.owner == "maplepreneur" { html.push(" Install Botan 3 first.") }
+        if item.name == "auth" && item.owner == "VampiricHQ" { html.push(" Install Botan 3 first.") }
     }
     html.push("</p>")
-    if item.name == "hemocortex" && item.owner == "maplepreneur" {
+    if item.name == "hemocortex" && item.owner == "VampiricHQ" {
         html.push("<p>Before running the package command, add these entries to the existing <code>grants</code> list in <code>workspace.blood</code>. Omit any grant for a direct dependency.</p>")
         html.push(example("workspace.blood", r#"Grant { via: ["vamp_hemocortex", "hemocortex"], caps: [.Clock, .Fs] },
 Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },"#, "blood"))

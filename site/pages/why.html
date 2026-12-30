@@ -9,7 +9,7 @@
   <p>In this small <a href="@repo/blob/main/examples/effects/main.blood">working example</a>, the file <code>status.txt</code> says whether a post is public. The test checks three cases without writing to your disk. The file is missing, then it contains “draft”, then “published”.</p>
   <div class="editor"><div class="filebar">@icon(test) main.blood @copy</div><pre><code data-lang="blood">@effect</code></pre></div>
   <p><code data-lang="blood">needs</code> declares the file system. <code data-lang="blood">provide</code> gives the test its own empty one. The compiler checks that the dependency is available. The test checks that only “published” makes the function return true.</p>
-  <p class="note">For the same syntax highlighting in your own docs, use <a href="https://github.com/maplepreneur/blood_highlight">Blood Highlight</a>. It turns Blood source into HTML at build time.</p>
+  <p class="note">For the same syntax highlighting in your own docs, use <a href="https://github.com/VampiricHQ/blood_highlight">Blood Highlight</a>. It turns Blood source into HTML at build time.</p>
   <p>With <a href="/docs/#install">the source and Blood 0.0.24 installed</a>, run this from the framework repository.</p>
   <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">cd examples/effects
 blood test</code></pre></div>

@@ -31,7 +31,7 @@ blood run
 
 The directory preview appears in `../../_site/ecosystem/`. For the complete site, run `vamp build --release` from this folder and inspect `dist/`. See [build instructions](../README.md). Check the entry in `/ecosystem/` and its `/ecosystem/<name>/` page. Review the tagged repository link, the commands, narrow-screen wrapping and keyboard navigation.
 
-[Open a pull request](https://github.com/maplepreneur/vampiric.dev/compare) with the release URL, the purpose of the extension, any overlapping package you considered, a description of required access and the results of the package and site checks. Leave generated pages out of the diff. The [extension skill](../../skills/vampiric-extension/SKILL.md) gives an agent the same workflow.
+[Open a pull request](https://github.com/VampiricHQ/vampiric.dev/compare) with the release URL, the purpose of the extension, any overlapping package you considered, a description of required access and the results of the package and site checks. Leave generated pages out of the diff. The [extension skill](../../skills/vampiric-extension/SKILL.md) gives an agent the same workflow.
 
 ## Review checklist
 

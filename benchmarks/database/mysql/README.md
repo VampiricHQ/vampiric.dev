@@ -1,7 +1,7 @@
 # MySQL relational preflight
 
 This standalone Blood 0.0.24 package exercises three small SQL transactions
-through [vamp_mysql v0.0.1](https://github.com/maplepreneur/vamp_mysql/tree/v0.0.1).
+through [vamp_mysql v0.0.1](https://github.com/VampiricHQ/vamp_mysql/tree/v0.0.1).
 It does not launch the web applications or produce performance measurements.
 
 ## Offline checks

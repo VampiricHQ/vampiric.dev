@@ -2,7 +2,7 @@
 
 The [HTTP report](benchmarks/http/report/index.html) compares seven servers.
 The [local search experiment](benchmarks/search/README.md) records tool timings
-and response sizes. See the [framework evaluations](https://github.com/maplepreneur/vampiric-web/blob/main/BENCHMARKS.md) for browser and agent experiments.
+and response sizes. See the [framework evaluations](https://github.com/VampiricHQ/web/blob/main/BENCHMARKS.md) for browser and agent experiments.
 
 ## Web frameworks
 
@@ -61,11 +61,11 @@ keeps dispatch logs separate. In this rerun, all three recorded
 `results/logs/vampiric-round-*.log` files report
 `{"event":"ready","port":4101,"reactors":6,"connections_per_reactor":256}`.
 
-The [parallel server](https://github.com/maplepreneur/vampiric-web/blob/2cc704e574ef4fed363810f694fb4123a9e110fb/framework/server/README.md#parallel-listeners-for-short-requests)
+The [parallel server](https://github.com/VampiricHQ/web/blob/2cc704e574ef4fed363810f694fb4123a9e110fb/framework/server/README.md#parallel-listeners-for-short-requests)
 uses six Blood tasks to accept and handle connections on one port with
 `SO_REUSEPORT` and `io_uring`. Short requests avoid a round trip through a
 worker queue; the offload control is still available via `--dispatch`.
-This run freshly built [the probe](https://github.com/maplepreneur/vampiric-web/blob/2cc704e574ef4fed363810f694fb4123a9e110fb/framework/probes/http_bench/main.blood)
+This run freshly built [the probe](https://github.com/VampiricHQ/web/blob/2cc704e574ef4fed363810f694fb4123a9e110fb/framework/probes/http_bench/main.blood)
 with `blood build --release http_bench.main` and ran through
 `systemd-run --user --scope -p CPUWeight=5000`.
 

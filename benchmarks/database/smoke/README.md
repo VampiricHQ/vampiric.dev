@@ -6,7 +6,7 @@ These nine short journeys are exploratory. They use the apps’ built-in fiction
 
 ## Prepare the applications
 
-Use Linux x86-64 with Blood 0.0.24. Clone [Nightwire](https://github.com/maplepreneur/nightwire), [Coven](https://github.com/maplepreneur/coven) and [Fangmates](https://github.com/maplepreneur/fangmates) into separate directories. Run the matching commands from each checkout root. Use trusted local builds and leave their public asset directories in place.
+Use Linux x86-64 with Blood 0.0.24. Clone [Nightwire](https://github.com/VampiricHQ/nightwire), [Coven](https://github.com/VampiricHQ/coven) and [Fangmates](https://github.com/VampiricHQ/fangmates) into separate directories. Run the matching commands from each checkout root. Use trusted local builds and leave their public asset directories in place.
 
 **Nightwire**
 
@@ -69,4 +69,4 @@ blood run -- /work/nightwire /work/coven /work/fangmates --postgres /private/dis
 
 The additional cases rely on the apps’ explicit PostgreSQL boot path. Supplying a missing configuration or a database with applied migrations makes the corresponding case fail. The default nine cases remain self-contained.
 
-The [twelve-case verification](https://github.com/maplepreneur/hemocortex/blob/main/spec/integration.md) records the exact app revisions and independent PostgreSQL counts. Finish rebuilding both executables in all three working directories before running these checks. A checkout update can leave the previous release binary in place.
+The [twelve-case verification](https://github.com/VampiricHQ/hemocortex/blob/main/spec/integration.md) records the exact app revisions and independent PostgreSQL counts. Finish rebuilding both executables in all three working directories before running these checks. A checkout update can leave the previous release binary in place.

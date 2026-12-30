@@ -4,7 +4,7 @@ The [offline harness](harness/) generates deterministic Blood 0.0.24 inputs for 
 
 **[Protocol v3](protocol.json)** freezes the B01 workload, application routes, run order, resource limits, durability criteria and scoring rules. It supersedes draft 2, which used proposed routes and could split a simultaneous pair at the common load. A change to the workload or scoring requires a new version and a fresh comparison. Keep exploratory trials separate.
 
-Start with the [F03 reference cases](https://github.com/maplepreneur/hemocortex/blob/main/spec/workloads.md) and [outcome rules](https://github.com/maplepreneur/hemocortex/blob/main/spec/outcomes.md) on fresh three-member fixtures. These use seed 1, with all starting records at Unix second 1735689600. Check both orders of the reciprocal likes, replays, rollback and missing-reply reconciliation. Then check all 18 application and provider pairs with the larger quick fixtures below. Neither preflight contributes to scores.
+Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/blob/main/spec/workloads.md) and [outcome rules](https://github.com/VampiricHQ/hemocortex/blob/main/spec/outcomes.md) on fresh three-member fixtures. These use seed 1, with all starting records at Unix second 1735689600. Check both orders of the reciprocal likes, replays, rollback and missing-reply reconciliation. Then check all 18 application and provider pairs with the larger quick fixtures below. Neither preflight contributes to scores.
 
 ## Live checks
 
@@ -14,7 +14,7 @@ Start with the [F03 reference cases](https://github.com/maplepreneur/hemocortex/
 - The [MySQL preflight](mysql/README.md) exercises relational constraints, rollback, reconnect and interrupted migrations on MySQL 8.4.13.
 - The [MongoDB preflight](mongodb/README.md) exercises ordered reads, guarded updates and a two-client matching race. The disposable MongoDB 8.0 replica set also checks majority acknowledgement and journaling, bounded client reuse, unique indexes and multi-document rollback.
 
-The [Hemocortex functional runner](https://github.com/maplepreneur/hemocortex/tree/19c2e35ec08f5a5d766d01972a8395913bea327d/bench/journeys) exercised all 18 private app and database combinations, including the native MySQL and MongoDB builds. It also ran a three-visitor matching race on each configuration and checked three embedded worker handoffs. These local tests use fictional fixtures. The resource-controlled performance study requires its own inputs and measurements.
+The [Hemocortex functional runner](https://github.com/VampiricHQ/hemocortex/tree/19c2e35ec08f5a5d766d01972a8395913bea327d/bench/journeys) exercised all 18 private app and database combinations, including the native MySQL and MongoDB builds. It also ran a three-visitor matching race on each configuration and checked three embedded worker handoffs. These local tests use fictional fixtures. The resource-controlled performance study requires its own inputs and measurements.
 
 ## Reproduce the inputs
 
@@ -72,9 +72,9 @@ Before warming up, provision valid browser sessions for the actors sharing a sin
 
 | App and live cookie | Session field | Reads | Writes |
 | --- | --- | --- | --- |
-| [Nightwire](https://github.com/maplepreneur/nightwire/blob/main/app/controllers/stories.blood) · `nw` | `proof` | `/page/{page}` | `/stories/{story}/vote` needs only proof. `/stories/{story}/comments` takes the target root as `parent` and the reply `body`. Both follow the story. |
-| [Coven](https://github.com/maplepreneur/coven/blob/main/app/controllers/posts.blood) · `coven_session` | `token` | `/` or `/posts/{post}` as the post's author | `/friends/{recipient}` takes `action=invite`. `/posts` takes the new friends-only `body`. Both follow `/`. |
-| [Fangmates](https://github.com/maplepreneur/fangmates/blob/main/app/controllers/profiles.blood) · `fangmates` | `token` | `/` or `/matches/{other_member}` with the cyclic successor | `/decisions` takes `target` and `choice`. Follow `/` or the newly matched partner's conversation. |
+| [Nightwire](https://github.com/VampiricHQ/nightwire/blob/main/app/controllers/stories.blood) · `nw` | `proof` | `/page/{page}` | `/stories/{story}/vote` needs only proof. `/stories/{story}/comments` takes the target root as `parent` and the reply `body`. Both follow the story. |
+| [Coven](https://github.com/VampiricHQ/coven/blob/main/app/controllers/posts.blood) · `coven_session` | `token` | `/` or `/posts/{post}` as the post's author | `/friends/{recipient}` takes `action=invite`. `/posts` takes the new friends-only `body`. Both follow `/`. |
+| [Fangmates](https://github.com/VampiricHQ/fangmates/blob/main/app/controllers/profiles.blood) · `fangmates` | `token` | `/` or `/matches/{other_member}` with the cyclic successor | `/decisions` takes `target` and `choice`. Follow `/` or the newly matched partner's conversation. |
 
 | App | Actions in each shuffled block |
 | --- | --- |

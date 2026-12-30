@@ -104,8 +104,8 @@ if __name__ == "__main__":
     people = set()
     if args.feed:
         repository, checkout = args.feed
-        folder = {"maplepreneur/vampiric.dev": "site",
-                  "maplepreneur/vampiric-web": "framework"}[repository]
+        folder = {"VampiricHQ/vampiric.dev": "site",
+                  "VampiricHQ/web": "framework"}[repository]
         collect(Path(checkout), folder, daily, people, repository)
         print(json.dumps({"people": sorted(people), "daily": daily}, sort_keys=True))
         raise SystemExit
