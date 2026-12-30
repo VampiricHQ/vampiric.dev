@@ -48,7 +48,8 @@ test "each example has one walkthrough, a source link and a route back to the st
             assert plan.contains("href=\"/examples/#$app\"")
             assert examples.count("id=\"$app\"") == 1
             assert examples.contains("href=\"#$app\"")
-            assert examples.contains("href=\"https://github.com/VampiricHQ/$app\"")
+            assert examples.contains("href=\"https://github.com/VampiricHQ/$app#run-locally\"")
+            assert plan.contains("href=\"https://github.com/VampiricHQ/$app#run-locally\"")
         }
     }
 }

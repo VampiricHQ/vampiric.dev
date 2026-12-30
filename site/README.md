@@ -33,7 +33,7 @@ Use `data-lang="shell"`, `html`, `js`, `css`, or `output` for the other examples
 
 The [examples](pages/examples.html) point to source and restart tutorials. The static Worker serves the instructions. Each interactive application needs a separate native process and persistent storage. The [local HTTPS rehearsal](https://github.com/VampiricHQ/hemocortex/blob/3f64ba44f7ec7ef4b5711fb78904fe44aa90a6a2/spec/integration.md#local-https-release-rehearsal) covers all six application and database modes and links to the deployment guides.
 
-Before adding a launch link, verify the deployed release through its public HTTPS address with two disposable sessions. Check private entry, shared interaction, return, reset and reconnect. Confirm the operator routes stay private and lost storage fails readiness. Keep the previous compatible release available. Pause traffic and withdraw the affected link if isolation, readiness or rollback fails.
+The demos are self-run. Link to each public repository's `#run-locally` section. Keep the site static and the apps, database files and browser sessions on the reader’s machine. The in-page walkthroughs still use the tested source revisions.
 
 ## Deploy
 
