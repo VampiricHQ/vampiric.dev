@@ -1,5 +1,14 @@
 namespace db_host
 
+// Leave the 128 MiB pool intact. External monitoring is independent of
+// Performance Schema. Check both live settings on startup and recovery.
+priv const MYSQL_POOL_BYTES: u64 = 134_217_728
+priv const MYSQL_SETTINGS_QUERY: str = "SELECT VERSION(),@@innodb_flush_log_at_trx_commit,@@sync_binlog,@@log_bin,@@transaction_isolation,@@global.innodb_buffer_pool_size,@@global.performance_schema;"
+
+priv fn measured_mysql_settings(version: str, settings: str) -> bool {
+    version.starts_with("8.4.") && settings == "${version}\t1\t1\t1\tREPEATABLE-READ\t$MYSQL_POOL_BYTES\t0"
+}
+
 // Use only a new cluster below the private trial. No defaults, inherited
 // login paths, TCP listener, X protocol or caller-provided SQL connection.
 priv fn my_parent(c: Config) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -21,7 +30,8 @@ priv fn my_command(c: Config, readonly: bool) -> std.sys.Command {
         "--basedir=$base", "--lc-messages-dir=$base/share", "--character-sets-dir=$base/share/charsets",
         "--datadir=${c.dir}/data", "--tmpdir=${c.dir}", "--socket=${c.dir}/my.sock", "--pid-file=${c.dir}/my.pid",
         "--log-error=${c.dir}/server.err", "--skip-networking", "--mysqlx=0", "--secure-file-priv=NULL",
-        "--log-bin=${c.dir}/data/binlog", "--innodb-flush-log-at-trx-commit=1", "--sync-binlog=1"]
+        "--log-bin=${c.dir}/data/binlog", "--innodb-flush-log-at-trx-commit=1", "--sync-binlog=1",
+        "--innodb-buffer-pool-size=$MYSQL_POOL_BYTES", "--performance-schema=OFF"]
     if readonly { cmd.args.push("--super-read-only=ON") }
     move cmd
 }
@@ -79,9 +89,8 @@ priv fn my_settings(text: str, uuid: str, readonly: bool, mut info: Started) fai
     require(lines.len() == 3, "unexpected MySQL output")?
     let settings = lines[0].split("\t")
     let state = if readonly { "1\t1" } else { "0\t0" }
-    require(settings.len() == 5 && settings[0].starts_with("8.4.") && settings[1] == "1" &&
-            settings[2] == "1" && settings[3] == "1" && settings[4] == "REPEATABLE-READ",
-            "MySQL version, durability or isolation")?
+    require(settings.len() == 7 && measured_mysql_settings(settings[0], lines[0]),
+            "MySQL version, durability, isolation, buffer pool or instrumentation")?
     require(lines[1] == "$uuid\t1\t$state", "MySQL identity, networking or read-only state")?
     let catalog = lines[2].split("\t")
     require(catalog.len() == 2 && catalog[1] == "0" && ((number(catalog[0])? > 0) == readonly),
@@ -108,7 +117,7 @@ priv fn my_ready(c: Config, mut db: std.sys.IoChild, readonly: bool, mut info: S
             "private MySQL password")?
     let cmd = std.sys.command("${c.native_bin}/mysql")
     cmd.env = .Some(["LD_LIBRARY_PATH=${c.native_bin}/../lib64/mysql/private"])
-    let settings = "SELECT VERSION(),@@innodb_flush_log_at_trx_commit,@@sync_binlog,@@log_bin,@@transaction_isolation;"
+    let settings = MYSQL_SETTINGS_QUERY
     let state = "SELECT @@server_uuid,@@skip_networking,@@read_only,@@super_read_only;"
     let tables = "SELECT COUNT(*),COUNT(IF(ENGINE='InnoDB',NULL,1)) FROM information_schema.tables WHERE TABLE_SCHEMA='benchmark';"
     cmd.args = ["--defaults-file=$auth", "--no-login-paths", "--protocol=SOCKET", "--socket=${c.dir}/my.sock",

@@ -31,6 +31,9 @@ priv fn checked_builds(scan: ProfileScan, pins: database_benchmark.RunPins)
             let first = scan.verified[i % providers.len()].result ?? fail std.sys.io(.Invalid, "missing provider")
             require(first.backend.image == e.backend.image && first.backend.version == e.backend.version,
                     "changed Docker image or version")?
+            if row.provider == "mysql" {
+                require(first.backend.settings == e.backend.settings, "inconsistent MySQL settings across apps")?
+            }
         }
         builds.push(CampaignBuild {
             app: row.app.clone(), provider: row.provider.clone(),

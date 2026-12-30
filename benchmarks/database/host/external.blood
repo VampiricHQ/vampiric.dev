@@ -100,13 +100,13 @@ priv fn mysql_session(c: Config, id: str, access: Access, reopened: bool, mut t:
         private_text(file, std.json.encode(MyConfig { user: "preflight", password: access.password.clone(),
                                                      socket: "$socket/mysql.sock", database: "benchmark" }))?
     }
-    let q = "SELECT VERSION(),@@innodb_flush_log_at_trx_commit,@@sync_binlog,@@log_bin,@@transaction_isolation; SELECT TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX,COLUMN_NAME FROM information_schema.statistics WHERE TABLE_SCHEMA='benchmark' ORDER BY 1,2,3; SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA='benchmark' AND ENGINE<>'InnoDB';"
+    let q = "$MYSQL_SETTINGS_QUERY SELECT TABLE_NAME,INDEX_NAME,SEQ_IN_INDEX,COLUMN_NAME FROM information_schema.statistics WHERE TABLE_SCHEMA='benchmark' ORDER BY 1,2,3; SELECT TABLE_NAME FROM information_schema.tables WHERE TABLE_SCHEMA='benchmark' AND ENGINE<>'InnoDB';"
     let out = docker(["exec", "--env", "MYSQL_PWD", id.clone(), "mysql", "--socket=/var/run/mysqld/mysql.sock",
                      "-uroot", "-BN", "-e", q], ["MYSQL_PWD=$admin"])?
     let lines = out.stdout.trim().split("\n")
     let settings = lines[0].split("\t")
-    require(out.status == .Code(0) && settings.len() == 5 && settings[0].starts_with("8.4.") &&
-            settings[1] == "1" && settings[2] == "1" && settings[3] == "1", "MySQL log or binlog sync disabled")?
+    require(out.status == .Code(0) && settings.len() == 7 && measured_mysql_settings(settings[0], lines[0]),
+            "MySQL preflight version, durability, isolation, buffer pool or instrumentation")?
     t.data.observed = "mysql"
     t.data.version = settings[0].clone()
     t.data.settings = lines[0].clone()
@@ -163,7 +163,8 @@ priv fn external_check(c: Config, work: database_benchmark.Plan, args: Vec<str>,
         instance(docker(["run", "--pull=never", "-d", "--network", "none", "--mount", "type=bind,src=$socket,dst=/var/run/mysqld",
             "-e", "MYSQL_ROOT_PASSWORD", "-e", "MYSQL_PASSWORD", "-e", "MYSQL_USER=preflight", "-e", "MYSQL_DATABASE=benchmark",
             "mysql:8.4", "--skip-networking", "--socket=/var/run/mysqld/mysql.sock", "--innodb-flush-log-at-trx-commit=1",
-            "--sync-binlog=1"], ["MYSQL_ROOT_PASSWORD=$admin", "MYSQL_PASSWORD=$password"])?)?
+            "--sync-binlog=1", "--innodb-buffer-pool-size=$MYSQL_POOL_BYTES", "--performance-schema=OFF"],
+            ["MYSQL_ROOT_PASSWORD=$admin", "MYSQL_PASSWORD=$password"])?)?
     } else {
         instance(docker(["run", "--pull=never", "-d", "-p", "127.0.0.1::27017", "mongo:8.0",
             "--wiredTigerCacheSizeGB", "0.25", "--replSet", "vamp_preflight", "--bind_ip_all"])?)?

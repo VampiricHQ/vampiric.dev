@@ -7,7 +7,10 @@ priv fn hex_value(value: str, length: u64 = 64) -> bool {
 // The timed native services and Docker preflight enforce the same policy.
 priv fn native_settings(mode: str, version: str, settings: str) -> bool {
     match mode {
-        "mysql" => version.starts_with("8.4.") && settings == "${version}\t1\t1\t1\tREPEATABLE-READ",
+        // Five fields identify the original archives. New services must
+        // also report the effective buffer pool size before serving.
+        "mysql" => measured_mysql_settings(version, settings) ||
+            (version.starts_with("8.4.") && settings == "${version}\t1\t1\t1\tREPEATABLE-READ"),
         "mongodb" => version.starts_with("8.0.") &&
             settings == "set=vamp_preflight primary=true members=1 storageEngine=wiredTiger persistent=true supportsSnapshotReadConcern=true writeConcernMajorityJournalDefault=true logSyncObserved=true",
         _ => false,

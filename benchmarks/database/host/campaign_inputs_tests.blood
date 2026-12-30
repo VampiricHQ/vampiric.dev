@@ -43,6 +43,10 @@ test "B04 requires all 18 preflights, pinned driver and sources and one image an
         assert (try checked_builds(scan, wrong)) is .Err(_)
         let original = (scan.verified[10].result ?? fail std.sys.io(.Invalid, "Coven MySQL")).clone()
         let mixed = original.clone()
+        mixed.backend.settings.push("\t134217728\t0")
+        scan.verified[10].result = .Some(move mixed)
+        assert (try checked_builds(scan, pins)) is .Err(e) && e.path == "inconsistent MySQL settings across apps"
+        mixed = original.clone()
         mixed.backend.version = "8.4.99"
         scan.verified[10].result = .Some(move mixed)
         assert (try checked_builds(scan, pins)) is .Err(_)

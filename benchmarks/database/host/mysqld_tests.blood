@@ -14,20 +14,34 @@ test "B04 MySQL runs socket-only and reopens in super read-only mode" {
     assert cmd.args.contains("--socket=/tmp/private/trial/my.sock") && cmd.args.contains("--super-read-only=ON")
     assert cmd.args.contains("--innodb-flush-log-at-trx-commit=1") && cmd.args.contains("--sync-binlog=1")
     assert !my_command(c, false).args.contains("--super-read-only=ON")
+    for readonly in [true, false] {
+        let args = my_command(c, readonly).args
+        assert args.contains("--innodb-buffer-pool-size=134217728") && args.contains("--performance-schema=OFF")
+        assert args.contains("--innodb-flush-log-at-trx-commit=1") && args.contains("--sync-binlog=1")
+    }
 }
 
 test "B04 MySQL rejects weakened durability, wrong identity, writable reopen and changed engines" {
-    let fresh = "8.4.13\t1\t1\t1\tREPEATABLE-READ\nidentity\t1\t0\t0\n0\t0"
+    let old = "8.4.13\t1\t1\t1\tREPEATABLE-READ"
+    let current = "$old\t134217728\t0"
+    let fresh = "$current\nidentity\t1\t0\t0\n0\t0"
     let info = Started { supervisor: 0, app_pid: 0, port: 0 }
     my_settings(fresh, "identity", false, mut info)?
-    assert info.db_version == "8.4.13" && info.db_settings == "8.4.13\t1\t1\t1\tREPEATABLE-READ"
+    assert info.db_version == "8.4.13" && info.db_settings == current
+    assert native_settings("mysql", "8.4.13", old) && !measured_mysql_settings("8.4.13", old)
+    for bad in ["$old\t67108864\t0", "$old\t134217728\t1", "$current\t0", "8.4.13\t1\t1\t1\tREAD-COMMITTED\t134217728\t0"] {
+        assert !native_settings("mysql", "8.4.13", bad)
+        assert (try my_settings(fresh.replace(current, bad), "identity", false, mut info)) is .Err(_)
+    }
+    assert (try my_settings(fresh.replace(current, old), "identity", false, mut info)) is .Err(_)
     for bad in ["0\t1\t1", "1\t0\t1", "1\t1\t0"] {
         assert (try my_settings(fresh.replace("1\t1\t1", bad), "identity", false, mut info)) is .Err(_)
     }
     assert (try my_settings(fresh, "different", false, mut info)) is .Err(_)
     assert (try my_settings(fresh.replace("identity\t1", "identity\t0"), "identity", false, mut info)) is .Err(_)
-    let reopened = "8.4.13\t1\t1\t1\tREPEATABLE-READ\nidentity\t1\t1\t1\n11\t0"
+    let reopened = "$current\nidentity\t1\t1\t1\n11\t0"
     my_settings(reopened, "identity", true, mut info)?
+    assert (try my_settings(reopened.replace("134217728", "67108864"), "identity", true, mut info)) is .Err(_)
     assert (try my_settings(reopened.replace("11\t0", "11\t1"), "identity", true, mut info)) is .Err(_)
     assert (try my_settings(reopened.replace("11\t0", "0\t0"), "identity", true, mut info)) is .Err(_)
     assert (try my_settings(reopened.replace("\nidentity\t1\t1\t1", "\nidentity\t1\t0\t0"), "identity", true, mut info)) is .Err(_)
