@@ -1,0 +1,7 @@
+Package {
+    name: "static_bench"
+    version: "0.0.1"
+    toolchain: "0.0.24"
+    entry: "static_bench.main"
+    caps: [.Clock, .Env, .Fs, .Process, .Stdio]
+}

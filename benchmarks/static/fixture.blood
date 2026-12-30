@@ -1,0 +1,99 @@
+namespace static_bench
+
+@derive(std.Json)
+priv struct Story {
+    slug: str
+    title: str
+    body: str
+    published: bool
+    cover: str = ""
+    alt: str = ""
+}
+
+priv const START: str = r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"static-benchmark","version":"1"}}}"#
+priv const READY: str = r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#
+
+// The preparation and edit steps use the actual Studio interface, outside
+// the timer. Only explicitly created scratch projects are suitable inputs.
+priv fn call(root: str, name: str, args: str) needs { std.sys.Process } fails { std.sys.IoError } {
+    let request = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$name\",\"arguments\":$args}}"
+    let cmd = std.sys.command("vamp")
+    cmd.cwd = "$root/field_notes"
+    cmd.args = ["db", "studio", "--mcp", "--database", "tmp/development.hcx"]
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+    if (try child.write_all("$START\n$READY\n$request\n")) is .Err(e) {
+        child.abort()
+        fail e
+    }
+    let result = child.close()?
+    if result.status != .Code(0) || !result.stdout.contains("\"isError\":false") {
+        fail std.sys.io(.Invalid, "Studio $name failed: ${result.stdout}")
+    }
+}
+
+priv fn cover_id(filename: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let bytes = std.sys.Fs.read("../../brand/previews/$filename.png")?
+    std.enc.hex_str(std.crypto.sha256(bytes))
+}
+
+priv fn stories(revision: u64) -> Vec<Story> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let photos = [cover_id("identity")?, cover_id("project")?]
+    let records: Vec<Story> = [
+        Story { slug: "first-frost", title: "First frost", published: true,
+            body: "Before sunrise the whole garden turned silver. By breakfast only the north side of the fence still held a line of ice." },
+        Story { slug: "field-draft", title: "Field notes", published: false, body: "A private draft for tomorrow." }
+    ]
+    for id in 3u64..252u64 {
+        let edit = if id == 251 { revision } else { 0 }
+        let body = "At sunrise we returned to plot $id to record the first leaves of the season. Notebook revision $edit.\nAt the end of the path the soil was still damp. The old pear tree was the first to flower this year, two days before the row of plums."
+        records.push(Story { slug: "plot-$id", title: "Plot $id", published: true, body,
+            cover: photos[id % 2].clone(), alt: "Notebook plate $id" })
+    }
+    records
+}
+
+priv fn write_feed(root: str, rows: Vec<Story>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.write_text("$root/gatsby/stories.json", std.json.encode(rows))?
+}
+
+priv fn prepare(root: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let dir = "$root/gatsby/static"
+    std.sys.Fs.create_dir(dir)?
+    std.sys.Fs.make_dir_all("$dir/media")?
+    std.sys.Fs.make_dir_all("$dir/assets")?
+    let view = std.sys.Fs.read_text("$root/field_notes/app/views/publication.blood") ?? fail std.sys.io(.Invalid, "starter view")
+    let parts = view.split("\"\"\"")
+    if parts.len() < 3 || !parts[1].contains(":root") { fail std.sys.io(.Invalid, "expected the starter stylesheet") }
+    let theme = std.sys.Fs.read_text("$root/field_notes/public/assets/vamp.css") ?? fail std.sys.io(.Invalid, "compiled theme")
+    std.sys.write_text("$dir/assets/vamp.css", "$theme\n${parts[1].trim()}")?
+    for photo in ["identity", "project"] {
+        let bytes = std.sys.Fs.read("../../brand/previews/$photo.png")?
+        let content = std.enc.base64_str(bytes, .Standard)
+        call(root, "upload", "{\"name\":\"$photo.png\",\"content\":\"$content\"}")?
+        std.sys.Fs.write("$dir/media/${cover_id(photo)?}.png", bytes)?
+    }
+    let rows = stories(0)?
+    let inserts = Vec.new<str>()
+    for i in 2..rows.len() {
+        let row = rows[i]
+        let values = "{\"id\":\"${i + 1}\",\"slug\":\"${row.slug}\",\"title\":\"${row.title}\",\"body\":${std.json.encode(row.body)},\"published\":\"true\",\"cover_id\":\"${row.cover}\",\"cover_alt\":\"${row.alt}\"}"
+        inserts.push("{\"op\":\"insert\",\"values\":$values}")
+        if inserts.len() >= 50 || i + 1 == rows.len() {
+            let batch = std.text.join(inserts, ",")
+            call(root, "save", "{\"table\":\"posts\",\"changes\":[$batch]}")?
+            inserts.truncate(0)
+        }
+    }
+    write_feed(root, rows)?
+}
+
+priv fn edit(root: str, revision: u64) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let before = stories(revision - 1)?
+    let after = stories(revision)?
+    let last = before[250]
+    let cells: Vec<str> = ["251", last.slug.clone(), last.title.clone(), last.body.clone(), "true", last.cover.clone(), last.alt.clone()]
+    let original = std.json.encode(cells)
+    let body = std.json.encode(after[250].body)
+    call(root, "save", "{\"table\":\"posts\",\"changes\":[{\"op\":\"update\",\"original\":$original,\"values\":{\"body\":$body}}]}")?
+    write_feed(root, after)?
+}

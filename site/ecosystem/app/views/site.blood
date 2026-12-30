@@ -28,10 +28,18 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
     }
     std.sys.Fs.write("$assets/castle.png", std.sys.Fs.read("../art/castle.png")?)?
     let kit = build_icons(assets)?
+    let pages = site_pages(out, items, kit)?
+    write_pages(pages, out)?
+    0
+}
+
+priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
+    needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let pages = SitePages {}
     let home = fragment("home")?.replace("@count", kit.count).replace("@extensions", "${items.len()}")
     let engine = fragment("hemocortex")?
     if study_source() is .Some(study) {
-        let headline = publish_study(out, "$DB_DATA/${study.archive}/report", study)?
+        let headline = publish_study(mut pages, out, "$DB_DATA/${study.archive}/report", study)?
         home = home.replace("@db-first-run", "<a href=\"$STUDY_PATH\">$headline</a>")
         engine = engine.replace("App study · No scores yet", "Earlier fixed-load study")
             .replace("The full comparison is still in progress.", "")
@@ -39,32 +47,34 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
             .replace("<h2>Three apps on 512 MiB</h2>",
                 "<h2>Three apps on 512 MiB</h2><p><a href=\"$STUDY_PATH\">See the six-round capacity study</a>. $headline</p>")
     }
-    write_report(out, mut home)?
-    write_database_report(out, mut home)?
-    publish(out, "", layout(.{ title: "Vampiric Web — The full-stack web framework for Blood",
-        description: "Build static sites and full-stack apps in Blood with Vampiric Web. Generate forms, database migrations and tests with Vamp CLI." }, home)?)?
-    publish(out, "hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
-        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?)?
-    publish(out, "examples/", layout(.{ title: "Example apps · Vampiric",
-        description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?)?
-    publish(out, "icons/", layout(.{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?, "Icons")?)?
+    write_report(mut pages, out, mut home)?
+    write_database_report(mut pages, out, mut home)?
+    let front = layout(.{ title: "Vampiric Web — The web framework for Blood",
+        description: "Build a native server for full-stack apps and JSON APIs or generate a static site in Blood. Compare the two modes and try each with Vamp CLI." }, home)?
+    let shell = site_layout(front) ?? fail std.sys.io(.Invalid, "home page layout")
+    register_page(mut pages, "/", move front)
+    register_page(mut pages, "/hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
+        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?)
+    register_page(mut pages, "/examples/", layout(.{ title: "Example apps · Vampiric",
+        description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?)
+    register_page(mut pages, "/icons/", layout(.{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?, "Icons")?)
     let brand = fragment("brand")?.replace("@count", kit.count).replace("@picker", kit.picker)
-    publish(out, "brand/", layout(.{ title: "Brand guide · Vampiric", description: "Find icons, download the kit and explore the visual identity." }, brand)?)?
+    register_page(mut pages, "/brand/", layout(.{ title: "Brand guide · Vampiric", description: "Find icons, download the kit and explore the visual identity." }, brand)?)
     let team = fragment("team")?.replace("@credits", fragment("credits")?)
-    publish(out, "team/", layout(.{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team, "Team")?)?
-    publish(out, "about/", layout(.{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?, "About")?)?
-    publish(out, "roadmap/", layout(.{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?, "Roadmap")?)?
-    publish(out, "doctrine/", layout(.{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?)?
-    publish(out, "why-blood/", layout(.{ title: "Why Blood? · Vampiric", description: "Why typed effects, generated HTTP services and incremental testing matter for a web framework." }, why_blood()?, "Why Blood?")?)?
-    write_guides(out)?
+    register_page(mut pages, "/team/", layout(.{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team, "Team")?)
+    register_page(mut pages, "/about/", layout(.{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?, "About")?)
+    register_page(mut pages, "/roadmap/", layout(.{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?, "Roadmap")?)
+    register_page(mut pages, "/doctrine/", layout(.{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?)
+    register_page(mut pages, "/why-blood/", layout(.{ title: "Why Blood? · Vampiric", description: "Why typed effects, generated HTTP services and incremental testing matter for a web framework." }, why_blood()?, "Why Blood?")?)
+    add_guides(mut pages)?
     let demo = std.sys.Fs.read_text("../../demo/index.html")?
         .replace("<main>", "<main><a href=\"/docs/journal/\" style=\"color:#8be9fd;display:inline-block;margin:8px 0 22px\">← Back to the guide</a>")
         .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
-    publish(out, "demo/", highlight_blood(demo)?)?
+    register_page(mut pages, "/demo/", highlight_blood(demo)?)
     let missing = r#"<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>"#
-    std.sys.write_text("$out/404.html", layout(.{ title: "Page missing · Vampiric", description: "This page is missing." }, missing)?)?
-    if !build(out, items, true)? { return 1 }
-    0
+    register_page(mut pages, "/404.html", layout(.{ title: "Page missing · Vampiric", description: "This page is missing." }, missing)?)
+    add_extensions(mut pages, shell, items)?
+    pages
 }
 
 // Expand the same terminal instructions for each independent checkout.
@@ -91,17 +101,13 @@ priv fn example_apps() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.
     examples
 }
 
-priv fn publish(root: str, path: str, markup: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    std.sys.Fs.make_dir_all("$root/$path")?
-    std.sys.write_text("$root/${path}index.html", markup)?
-}
-
 // The dated charts, two source datasets and report are one release. Stop on
 // mismatch so a newer run can never inherit the old report's conclusions.
-priv fn write_report(out: str, mut home: str) needs { std.sys.Fs, std.sys.Stdio }
+priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.sys.Fs, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed } {
     let root = "../../benchmarks/http"
     std.sys.Fs.make_dir_all("$out/benchmarks/results")?
+    std.sys.Fs.write("$out/benchmarks/results/static-builds.csv", std.sys.Fs.read(STATIC_TIMES)?)?
     for name in ["summary.csv", "latest.json"] {
         let data = std.sys.Fs.read("$root/results/$name")?
         let digest = if name == "summary.csv" {
@@ -116,11 +122,11 @@ priv fn write_report(out: str, mut home: str) needs { std.sys.Fs, std.sys.Stdio 
     home = home.replace("@html-rate", "549,049").replace("@json-rate", "673,119")
     let sections = fragment("benchmark-nav")?
     sections.push(std.sys.Fs.read_text("$root/report/sections.html")?)
-    publish(out, "benchmarks/", layout(.{ title: "Benchmarks · Vampiric",
+    register_page(mut pages, "/benchmarks/", layout(.{ title: "Benchmarks · Vampiric",
         description: "Compare HTTP throughput and latency across seven web servers and explore separate application benchmarks for Hemocortex and other databases." },
-        sections, "Benchmarks")?)?
+        sections, "Benchmarks")?)
     let report = std.sys.Fs.read_text("$root/report/index.html")?
         .replace("href=\"../results/raw/\"", "href=\"/assets/http-samples-2026-12-27.zip\"")
         .replace("Vampiric Web", "Vampiric").replace("</head>", "$HIGHLIGHT</head>")
-    publish(out, "benchmarks/report/", report)?
+    register_page(mut pages, "/benchmarks/report/", report)
 }

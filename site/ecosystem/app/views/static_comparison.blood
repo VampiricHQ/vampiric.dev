@@ -1,0 +1,60 @@
+namespace ecosystem
+
+// Publish the same observations readers can download. The run alternates the
+// first tool for each scenario and pair. A partial run cannot supply a median.
+priv const STATIC_TIMES: str = "../../benchmarks/static/samples.csv"
+
+priv fn median_ms(mut times: Vec<u64>) -> u64 {
+    times.sort_by { a, b => a.cmp(b) }
+    (times[2] + times[3] + 1_000_000) / 2_000_000
+}
+
+priv fn elapsed_label(ms: u64) -> str {
+    let hundredths = (ms + 5) / 10
+    let part = hundredths % 100
+    let pad = if part < 10 { "0" } else { "" }
+    "${hundredths / 100}.$pad$part s"
+}
+
+priv fn build_comparison(data: str) -> str fails { std.Malformed } {
+    let rows = data.trim().lines()
+    if rows.len() != 19 || rows[0] != "pair,scenario,first,vamp_ns,gatsby_ns" { fail std.Malformed { at: 0 } }
+    let body = ""
+    let names = ["first", "unchanged", "edit"]
+    let labels = ["First build", "No changes", "One post edited"]
+    let results = Vec.new<(u64, u64)>()
+    let longest = 0u64
+    for i in 0..names.len() {
+        let vamp = Vec.new<u64>()
+        let gatsby = Vec.new<u64>()
+        for pair in 1u64..7u64 {
+            let index = (pair - 1) * 3 + i + 1
+            let parts = rows[index].split(",")
+            let order = if (i + pair) % 2 == 1 { "vamp" } else { "gatsby" }
+            let bad = std.Malformed { at: index }
+            if parts.len() != 5 || parts[0] != "$pair" || parts[1] != names[i] || parts[2] != order { fail bad }
+            let a = parts[3].parse_u64() ?? fail bad
+            let b = parts[4].parse_u64() ?? fail bad
+            if a == 0 || b == 0 || a > 300_000_000_000 || b > 300_000_000_000 { fail bad }
+            vamp.push(a)
+            gatsby.push(b)
+        }
+        let a = median_ms(mut vamp)
+        let b = median_ms(mut gatsby)
+        if a > longest { longest = a }
+        if b > longest { longest = b }
+        results.push((a, b))
+    }
+    if longest == 0 { fail std.Malformed { at: 0 } }
+    for i in 0..results.len() {
+        let (a, b) = results[i]
+        body.push("""
+            <div class="build-pair">
+              <h3>${labels[i]}</h3>
+              <div>Vampiric Web <span aria-hidden="true"><i style="width:${100 * a / longest}%"></i></span><strong>${elapsed_label(a)}</strong></div>
+              <div>Gatsby <span aria-hidden="true"><i style="width:${100 * b / longest}%"></i></span><strong>${elapsed_label(b)}</strong></div>
+            </div>
+            """)
+    }
+    body
+}

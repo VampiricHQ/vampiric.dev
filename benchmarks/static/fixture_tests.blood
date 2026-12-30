@@ -1,0 +1,31 @@
+namespace static_bench
+
+test "identical source feed has one private row and one controlled edit" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("../../brand/previews")?
+        std.sys.write_text("../../brand/previews/project.png", "first")?
+        std.sys.write_text("../../brand/previews/identity.png", "second")?
+        let before = stories(0)?
+        let after = stories(1)?
+        assert before.len() == 251 && after.len() == before.len()
+        let changed = 0u64
+        let hidden = 0u64
+        for i in 0..before.len() {
+            assert before[i].slug == after[i].slug
+            if before[i].body != after[i].body { changed += 1 }
+            if !before[i].published { hidden += 1 }
+        }
+        assert changed == 1 && hidden == 1
+        assert before[2].cover != before[3].cover
+    }
+}
+
+test "main content comparison tolerates React image syntax and rejects extra regions" {
+    provide { std.sys.MemFs } {
+        std.sys.write_text("/a", "<header>One</header><main><img /></main>")?
+        std.sys.write_text("/b", "<main><img></main>")?
+        assert body_at("/a")? == body_at("/b")?
+        std.sys.write_text("/b", "<main>one</main><main>two</main>")?
+        assert (try body_at("/b")) is .Err(_)
+    }
+}

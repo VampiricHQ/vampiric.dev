@@ -5,9 +5,9 @@
   <p>That is the promise we want Vampiric to keep. When two good ideas pull us in different directions, these are the principles we use to choose. Some describe what works today. Others give us a way to judge the next release.</p>
   <h2 id="start">Start with a page.</h2>
   <p>A visitor who opens an article deserves the article in the first response. We can render it at build time and put the files on a CDN. When a subscriber later needs a private reading list, the same project should have a natural place for a route, a model and a permission check. The public pages can keep their views.</p>
-  <p><a href="/docs/static/">This website is our first example.</a> We build it with Vampiric and publish the resulting files to Cloudflare.</p>
+  <p>Gatsby inspired our <a href="/docs/static/">static mode</a>. Bring the content together once, render each public URL and give the host plain files. Blood compiles the exporter into a native program. This website uses it to turn the extension catalog, guides and benchmark results into pages for Cloudflare.</p>
   <h2 id="conventions">Make the second project feel familiar.</h2>
-  <p>In a new codebase, try to answer one question. Who can read a draft? Start in <code>app/models/post.blood</code>. Check the controller that calls it and the test that proves a private post stays private. Rails taught us how much time a team saves when everyone knows where to look.</p>
+  <p>We borrow <strong>convention over configuration</strong> from the <a href="https://rubyonrails.org/doctrine">Rails Doctrine</a>. In a new codebase, try to answer one question. Who can read a draft? Start in <code>app/models/post.blood</code>. Check the controller that calls it and the test that proves a private post stays private.</p>
   <p>A generator should leave ordinary, editable files. Change the code, review the diff and keep going. If we have to explain a hidden convention every time someone joins, we should change the convention.</p>
   <h2 id="blood">Use Blood all the way through.</h2>
   <p>Write the view, the rule, the test and the command-line tool in Blood. Compile a small browser behavior to WebAssembly when it helps. A title field can offer immediate feedback. The server must still check every submission. Tailwind CSS and daisyUI handle presentation independently.</p>

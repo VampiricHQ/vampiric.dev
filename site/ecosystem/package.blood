@@ -3,5 +3,5 @@ Package {
     version: "0.0.1"
     entry: "ecosystem.main"
     caps: [.Env, .Fs, .Stdio]
-    deps: [Dep { name: "blood_highlight", caps: [] }]
+    deps: [Dep { name: "blood_highlight", caps: [] }, Dep { name: "vamp_web", caps: [] }]
 }

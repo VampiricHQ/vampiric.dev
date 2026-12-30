@@ -262,12 +262,12 @@ priv fn db_styles(page: str) -> str {
     page.replace("</head>", "<link rel=\"stylesheet\" href=\"/assets/databases.css\"></head>")
 }
 
-priv fn write_database_report(out: str, mut home: str)
+priv fn write_database_report(mut pages: SitePages, out: str, mut home: str)
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let checks = db_recovery(DB_RECOVERY_PIN)?
     let recovery = layout(.{ title: "Crash recovery · Database benchmarks · Vampiric",
         description: "Inspect saved records across three apps and six database configurations after killing and restarting their processes." }, checks, "Benchmarks")?
-    publish(out, "benchmarks/databases/recovery/", db_styles(recovery))?
+    register_page(mut pages, "/benchmarks/databases/recovery/", db_styles(recovery), "app/views/database_report.blood")
     for source in db_sources() {
         let root = "$DB_DATA/${source.archive}"
         let raw = std.sys.Fs.read_text("$root/${source.summary}")?
@@ -291,9 +291,10 @@ priv fn write_database_report(out: str, mut home: str)
             let page = layout(.{ title, description: "Compare embedded and server databases running ${source.name} at ten actions per second on one CPU and 512 MiB." },
                 body, "Benchmarks")?
             let path = db_path(source.app, kind)
-            publish(out, path[1..path.len()], db_styles(page))?
+            register_page(mut pages, path, db_styles(page), "app/views/database_report.blood")
         }
         let page = "$out${db_path(source.app, "")}"
+        std.sys.Fs.make_dir_all(page)?
         std.sys.write_text("${page}results.csv", csv)?
         std.sys.write_text("${page}results.json", raw)?
     }

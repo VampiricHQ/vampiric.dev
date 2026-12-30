@@ -88,7 +88,7 @@ priv fn directory(items: Vec<Extension>) -> str {
         let id = std.text.ascii_lower_str(category)
         html.push("<section class=\"eco-group\" aria-labelledby=\"$id\"><h2 id=\"$id\">$category</h2>")
         if category == "Data" {
-            html.push(r#"<p>New apps use SQLite. For PostgreSQL, run <code data-lang="shell">vamp add postgres</code> to install Blood’s <code>sql.pg</code> driver and a connection example. <a class="text-link" href="https://github.com/VampiricHQ/web/blob/main/extensions/README.md#choose-a-database-and-object-store">Compare database options</a></p>"#)
+            html.push(r#"<p>The <a href="/docs/#new">guided setup</a> starts with Hemocortex. Use SQLite for a full-stack server or JSON API. For PostgreSQL, run <code data-lang="shell">vamp add postgres</code> to install Blood’s <code>sql.pg</code> driver and a connection example. <a class="text-link" href="https://github.com/VampiricHQ/web/blob/main/extensions/README.md#choose-a-database-and-object-store">Compare database options</a></p>"#)
         }
         html.push("<div class=\"eco-list\">")
         for item in items {

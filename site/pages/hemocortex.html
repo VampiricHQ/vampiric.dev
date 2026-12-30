@@ -5,7 +5,8 @@
     <p class="lede">A relational database written in Blood. Run it inside a Vampiric app or connect to a separate process on your machine.</p>
     <p>Both modes use the same <a href="/ecosystem/hemocortex/">SQL adapter</a> and Vampiric models. Try the same three apps with either mode, SQLite, PostgreSQL, MySQL or MongoDB. Hemocortex is experimental. New Vampiric apps still <a href="/docs/conventions/">start with SQLite</a>.</p>
     <div class="actions">
-      <a class="button primary" href="/examples/">Run an example locally @icon(arrow)</a>
+      <a class="button primary" href="#studio">Open Studio @icon(arrow)</a>
+      <a class="button" href="/examples/">Run an example @icon(arrow)</a>
       <a class="button" href="https://github.com/VampiricHQ/hemocortex">@icon(github) Engine source</a>
     </div>
     <a class="text-link" href="/benchmarks/databases/">Compare databases on 512 MiB @icon(arrow)</a>
@@ -20,9 +21,29 @@
       <dd>Start the database in another terminal. Pass <code>--database hc://127.0.0.1:4949</code> to the app. Each worker gets its own connection.</dd>
     </dl>
     <p>The <a href="https://github.com/VampiricHQ/vamp_hemocortex">vamp_hemocortex extension</a> selects the mode at startup. Both use the same models, migrations and typed queries through Blood’s <code>sql.Db</code> interface.</p>
-    <p>With <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.2">Vamp CLI 0.0.2</a>, preview <code>vamp add hemocortex --dry-run</code> in an existing app. Then run <code>vamp add hemocortex</code> to install the adapter and starter. <a href="https://github.com/VampiricHQ/hemocortex/blob/132806cafb910bbea7159b940ddc580e5badc7ef/spec/integration.md#released-cli">Check the installation</a>.</p>
+    <p>With <a href="https://github.com/VampiricHQ/cli/releases/latest">Vamp CLI v0.0.3</a>, preview <code>vamp add hemocortex --dry-run</code> in an existing app. Then run <code>vamp add hemocortex</code> to install the adapter and starter. <a href="https://github.com/VampiricHQ/hemocortex/blob/main/spec/integration.md#released-cli">Check the installation</a>.</p>
   </section>
 </div>
+
+<section class="wrap home-row study-row" id="studio">
+  <div>
+    <div class="eyebrow">@glyph(blood-store) Local development</div>
+    <h2>Vampiric Studio</h2>
+    <p>After <a href="/docs/#install">installing Vamp CLI</a>, run <code>vamp db studio</code> in a project. A browser opens on a private session. Create tables, review row changes and run read-only SQL. Upload images in <strong>Assets</strong> and select them by filename in the row editor.</p>
+    <p>Studio normally opens <code>tmp/development.hcx</code>. It leaves your SQLite database alone. Keep the session link private and both ports on loopback. Use fictional data.</p>
+    <a class="text-link" href="/docs/static/#jamstack">Build a static blog with Studio @icon(arrow)</a>
+  </div>
+  <div>
+    <div class="editor"><div class="filebar">@icon(terminal) Terminal 1 @copy</div><pre class="brief"><code data-lang="shell">vamp new garden --full-stack --hemocortex --no-wasm
+cd garden
+vamp generate scaffold Post title:str body:str published:bool
+vamp db studio</code></pre></div>
+    <p>In a second terminal inside <code>garden</code>, use Studio’s printed database address in both commands. Refresh Studio after preparing the database to see the posts table.</p>
+    <div class="editor"><div class="filebar">@icon(terminal) Terminal 2 @copy</div><pre class="brief"><code data-lang="shell">vamp db prepare --database hc://127.0.0.1:4949
+vamp server --database hc://127.0.0.1:4949</code></pre></div>
+    <p>Only one process can open a file. The application and Studio can share the running database over <code>hc://</code>.</p>
+  </div>
+</section>
 
 <section class="demo-strip">
   <div class="wrap home-row">

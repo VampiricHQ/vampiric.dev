@@ -1,4 +1,4 @@
 Workspace {
-    members: [".", "vendor/blood_highlight"]
+    members: [".", "vendor/blood_highlight", "vendor/vamp_web"]
     toolchain: "0.0.24"
 }

@@ -6,12 +6,12 @@ priv fn docs_path(file: str) -> str {
     if file == "start" { "/docs/" } else { "/docs/$file/" }
 }
 
-priv fn write_guides(out: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn add_guides(mut pages: SitePages) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let guides: Vec<Guide> = [
-        .{ file: "start", title: "Getting started", summary: "Install Vamp CLI to create a Web app or run the Vampiric Web examples directly with Blood 0.0.24." },
+        .{ file: "start", title: "Getting started", summary: "Choose server mode or static generation, install Vamp CLI and try Vampiric Web with Blood 0.0.24." },
         .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
-        .{ file: "conventions", title: "Create an app", summary: "Generate a blog with a post editor, a SQLite database and tests." },
-        .{ file: "static", title: "Build a static site", summary: "Create pages in Blood, publish dist to Cloudflare and add a server when you need one." },
+        .{ file: "conventions", title: "Create an app", summary: "Use server mode to build a full-stack blog with an editor or generate a read-only JSON API and tests." },
+        .{ file: "static", title: "Build a static site", summary: "Render HTML in Blood, source public content from Hemocortex, publish dist to a CDN and switch to server mode." },
         .{ file: "contributing", title: "Contributing", summary: "Help shape Vampiric by trying the example and reporting where the workflow gets in the way." },
     ]
     let external = symbol("external")?
@@ -25,14 +25,16 @@ priv fn write_guides(out: str) needs { std.sys.Fs } fails { std.sys.IoError, std
         links.push(nav("Example apps", "/examples/", false))
         links.push(nav("Hemocortex adapter", "/ecosystem/hemocortex/", false))
         links.push(nav("Hemocortex", "/hemocortex/", false))
+        let content = fragment(current.file)?
+        if current.file == "static" {
+            content = content.replace("@build-times", build_comparison(std.sys.Fs.read_text(STATIC_TIMES)?)?)
+        }
         let body = """
             <div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">$links</nav><a class="source" href="$SOURCE/blob/main/site/pages/${current.file}.html">Edit on GitHub $external</a></aside>
-            <article><div class="status">Experimental release</div><h1>${current.title}</h1>${fragment(current.file)?}
+            <article><div class="status">Experimental release</div><h1>${current.title}</h1>$content
             <a class="next" href="${docs_path(next.file)}">${next.title} $ARROW</a></article></div>
             """
-        let path = "$out${docs_path(current.file)}"
-        std.sys.Fs.make_dir_all(path)?
-        std.sys.write_text("${path}index.html", layout(.{ title: "${current.title} · Vampiric docs", description: current.summary.clone() }, body, "Docs")?)?
+        register_page(mut pages, docs_path(current.file), layout(.{ title: "${current.title} · Vampiric docs", description: current.summary.clone() }, body, "Docs")?, "app/views/guides.blood")
     }
 }
 

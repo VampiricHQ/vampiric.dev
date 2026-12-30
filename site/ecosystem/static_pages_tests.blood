@@ -1,0 +1,82 @@
+namespace ecosystem
+
+test "Vampiric Web rejects invalid routes before publishing even the first page" {
+    provide { std.sys.MemFs } {
+        for invalid in ["/docs", "/docs/index.html", "/docs/{slug}", "/assets/file", "/../escape"] {
+            let pages = SitePages {}
+            register_page(mut pages, "/docs/", "original")
+            register_page(mut pages, invalid, "replacement")
+            assert (try write_pages(pages, "/stage")) is .Err(std.sys.IoError { kind: .Invalid, .. })
+            assert !std.sys.Fs.exists("/stage")?
+        }
+    }
+}
+
+test "all public pages use the Web route plan and the same catalog and report links" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.Stdio.Null } {
+        let dir = std.r#test.TempDir.new()?
+        defer dir.close_quiet()
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let kit = IconSet { count: "1", picker: "<div>Test picker</div>", package_name: ICON_PACKAGE }
+        let pages = site_pages(dir.path(), items, kit)?
+        let plan = vamp_web.static_pages(pages.routes)?
+        let expected: Vec<str> = [
+            "/", "/404.html", "/about/", "/brand/", "/demo/", "/doctrine/", "/examples/",
+            "/hemocortex/", "/icons/", "/roadmap/", "/team/", "/why-blood/", "/ecosystem/",
+            "/docs/", "/docs/contributing/", "/docs/conventions/", "/docs/journal/", "/docs/static/",
+            "/benchmarks/", "/benchmarks/report/", "/benchmarks/databases/recovery/",
+        ]
+        for item in items { expected.push("/ecosystem/${item.name}/") }
+        for source in db_sources() {
+            expected.push(db_path(source.app, ""))
+            for action in db_actions(source.app) { expected.push(db_path(source.app, action)) }
+        }
+        let capacity = if study_source() is .Some(_) { 117u64 } else { 0u64 }
+        assert plan.len() == expected.len() + capacity
+        write_pages(pages, dir.path())?
+        let urls = Vec.new<str>()
+        for page in plan {
+            let body = std.sys.Fs.read_text(dir.join(page.file)?)?
+            assert body == pages.documents[page.id.to_u64() - 1] && body.contains("<title>")
+            urls.push(page.url.clone())
+        }
+        for url in expected { std.r#test.assert_eq(url, urls.contains(url), true) }
+        assert std.sys.Fs.read_text(dir.join("404.html")?)?.contains("Page missing")
+        assert std.sys.Fs.read_text(dir.join("docs/journal/index.html")?)?.contains("/demo/")
+        let home = std.sys.Fs.read_text(dir.join("index.html")?)?
+        for (file, anchor) in [("docs/conventions", "api"), ("docs/static", "jamstack")] {
+            assert home.contains("href=\"/$file/#$anchor\"")
+            assert std.sys.Fs.read_text(dir.join("$file/index.html")?)?.contains("id=\"$anchor\"")
+        }
+        let guide = std.sys.Fs.read_text(dir.join("docs/static/index.html")?)?
+        assert guide.contains("id=\"switch\"") && guide.contains("VAMP_DATABASE")
+        assert guide.contains("vamp new field_notes --static --hemocortex --no-wasm")
+        assert guide.contains("post_images") && guide.contains("asset_id") && guide.contains("position")
+        assert guide.contains("id=\"timings\"") && guide.contains("/benchmarks/results/static-builds.csv")
+        assert !guide.contains("@build-times") && guide.count("class=\"build-pair\"") == 3
+        assert std.sys.Fs.read(dir.join("benchmarks/results/static-builds.csv")?)? == std.sys.Fs.read(STATIC_TIMES)?
+        let start = std.sys.Fs.read_text(dir.join("docs/index.html")?)?
+        for term in ["id=\"new\"", "vamp new field_notes --yes", "daisyUI (Tailwind)", "Preact", "wasm-validate"] {
+            assert start.contains(term)
+        }
+        let server = std.sys.Fs.read_text(dir.join("docs/conventions/index.html")?)?
+        assert server.contains("vamp new catalog --api --hemocortex")
+        assert server.contains("vamp new garden --full-stack --hemocortex --preact --style tailwind")
+        assert guide.contains("vamp db studio --mcp --database") && guide.contains("id=\"mcp\"")
+        assert std.sys.Fs.read_text(dir.join("hemocortex/index.html")?)?.contains("id=\"studio\"")
+        assert std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?.contains("/ecosystem/hemocortex/")
+        assert std.sys.Fs.exists(dir.join("benchmarks/databases/results.csv")?)?
+    }
+}
+
+test "comparison uses paired trials, checks ordering and computes the middle two timings" {
+    let times: Vec<u64> = [8000000000, 1000000000, 4000000000, 2000000000, 3000000000, 7000000000]
+    assert elapsed_label(median_ms(mut times)) == "3.50 s"
+    assert elapsed_label(602) == "0.60 s"
+    assert (try build_comparison("pair,scenario,first,vamp_ns,gatsby_ns\n")) is .Err(_)
+    provide { std.sys.SystemFs } {
+        let samples = std.sys.Fs.read_text(STATIC_TIMES)?
+        assert (try build_comparison(samples.replace("1,first,vamp", "2,first,vamp"))) is .Err(_)
+        assert (try build_comparison(samples.replace("1,edit,vamp", "1,edit,gatsby"))) is .Err(_)
+    }
+}

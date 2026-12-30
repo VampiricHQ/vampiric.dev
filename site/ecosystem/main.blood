@@ -65,20 +65,22 @@ priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     }
 }
 
-priv fn build(path: str, items: Vec<Extension>, prepared: bool = false) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn add_extensions(mut pages: SitePages, layout: Layout, items: Vec<Extension>) fails { std.Malformed } {
+    let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))?
+    register_page(mut pages, "/ecosystem/", move guidebook, "main.blood")
+    for item in items {
+        register_page(mut pages, "/ecosystem/${item.name}/", page(layout, item.title, item.summary, guide(item, items))?, "main.blood")
+    }
+}
+
+priv fn build(path: str, items: Vec<Extension>) -> bool needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let complete = std.sys.Fs.exists("$path/index.html")?
-    if complete && !prepared { finish_pages(path)? }
+    if complete { finish_pages(path)? }
     let source = if complete { "$path/index.html" } else { "layout.html" }
     let layout = site_layout(std.sys.Fs.read_text(source)?) ?? return false
-    let target = "$path/ecosystem"
-    std.sys.Fs.make_dir_all(target)?
-    let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))?
-    std.sys.write_text("$target/index.html", guidebook)?
-    for item in items {
-        let child = "$target/${item.name}"
-        std.sys.Fs.make_dir_all(child)?
-        std.sys.write_text("$child/index.html", page(layout, item.title, item.summary, guide(item, items))?)?
-    }
+    let pages = SitePages {}
+    add_extensions(mut pages, layout, items)?
+    write_pages(pages, path)?
     true
 }
 

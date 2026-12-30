@@ -1,13 +1,14 @@
-<p class="lede">Build a small blog called Notebook with Vampiric Web. You’ll use Vamp CLI to create the app, add a post editor and test it.</p>
+<p class="lede">In server mode, Blood compiles your routes, models and controllers into a native HTTP server. Build a full-stack blog called Notebook or <a href="#api">start with a JSON API</a>.</p>
 <h2 id="create">Create Notebook</h2>
 <p><a href="/docs/#install">Install Vamp CLI, Blood and Clang</a>. The CLI release includes the Web runtime. Start in a folder where you keep projects and choose a new app name if <code>notebook</code> already exists.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">vamp version
 vamp new notebook --full-stack
 cd notebook</code></pre></div>
-<p>The full-stack starter includes a Blood WebAssembly package in <code>clients/browser</code> and compiled Tailwind CSS with daisyUI. Run <code>vamp doctor --browser</code> before building the module. Use <code>--no-wasm</code> to skip it, <code>--api</code> for a JSON service or <a href="/docs/static/">start with a static site</a>.</p>
+<p>This explicit command uses SQLite and includes a Blood WebAssembly package in <code>clients/browser</code> and compiled Tailwind CSS with daisyUI. Run <code>vamp doctor --browser</code> before building the module. Use <code>--no-wasm</code> to skip it or <code>--api</code> for a JSON service.</p>
+<p>For <a href="/docs/#new">guided setup</a>, run <code>vamp new notebook</code> and choose Server. Accept the remaining defaults to use Hemocortex, Blood WASM and daisyUI. For a JavaScript frontend and Tailwind alone, try <code>vamp new garden --full-stack --hemocortex --preact --style tailwind</code>. You can add <a href="#api">JSON endpoints for mobile apps</a> alongside these views.</p>
 <h2>Add posts</h2>
 <p>A scaffold is a set of starter files for one kind of record. Give each post two text fields (<code data-lang="blood">str</code>) and a yes-or-no field (<code data-lang="blood">bool</code>). Then create the database and run the generated tests.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Add a post editor @copy</div><pre><code data-lang="shell">vamp generate scaffold Post title:str body:str published:bool
+<div class="editor"><div class="filebar">@icon(terminal) Add a post editor @copy</div><pre class="brief"><code data-lang="shell">vamp generate scaffold Post title:str body:str published:bool
 vamp db prepare
 vamp test test/posts_tests.blood</code></pre></div>
 <p>Look for <code>3/3 tests passed</code>. To see which files handle posts and start the local server, run the following commands.</p>
@@ -24,7 +25,26 @@ vamp server --editor --port 0</code></pre></div>
 <dt>db/migrate/001_create_posts.blood</dt><dd>Define the database table that stores posts.</dd>
 <dt>test/posts_tests.blood</dt><dd>Check what the list and direct link show. Test both drafts and published posts when you change the rule.</dd>
 </dl>
+<h2 id="api">Build a JSON API</h2>
+<p>For a separate browser or mobile client, start a new project from your projects folder. The JSON starter skips the editor, CSS and HTML views. Choose Hemocortex in the wizard or use the command below. The resource generator creates the model and migration. The API generator adds read-only endpoints and tests.</p>
+<div class="editor"><div class="filebar">@icon(terminal) JSON service @copy</div><pre class="brief"><code data-lang="shell">vamp new catalog --api --hemocortex
+cd catalog
+vamp generate resource Post title:str published:bool=false
+vamp generate api Post
+vamp db prepare
+vamp api schema
+vamp test test/posts_api_tests.blood
+vamp server --port 3000</code></pre></div>
+<p>Open <code>http://127.0.0.1:3000/api/v1/posts</code>. The list starts empty. Before exposing a post, review the visibility rule in <code>app/models/post.blood</code> and the fields in <code>app/api/posts.blood</code>. Test that a draft stays out of the list and returns 404 at its direct URL.</p>
+<p>To edit the records, stop the API and open <a href="/hemocortex/#studio">Studio</a> with <code>vamp db studio</code>. Run the API against Studio’s live database by passing its <code>hc://</code> address with <code>vamp server --database</code>. To use SQLite for a separate project, omit <code>--hemocortex</code> at creation. To serve HTML and JSON from Notebook, run <code>vamp generate api Post</code> in the existing full-stack project.</p>
+<p>How fast is the server? Our <a href="/benchmarks/#performance">local HTTP benchmark</a> measures fixed HTML and JSON responses. Measure your own routes with realistic queries and permission checks to see how those affect response time.</p>
 <h2 id="update">Update Notebook</h2>
+<p>With <a href="/docs/#install">Vamp CLI v0.0.3</a>, use <code>vamp web update</code> inside a project to refresh its framework libraries. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Update this project @copy</div><pre><code data-lang="shell">vamp web update --dry-run
+vamp web update
+vamp test</code></pre></div>
+<p>Without a network connection, use <code>vamp web update --offline</code> to use the installed runtime. Rebuild your static site or restart your server to use the new code.</p>
+<h3>Update the global CLI and the project together</h3>
 <p>On Linux x86-64, <code>vamp update</code> downloads the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a> using <code>curl</code>. Save a copy of Notebook or commit your changes first. Inside Notebook, preview the CLI installation and any app files that would change.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Preview the update @copy</div><pre><code data-lang="shell">vamp update --dry-run</code></pre></div>
 <p>Review the list and resolve any conflicts. Run <code>vamp update</code> to install the verified CLI and its libraries. Vampiric checks, tests and builds a temporary copy before applying app changes. It saves the old launcher and restores it if the app upgrade fails. Extension versions stay pinned. Database migrations are a separate step.</p>

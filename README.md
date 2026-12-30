@@ -1,6 +1,8 @@
 # vampiric.dev
 
-Website, offline demo and benchmark experiments for [Vampiric Web](https://github.com/VampiricHQ/web), the full-stack web framework for Blood.
+Website, offline demo and benchmark experiments for [Vampiric Web](https://github.com/VampiricHQ/web), the web framework for Blood.
+
+[Server mode](site/pages/conventions.html) compiles a native application for full-stack pages and JSON APIs. [Static mode](site/pages/static.html) compiles a native exporter that renders public pages at build time. This site uses static mode. Run `vamp build --release` in `site/ecosystem/` to produce `dist/`. See the [build guide](site/README.md) for checks and deployment.
 
 ## Building with Vamp CLI
 
@@ -8,7 +10,7 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 
 [Vamp CLI](https://github.com/VampiricHQ/cli) is a separate toolkit for Blood and Vampiric projects. Its goal is to be the [Vite+](https://viteplus.dev/guide/) of the Blood ecosystem. Today it creates, tests and builds Web apps, including this site. Blood version management and Cloud deployment are [planned](https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md).
 
-[Download Vamp CLI](https://github.com/VampiricHQ/cli/releases/latest) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
+[Download Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/latest) · [Install for your user](https://github.com/VampiricHQ/cli#install-for-your-user) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
 
 ## Explore the website
 
@@ -19,6 +21,13 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 - [Build and deploy the site](site/README.md) or [open the offline demo](demo/README.md).
 - [Explore the extension catalog](site/ecosystem/catalog.json), [submit an extension](site/ecosystem/README.md) or [use the agent skill](skills/vampiric-extension/SKILL.md).
 - [Review the search experiment](benchmarks/search/README.md).
+
+## Measure static builds
+
+The [static benchmark](benchmarks/static/README.md) builds a 252-page
+publication from Studio and a matching Gatsby site. The guide under
+`/docs/static/#timings` calculates medians from [the saved measurements](benchmarks/static/samples.csv)
+and publishes the source CSV. Rebuilding the website requires no Node setup.
 
 ## Verify the saved runs
 

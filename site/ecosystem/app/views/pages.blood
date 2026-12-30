@@ -1,0 +1,29 @@
+namespace ecosystem
+
+// Keep the views in registration order. The framework resolves each public
+// GET route to its URL and output file before the first page is written.
+priv struct SitePages {
+    routes: Vec<vamp_web.NamedRoute> = []
+    documents: Vec<str> = []
+}
+
+priv fn register_page(mut pages: SitePages, pattern: str, move markup: str, origin: str = "app/views/site.blood") {
+    let id = pages.routes.len().to_u32() + 1
+    let name = if pattern == "/" { "site_root" } else { "site${pattern.replace("/", ".")}" }
+    pages.routes.push(vamp_web.named_route(id, .{
+        method: "GET", pattern: pattern.clone(), name, handler: "write_pages", origin: origin.clone(),
+    }))
+    pages.documents.push(move markup)
+}
+
+priv fn write_pages(pages: SitePages, root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let plan = try { vamp_web.static_pages(pages.routes)? } catch {
+        issue => fail std.sys.io(.Invalid, "${issue.second} route ${issue.index} — ${issue.reason}"),
+    }
+    for page in plan {
+        let markup = pages.documents[page.id.to_u64() - 1]
+        let path = "$root/${page.file}"
+        std.sys.Fs.make_dir_all(std.path.parent(path) ?? root)?
+        std.sys.write_text(path, markup)?
+    }
+}

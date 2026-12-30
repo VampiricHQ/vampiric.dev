@@ -2,7 +2,7 @@
 
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://github.com/VampiricHQ/cli/releases/latest) separately. Keep the extracted CLI distribution together and add its `bin/` directory to your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/latest) separately. Verify the Linux x64 archive against `SHA256SUMS`, extract it into an empty directory and run `./bin/vamp install` there once, including when upgrading from 0.0.2. Put `~/.local/bin` on your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -10,14 +10,21 @@ The website builds offline with its included assets. Start in this repository’
 vamp version
 cd site/ecosystem
 blood check --frozen
-blood lint
-blood test --engine native
+blood lint --frozen
+blood test --frozen
+blood test --frozen --engine native
 vamp build --release
 ```
 
-The CLI compiles [the export entry](ecosystem/config/static.blood). The [Blood views](ecosystem/app/views/) share navigation, layout and metadata across the site. The exporter writes into a staging directory, then Vampiric validates the tree and publishes `site/ecosystem/dist/`. Keep the ownership receipt in `tmp/` with the output. Move an edited or untracked `dist/` aside before rebuilding. The separate `blood run` entry is a quick preview of the directory in `_site/`, useful when contributing a single extension.
+The CLI compiles [the directory exporter](ecosystem/config/static.blood). The [Blood views](ecosystem/app/views/) share navigation, layout and metadata. Every HTML document, including the standalone demo, benchmark reports, extension guides and 404 page, has a named Vampiric Web GET route. [The page registry](ecosystem/app/views/pages.blood) calls `vamp_web.static_pages` to validate the complete route set and choose output paths. The CLI checks the staging directory and publishes `site/ecosystem/dist/`. Keep the ownership receipt in `tmp/` with the output. Move an edited or untracked `dist/` aside before rebuilding.
+
+Use the same `register_page` helper for new pages and update [the route coverage test](ecosystem/static_pages_tests.blood). A directory URL like `/docs/` emits `docs/index.html`. A document such as `/404.html` keeps its filename. If two routes produce the same file, generation fails before writing any HTML. The separate `blood run` entry uses the same planner for an extension directory preview in `_site/`. See the [vendored code notes](ecosystem/vendor/) to refresh the framework.
 
 ## Edit a page
+
+The [homepage](pages/home.html) compares the two starters. Keep the commands in sync with the [server and API tutorial](pages/conventions.html) and the [static guide](pages/static.html). Use disposable projects to check the examples. The static starter selects its build target by the presence of `config/static.blood`. Move that file aside to try the server package and restore it before building static files again.
+
+The [Studio walkthrough](pages/hemocortex.html) and the optional `vamp new field_notes --static --hemocortex --no-wasm` blog starter use the [installed CLI](https://github.com/VampiricHQ/cli#install-for-your-user). The blog exporter reads published posts, covers and gallery images from the local project database. With Studio open, pass its live address to `vamp build --release --database`. Blog routes exist at build time only. Use the fixed-page Coast starter for the server mode exercise. This website builds from local files and does not require Studio or a database.
 
 Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/views/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/views/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html). To add an extension, follow the [contribution guide](ecosystem/README.md). Directory entries and guides are rendered from [catalog.json](ecosystem/catalog.json).
 
@@ -60,14 +67,17 @@ The preview uses the static-assets Worker named `vampiric-web`. The production d
 
 ```sh
 cf whoami
-(cd site/ecosystem && vamp build --release)
+(cd site/ecosystem && blood test --frozen --engine native && vamp build --release)
 stage=$(mktemp -d)/vampiric-web
 mkdir "$stage"
 cp -R site/ecosystem/dist "$stage/_site"
+diff -qr site/ecosystem/dist "$stage/_site"
+cp site/deploy/worker.config.json "$stage/"
 cd "$stage"
 cf deploy _site --dry-run
-cat .cloudflare/output/v1/workers/default/worker.config.json
-cf deploy _site
+cp worker.config.json .cloudflare/output/v1/workers/default/worker.config.json
+cf deploy --prebuilt --dry-run
+cf deploy --prebuilt
 ```
 
 The staged directory contains only public files. The existing optional checker can be run from a scratch checkout with that directory as `_site/` and `tools/check_site.py` alongside. This is a manual upload. A Git push by itself does not deploy the preview.
@@ -83,3 +93,7 @@ Add core members as articles in [team.html](pages/team.html), each with a title 
 Once the Team page is deployed, it combines both public feeds on page load. GitHub can cache updates for several minutes. If either feed is unavailable, or JavaScript is disabled, the saved snapshot stays visible. To update that fallback, run `python tools/team.py` from the repository root with both full checkouts on the branches you want to credit. Commit [credits.html](pages/credits.html) and new GitHub avatar PNGs. Builds use these saved files offline. The script downloads missing avatars only. The workflow resolves unfamiliar emails via GitHub commit metadata. If GitHub cannot identify an author, confirm their username in `HANDLES` and rerun the affected workflow. For local refreshes, map unrecognized authors in `HANDLES` and save a PNG manually if GitHub serves another format.
 
 The contributor list uses non-merge commit authors from both repositories, including documentation contributors. Rankings sum Git additions by author date for source files in the website’s `site/` and the framework’s `framework/`. This avoids counting the website twice after it moved. Daily bars share a scale across active days.
+
+## Update Web
+
+Run `vamp web update --dry-run` from `site/ecosystem/` to review the [pinned framework modules](ecosystem/vamp-web.lock.json), then `vamp web update`. Use `--offline` to select the installed runtime. Repeat the tests and static build before publication. The Worker config uses the generated 404 page for missing paths.

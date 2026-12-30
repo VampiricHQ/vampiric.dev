@@ -1,0 +1,97 @@
+namespace static_bench
+
+priv fn body_at(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let page = std.sys.Fs.read_text(path) ?? fail std.sys.io(.Invalid, path)
+    let parts = page.split("<main>")
+    if parts.len() != 2 { fail std.sys.io(.Invalid, "expected one main in $path") }
+    let content = parts[1].split("</main>")
+    if content.len() != 2 { fail std.sys.io(.Invalid, "missing end in $path") }
+    content[0].replace(" />", ">").replace("/>", ">")
+}
+
+priv fn verify(root: str, revision: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let a = "$root/field_notes/dist"
+    let b = "$root/gatsby/public"
+    let rows = stories(revision)?
+    let links = Vec.new<str>()
+    for i in 0..rows.len() {
+        let item = rows[rows.len() - i - 1]
+        let page = "posts/${item.slug}/index.html"
+        if !item.published {
+            if std.sys.Fs.exists("$a/$page")? || std.sys.Fs.exists("$b/$page")? { fail std.sys.io(.Invalid, "draft page") }
+            continue
+        }
+        links.push("<li><a href=\"/posts/${item.slug}/\">${item.title}</a></li>")
+        let content = body_at("$a/$page")?
+        if content != body_at("$b/$page")? || !content.contains("<h1>${item.title}</h1>") {
+            fail std.sys.io(.Invalid, "different article $page")
+        }
+        if !item.cover.is_empty() && !content.contains("src=\"/media/${item.cover}.png\" alt=\"${item.alt}\"") {
+            fail std.sys.io(.Invalid, "incorrect cover for $page")
+        }
+        for line in item.body.lines() {
+            if !content.contains("<p>$line</p>") { fail std.sys.io(.Invalid, "incorrect body for $page") }
+        }
+    }
+    for name in ["index.html", "posts/index.html"] {
+        let html = body_at("$a/$name")?
+        let n = if name == "index.html" { 5u64 } else { links.len() }
+        let expected = std.text.join(links.slice(0, n), "")
+        if html != body_at("$b/$name")? || !html.contains("<ul>$expected</ul>") {
+            fail std.sys.io(.Invalid, "mismatched archive $name")
+        }
+    }
+    for photo in ["identity", "project"] {
+        let path = "media/${cover_id(photo)?}.png"
+        let bytes = std.sys.Fs.read("../../brand/previews/$photo.png")?
+        if std.sys.Fs.read("$a/$path")? != bytes || std.sys.Fs.read("$b/$path")? != bytes { fail std.sys.io(.Invalid, path) }
+    }
+    if std.sys.Fs.read("$a/assets/vamp.css")? != std.sys.Fs.read("$b/assets/vamp.css")? { fail std.sys.io(.Invalid, "different CSS") }
+}
+
+priv fn build(root: str, gatsby: bool) -> u64 needs { std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let command = if gatsby { std.sys.command("./node_modules/.bin/gatsby") } else { std.sys.command("vamp") }
+    command.cwd = if gatsby { "$root/gatsby" } else { "$root/field_notes" }
+    command.args = if gatsby { ["build"] } else { ["build", "--release"] }
+    command.timeout_ns = 300_000_000_000
+    let start = std.sys.Clock.now()
+    let result = std.sys.Process.run_status(command)?
+    let elapsed = std.sys.Clock.now() - start
+    if result.status != .Code(0) {
+        fail std.sys.io(.Invalid, "build failed: ${result.stderr} ${result.stdout}")
+    }
+    elapsed
+}
+
+priv fn round(root: str, number: u64) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError } {
+    for path in ["field_notes/dist", "gatsby/public", "gatsby/.cache"] {
+        if std.sys.Fs.exists("$root/$path")? { fail std.sys.io(.Invalid, "expected a fresh fixture, found $path") }
+    }
+    let revision = 0u64
+    let gatsby_first = number % 2 == 0
+    for scenario in ["first", "unchanged", "edit"] {
+        if scenario == "edit" {
+            revision += 1
+            edit(root, revision)?
+        }
+        let first = build(root, gatsby_first)?
+        let second = build(root, !gatsby_first)?
+        verify(root, revision)?
+        let (vamp, gatsby) = if gatsby_first { (second, first) } else { (first, second) }
+        let order = if gatsby_first { "gatsby" } else { "vamp" }
+        std.sys.Stdio.write_out("$number,$scenario,$order,$vamp,$gatsby\n")?
+        gatsby_first = !gatsby_first
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock }
+    fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() != 2 { return 2 }
+    let root = std.sys.Fs.resolve(args[0])?
+    if args[1] == "prepare" { prepare(root)? }
+    else if args[1] == "verify" { verify(root, 0)? }
+    else { round(root, args[1].parse_u64() ?? return 2)? }
+    0
+}
