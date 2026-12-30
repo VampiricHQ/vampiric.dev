@@ -2,7 +2,7 @@ namespace db_host
 
 // The nonblocking launcher is common to both builds. The earlier 503s
 // belong to a separate diagnosis and cannot supply either denominator.
-priv fn replay_burst(dir: str, pin: str) -> (str, str)
+priv fn replay_burst(dir: str, pin: str, replies: bool = false) -> (str, str)
     needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     let manifest = exact_text("$dir/SHA256SUMS")?
     require(hash_bytes(manifest) == pin, "burst manifest SHA-256 mismatch")?
@@ -10,6 +10,9 @@ priv fn replay_burst(dir: str, pin: str) -> (str, str)
     let durations = Vec.new<u64>()
     let computed = ""
     let summary = "trial,p95_ns,vote_p95_ns,import_ns,cpu_us,peak_bytes\n"
+    if replies {
+        summary = "trial,p50_ns,p95_ns,p99_ns,ranked_p95_ns,vote_p95_ns,reply_p95_ns,reply_post_mean_ns,reply_get_mean_ns,cpu_us,peak_bytes\n"
+    }
     for (name, group) in [("direct-first", "direct"), ("optimized-first", "optimized"),
                           ("optimized-second", "optimized"), ("direct-repeat", "direct")] {
         let raw = exact_text("$dir/$name.json")?
@@ -35,21 +38,56 @@ priv fn replay_burst(dir: str, pin: str) -> (str, str)
         bind_build(mut hashes, "warmup", d.warmup_sha256)?
         bind_build(mut hashes, group, d.db_sha256)?
         let vote = 0u64
+        let ranked = 0u64
+        let reply = 0u64
         for a in m.actions {
             if a.kind == "vote" && a.successes == 120 { vote = a.p95_ns }
+            if a.kind == "reply" && a.successes == 60 { reply = a.p95_ns }
+            if a.kind == "ranked" && a.successes == 420 { ranked = a.p95_ns }
         }
         require(vote > 0, "missing votes")?
-        durations.push(m.p95_ns)
-        summary.push("$name,${m.p95_ns},$vote,${sample.processes.import_ns},${m.cpu_us},${m.peak_bytes}\n")
+        if replies {
+            require(reply > 0 && ranked > 0, "missing replies or ranked reads")?
+            let (post, get) = reply_phases(d)?
+            durations.push(reply)
+            summary.push("$name,${m.p50_ns},${m.p95_ns},${m.p99_ns},$ranked,$vote,$reply,$post,$get,${m.cpu_us},${m.peak_bytes}\n")
+        } else {
+            durations.push(m.p95_ns)
+            summary.push("$name,${m.p95_ns},$vote,${sample.processes.import_ns},${m.cpu_us},${m.peak_bytes}\n")
+        }
     }
     require(computed == manifest, "unexpected burst manifest entry")?
     require((hashes.get("direct") ?? "") != (hashes.get("optimized") ?? ""), "unchanged writer")?
-    (move summary, rank_chart(durations, true)?)
+    let svg = if replies {
+        paired_chart(durations, .{ app: "Nightwire replies", mode: "server",
+            title: "Posting a reply in Nightwire", workload: "60 replies among 600 actions per minute",
+            count: 600, memory: "512 MiB" })?
+    } else { rank_chart(durations, true)? }
+    (move summary, move svg)
 }
 
-priv fn verify_burst(dir: str, pin: str, chart: bool)
+priv fn reply_phases(report: Report) -> (u64, u64) fails { std.sys.IoError } {
+    let post = 0u64
+    let get = 0u64
+    let count = 0u64
+    for row in report.observations {
+        if row.kind != "reply" { continue }
+        require(row.post_disposition == "acknowledged" && row.post_status == 303 && row.follow_status == 200 &&
+                row.post_started_ns < row.post_finished_ns && row.post_finished_ns <= row.read_started_ns &&
+                row.read_started_ns < row.read_finished_ns && row.read_finished_ns == row.finished_ns &&
+                row.finished_ns > row.due_ns && row.finished_ns - row.due_ns < 2_000_000_000,
+                "incomplete reply timing")?
+        count += 1
+        post += row.post_finished_ns - row.post_started_ns
+        get += row.read_finished_ns - row.read_started_ns
+    }
+    require(count == 60, "expected 60 replies")?
+    (post/count, get/count)
+}
+
+priv fn verify_burst(dir: str, pin: str, chart: bool, replies: bool = false)
     needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
-    let (csv, svg) = replay_burst(dir, pin)?
+    let (csv, svg) = replay_burst(dir, pin, replies)?
     if chart { std.sys.Stdio.write_out(svg)? }
     else { std.sys.Stdio.write_out(csv)? }
 }

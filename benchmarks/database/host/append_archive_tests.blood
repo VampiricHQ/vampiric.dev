@@ -1,0 +1,58 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "B04 replay Nightwire insert pairs with the same server client and both embedded memory exclusions" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let root = "../results/appends-v1"
+        let pin = "3bee9416d6320ec31eb6d74c5daf612a094d2c9a9447efdf7ab59634eace4c54"
+        let (summary, svg) = replay_burst("$root/server", pin, true)?
+        assert summary == exact_text("$root/server/summary.csv")?
+        assert svg == exact_text("$root/server/replies.svg")?
+        assert svg.contains("Shorter is faster") && svg.contains("Posting a reply")
+        let (_, overall) = replay_burst("$root/server", pin)?
+        assert overall == exact_text("$root/server/overall.svg")?
+
+        let before = exact_text("$root/server/direct-first.json")?
+        let reference = std.json.decode<Sample>(before)?
+        let app = reference.driver ?? fail std.sys.io(.Invalid, "missing server report")
+        let report = app.clone()
+        for row in mut report.observations {
+            if row.kind == "reply" {
+                row.post_finished_ns = row.read_finished_ns
+                break
+            }
+        }
+        assert (try reply_phases(report)) is .Err(_)
+
+        let sums = exact_text("$root/embedded/SHA256SUMS")?
+        assert hash_bytes(sums) == "ba32104255f86f3d0e9db317f17e5800d533850f6d24ccfed3625c224ba5525e"
+        let expected = ""
+        for name in ["direct-first", "optimized-first", "optimized-second", "direct-repeat"] {
+            let raw = exact_text("$root/embedded/$name.json")?
+            let sha = hash_bytes(raw)
+            expected.push("$sha  $name.json\n")
+            assert sums.starts_with(expected)
+            if name.starts_with("direct-") {
+                let failure = LoadFailure { failure: "oom" }
+                assert raw == "${std.json.encode(failure)}\n"
+                continue
+            }
+            let audit = audit_control(raw, sha)?
+            let sample = std.json.decode<Sample>(raw)?
+            let d = sample.driver ?? fail std.sys.io(.Invalid, name)
+            assert audit.exploratory && audit.failure.is_empty() && audit.app == "nightwire"
+            assert audit.profile == "micro" && audit.mode == "embedded" && audit.round == 1
+            assert audit.window_ns == 60_000_000_000 && d.fixture == "scored"
+            assert audit.history_verified && audit.reopened_rows == .Some(260_174)
+            assert audit.metrics.successes == 600 && audit.metrics.offered == 600
+            assert audit.metrics.errors == 0 && audit.metrics.retries == 0
+            assert app.host_sha256 == d.host_sha256 && app.fixture_sha256 == d.fixture_sha256
+            assert app.trace_sha256 == d.trace_sha256 && app.warmup_sha256 == d.warmup_sha256
+            assert std.json.encode(reference.host) == std.json.encode(sample.host)
+            assert d.app_sha256 == "a93fb80dbf6773552dc63801a69d94e527be1f452849b06562ca13a6ce7f4a07"
+            assert d.db_sha256.is_empty() && sample.memory_events_clear && sample.peak_bytes < 536_870_912
+            let _ = reply_phases(d)?
+        }
+        assert sums == expected
+    }
+}

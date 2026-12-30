@@ -1,0 +1,30 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "B04 client pool replays both local controls with the same Nightwire executable" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/client-pool-v1"
+        let sums = ""
+        for (n, clients, span, lag, rows, sha) in [
+            (100u64, 16u64, 5_000_000_000u64, 273_035u64, 1_129u64,
+             "8961b926d4a6fbea61c96a5fddcf3dd7ebf1d4f0d18a17c95fe0ff89d1bd3ee1"),
+            (2_000u64, 64u64, 60_000_000_000u64, 576_158u64, 1_680u64,
+             "a47e2742fbc45845eaf7d47a332ab5de3039d168b3f16eb0987ef8a90dd2f243"),
+        ] {
+            let file = "gate-$n.json"
+            let raw = exact_text("$dir/$file")?
+            let w = audit_control(raw, sha)?
+            let d = std.json.decode<Sample>(raw)?.driver ?? fail std.sys.io(.Invalid, file)
+            assert w.exploratory && w.failure.is_empty() && w.app == "nightwire"
+            assert w.profile == "micro" && w.mode == "embedded" && w.window_ns == span
+            assert w.history_verified && w.reopened_rows == .Some(rows)
+            assert w.metrics.offered == n && w.metrics.successes == n && w.metrics.retries == 0
+            assert w.metrics.max_lag_ns == lag && d.max_active == 2 && d.fixture == "quick"
+            assert database_benchmark.client_limit(n) == clients
+            assert d.app_sha256 == "a93fb80dbf6773552dc63801a69d94e527be1f452849b06562ca13a6ce7f4a07"
+            assert d.host_sha256 == "4c67c417883e00f12f9dd2184d820bef1579b9b6478434cdc157573cb6987168"
+            sums.push("$sha  $file\n")
+        }
+        assert sums == exact_text("$dir/SHA256SUMS")?
+    }
+}
