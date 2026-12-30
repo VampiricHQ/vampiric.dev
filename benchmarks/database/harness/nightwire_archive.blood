@@ -1,9 +1,10 @@
 namespace database_benchmark
 
-// This excluded trial has no lost reply acknowledgements and both racing
-// votes returned 303 in each block. Count each race once. An ordinary
-// rejected vote must be absent for the predicted disk inventory to match.
-pub fn acknowledged_nightwire_inventory(size: str, actions: [Action], writes: [TimedWrite])
+// Forecast an excluded trial from confirmed effects. The caller must
+// compare this with both saved inventories. A nominated uncertain reply
+// must be absent on disk, with no gap in the remaining reply IDs.
+pub fn acknowledged_nightwire_inventory(size: str, actions: [Action], writes: [TimedWrite],
+                                        absent_reply: u64 = 0)
     -> Inventory fails { std.sys.IoError } {
     let outcomes = timed_writes(size, actions, writes)?
     let s = scale(size)
@@ -11,10 +12,15 @@ pub fn acknowledged_nightwire_inventory(size: str, actions: [Action], writes: [T
     let roots = s.related - stories
     let ids = Set.new<u64>()
     let high = roots
+    let skipped = false
     for a in actions {
         if a.method != "POST" { continue }
         let receipt = outcomes.get(a.id) ?? fail std.sys.io(.Invalid, "missing Nightwire receipt")
         if a.kind == "reply" {
+            if a.id == absent_reply && receipt.uncertain && !receipt.acknowledged && receipt.comment_id == 0 {
+                skipped = true
+                continue
+            }
             let id = receipt.comment_id
             if !receipt.acknowledged || id <= roots || !ids.insert(id) {
                 fail std.sys.io(.Invalid, "missing or reused Nightwire reply ID")
@@ -24,6 +30,7 @@ pub fn acknowledged_nightwire_inventory(size: str, actions: [Action], writes: [T
             fail std.sys.io(.Invalid, "unresolved Nightwire vote")
         }
     }
+    if absent_reply != 0 && !skipped { fail std.sys.io(.Invalid, "expected an uncertain Nightwire reply") }
     if high - roots != ids.len() { fail std.sys.io(.Invalid, "gap in Nightwire reply IDs") }
     let rows = seed_records("nightwire", size)
     for receipt in writes {

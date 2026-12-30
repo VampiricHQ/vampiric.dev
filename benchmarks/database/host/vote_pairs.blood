@@ -1,0 +1,122 @@
+namespace db_host
+
+@derive(Copy)
+priv struct VotePhases {
+    solo_p95: u64, solo_mean: u64, paired_max: u64, paired_mean: u64,
+    solo_post: u64, solo_get: u64, paired_post: u64, paired_get: u64,
+}
+
+// Classify by scheduled arrival, independent of how quickly either vote
+// finished. For 12 samples the nearest-rank p95 equals the maximum.
+priv fn vote_phases(report: Report) -> VotePhases fails { std.sys.IoError } {
+    let solo = Vec.new<u64>()
+    let solo_ns = 0u64
+    let paired = 0u64
+    let paired_ns = 0u64
+    let paired_max = 0u64
+    let solo_post = 0u64
+    let solo_get = 0u64
+    let paired_post = 0u64
+    let paired_get = 0u64
+    let rows = report.observations
+    for i in 0u64..rows.len() {
+        let r = rows[i]
+        if r.kind != "vote" { continue }
+        require(r.post_disposition == "acknowledged" && r.post_status == 303 && r.follow_status == 200 &&
+                r.due_ns <= r.dispatched_ns && r.dispatched_ns <= r.post_started_ns &&
+                r.post_started_ns < r.post_finished_ns && r.post_finished_ns <= r.read_started_ns &&
+                r.read_started_ns < r.read_finished_ns && r.read_finished_ns == r.finished_ns &&
+                r.finished_ns - r.due_ns < 2_000_000_000, "incomplete vote timing")?
+        let prev = i > 0 && rows[i-1].due_ns == r.due_ns
+        let next = i+1 < rows.len() && rows[i+1].due_ns == r.due_ns
+        require(!(prev && next) && (!prev || rows[i-1].kind == "vote") &&
+                (!next || rows[i+1].kind == "vote"), "unexpected vote pair")?
+        let time = r.finished_ns - r.due_ns
+        let post = r.post_finished_ns - r.post_started_ns
+        let get = r.read_finished_ns - r.read_started_ns
+        if prev || next {
+            paired += 1
+            paired_ns += time
+            paired_max = std.num.max(paired_max, time)
+            paired_post += post
+            paired_get += get
+        } else {
+            solo.push(time)
+            solo_ns += time
+            solo_post += post
+            solo_get += get
+        }
+    }
+    require(solo.len() == 108 && paired == 12 && report.missed_races == 0, "unexpected vote schedule")?
+    solo.sort()
+    .{ solo_p95: solo[(solo.len()*95-1)/100], solo_mean: solo_ns/solo.len(),
+       paired_max, paired_mean: paired_ns/paired, solo_post: solo_post/solo.len(),
+       solo_get: solo_get/solo.len(), paired_post: paired_post/paired, paired_get: paired_get/paired }
+}
+
+priv fn replay_votes(dir: str, pin: str) -> (str, str)
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let manifest = exact_text("$dir/SHA256SUMS")?
+    require(hash_bytes(manifest) == pin, "vote manifest SHA-256 mismatch")?
+    let hashes = Map.new<str, str>()
+    let computed = ""
+    let mode = ""
+    let times = Vec.new<u64>()
+    let csv = "mode,trial,p50_ns,p95_ns,p99_ns,ranked_p95_ns,vote_p95_ns,reply_p95_ns,solo_vote_p95_ns,solo_vote_mean_ns,paired_vote_max_ns,paired_vote_mean_ns,solo_post_mean_ns,solo_get_mean_ns,paired_post_mean_ns,paired_get_mean_ns,db_calls,db_ns,cpu_us,peak_bytes,reopened_rows\n"
+    for (name, build) in [("before-1", "before"), ("after-1", "after"), ("after-2", "after"), ("before-2", "before")] {
+        let raw = exact_text("$dir/$name.json")?
+        let sha = hash_bytes(raw)
+        require(!computed.contains(sha), "repeated vote report $name")?
+        computed.push("$sha  $name.json\n")
+        require(manifest.starts_with(computed), "unexpected vote report $name")?
+        let audit = audit_control(raw, sha)?
+        let sample = std.json.decode<Sample>(raw) ?? fail std.sys.io(.Invalid, name)
+        let d = sample.driver ?? fail std.sys.io(.Invalid, name)
+        let m = audit.metrics
+        if mode.is_empty() { mode = audit.mode.clone() }
+        require(audit.exploratory && audit.app == "nightwire" && audit.mode == mode &&
+                (mode == "embedded" || mode == "server") && audit.profile == "micro" &&
+                audit.round == 1 && audit.window_ns == 60_000_000_000 && d.fixture == "scored" &&
+                sample.budget.cpus == "0" && sample.host.driver_cpu == "8", "unexpected vote workload")?
+        require(audit.failure.is_empty() && audit.history_verified && audit.reopened_rows == .Some(260_174) &&
+                m.offered == 600 && m.successes == 600 && m.errors == 0 && m.retries == 0 &&
+                m.actions.len() == 3 && m.missing_timings == 0, "incomplete vote evidence")?
+        bind_build(mut hashes, "machine", hash_bytes(std.json.encode(sample.host)))?
+        bind_build(mut hashes, "driver", d.host_sha256)?
+        bind_build(mut hashes, "fixture", d.fixture_sha256)?
+        bind_build(mut hashes, "schedule", d.trace_sha256)?
+        bind_build(mut hashes, "warmup", d.warmup_sha256)?
+        if mode == "server" {
+            bind_build(mut hashes, "nightwire", d.app_sha256)?
+            bind_build(mut hashes, build, d.db_sha256)?
+        } else {
+            require(d.db_sha256.is_empty(), "unexpected standalone executable")?
+            bind_build(mut hashes, build, d.app_sha256)?
+        }
+        let ranked = 0u64
+        let vote = 0u64
+        let reply = 0u64
+        for a in m.actions {
+            if a.kind == "ranked" && a.successes == 420 { ranked = a.p95_ns }
+            if a.kind == "vote" && a.successes == 120 { vote = a.p95_ns }
+            if a.kind == "reply" && a.successes == 60 { reply = a.p95_ns }
+        }
+        require(ranked > 0 && vote > 0 && reply > 0, "incomplete action breakdown")?
+        let p = vote_phases(d)?
+        let count = audit.reopened_rows ?? fail std.sys.io(.Invalid, name)
+        times.push(vote)
+        csv.push("$mode,$name,${m.p50_ns},${m.p95_ns},${m.p99_ns},$ranked,$vote,$reply,${p.solo_p95},${p.solo_mean},${p.paired_max},${p.paired_mean},${p.solo_post},${p.solo_get},${p.paired_post},${p.paired_get},${m.db_calls},${m.db_ns},${m.cpu_us},${m.peak_bytes},$count\n")
+    }
+    require(computed == manifest, "unexpected vote manifest entry")?
+    require((hashes.get("before") ?? "") != (hashes.get("after") ?? ""), "unchanged vote build")?
+    let svg = paired_chart(times, .{ app: "Nightwire votes", mode, title: "Voting on a story in Nightwire",
+        workload: "108 solo votes and 6 simultaneous pairs among 600 actions", count: 600, memory: "512 MiB" })?
+    (move csv, move svg)
+}
+
+priv fn verify_votes(dir: str, pin: str, chart: bool)
+    needs { std.sys.Fs, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let (csv, svg) = replay_votes(dir, pin)?
+    if chart { std.sys.Stdio.write_out(svg)? }
+    else { std.sys.Stdio.write_out(csv)? }
+}

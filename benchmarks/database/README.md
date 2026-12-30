@@ -10,6 +10,8 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Run a local example](https://hemocortex.com/) using [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) or [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally). Each README walks through setup on your own machine.
 
+- [Replay the Nightwire vote comparison](results/votes-v1/). The indexed score update made vote p95 1.92–1.94× faster embedded and 1.02–1.44× faster on the server in eight repeat runs. Simultaneous server votes were slower on average. The archive includes the first eight attempts and both exclusions.
+
 - [Replay the Nightwire insert comparison](results/appends-v1/). The updated embedded engine completed two 600-action runs where both earlier attempts ran out of memory. Server reply p95 improved by factors of 1.99 and 1.69. Votes were slower in both pairs.
 
 - [Check the load generator](results/client-pool-v1/) with 16 and 64 clients. Two local controls and a simulated high-overlap trace distinguish late dispatch from slow service responses.

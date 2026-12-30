@@ -68,6 +68,31 @@ priv fn nightwire_trial(size: str, count: u64) -> (Vec<Action>, Vec<TimedWrite>,
     (move actions, move writes, move rows)
 }
 
+test "Nightwire archive only omits the named uncertain reply with contiguous confirmed IDs" {
+    let (actions, writes, _) = nightwire_trial("quick", 100)
+    let end = 0u64
+    let first = 0u64
+    for i in 0..writes.len() {
+        if writes[i].comment_id == 810 { end = i }
+        if writes[i].comment_id == 801 { first = i }
+    }
+    let absent = writes[end].id
+    assert (try acknowledged_nightwire_inventory("quick", actions, writes, absent)) is .Err(_)
+    let confirmed = writes[end]
+    writes[end] = TimedWrite { id: absent, acknowledged: false, uncertain: true, comment_id: 0 }
+    assert (try acknowledged_nightwire_inventory("quick", actions, writes)) is .Err(_)
+    assert (try acknowledged_nightwire_inventory("quick", actions, writes, writes[first].id)) is .Err(_)
+    let rows = acknowledged_nightwire_inventory("quick", actions, writes, absent)?
+    assert rows.comments == 809 && rows.votes == 19 && rows.points == 19
+    writes[end].uncertain = false
+    assert (try acknowledged_nightwire_inventory("quick", actions, writes, absent)) is .Err(_)
+    writes[end] = confirmed
+    let gap = writes[first].id
+    writes[first] = TimedWrite { id: gap, acknowledged: false, uncertain: true, comment_id: 0 }
+    assert (try acknowledged_nightwire_inventory("quick", actions, writes, gap)) is .Err(e) &&
+        e.path == "gap in Nightwire reply IDs"
+}
+
 test "timed Nightwire checks six quick blocks with reversed replies and 114 distinct votes" {
     let (actions, writes, rows) = nightwire_trial("quick", 600)
     assert writes.len() == 180

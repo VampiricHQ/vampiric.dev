@@ -241,12 +241,16 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
                            args[0] == "--verify-burst" || args[0] == "--burst-chart" ||
                            args[0] == "--verify-replies" || args[0] == "--reply-chart" ||
                            args[0] == "--verify-join" || args[0] == "--join-chart" ||
+                           args[0] == "--verify-votes" || args[0] == "--vote-chart" ||
                            args[0] == "--verify-views" || args[0] == "--verify-traffic" ||
                            args[0] == "--verify-micro-traffic" || args[0] == "--verify-pinned-readers" ||
                            args[0] == "--verify-coven" || args[0] == "--coven-chart") {
         let checked = if args[0] == "--verify-native" { try verify_native(args[1], args[2]) }
             else if args[0] == "--verify-join" || args[0] == "--join-chart" {
                 try verify_join(args[1], args[2], args[0] == "--join-chart")
+            }
+            else if args[0] == "--verify-votes" || args[0] == "--vote-chart" {
+                try verify_votes(args[1], args[2], args[0] == "--vote-chart")
             }
             else if args[0] == "--verify-burst" || args[0] == "--burst-chart" {
                 try verify_burst(args[1], args[2], args[0] == "--burst-chart")

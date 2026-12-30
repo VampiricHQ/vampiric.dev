@@ -1,0 +1,98 @@
+namespace db_host
+
+// Pin both initial series and both repeats independently. A server run may only change its
+// database executable. Both embedded builds include the engine in the app.
+@timeout(ms: 120_000)
+test "B04 replay Nightwire votes on both transports including the two excluded trials" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let client = "a93fb80dbf6773552dc63801a69d94e527be1f452849b06562ca13a6ce7f4a07"
+        let updated = "dfe9f98ac44c30e8f7ce980578cfbb3f19fa3ed2a842efdedd953e1171672ebb"
+        let old_db = "3c2320a001a0f5408894481b926d328d7f1419a4ab86647a08c4b8566c22b754"
+        let new_db = "f1905677656385c20dc9b4d41b48bbcf733f935e0c2215e2403d8d7904e5440d"
+        let seen = Set.new<str>()
+        let inputs = Map.new<str, str>()
+        for (folder, pin) in [
+            ("embedded", "1aede64307bd95f95aa4a5a6755cfb7f38bef17b8b55b4aea9715de6d0e0af59"),
+            ("server", "ae43b0d3860f489fec9c6ead6c2431dc46279fa9e0ef39d60c13feda0ebf29ac"),
+            ("embedded-repeat", "16873d88da0721bb1b5f20a0aec92fc8b18733b8ffcf3e20ce64b66ae72bcbb8"),
+            ("server-repeat", "149d592f13096bdeac0da6fe6d763c75ddb0c1a0a9a7142d4212eb31f1f99df9"),
+        ] {
+            let dir = "../results/votes-v1/$folder"
+            let mode = if folder.starts_with("embedded") { "embedded" } else { "server" }
+            if !folder.ends_with("-repeat") {
+                assert (try replay_votes(dir, pin)) is .Err(e) && e.path == "incomplete vote evidence"
+            } else {
+                let (csv, svg) = replay_votes(dir, pin)?
+                assert csv == exact_text("$dir/summary.csv")?
+                assert svg == exact_text("$dir/latency.svg")?
+                assert svg.contains("Hemocortex $mode on Nightwire votes") && svg.contains("Shorter is faster")
+            }
+            let manifest = ""
+            for name in ["before-1", "after-1", "after-2", "before-2"] {
+                let raw = exact_text("$dir/$name.json")?
+                assert seen.insert(hash_bytes(raw))
+                manifest.push("${hash_bytes(raw)}  $name.json\n")
+                let sample = std.json.decode<Sample>(raw)?
+                if !folder.ends_with("-repeat") {
+                    let audit = audit_control(raw, hash_bytes(raw))?
+                    assert audit.mode == mode && audit.app == "nightwire" && audit.exploratory
+                    assert audit.profile == "micro" && audit.metrics.offered == 600
+                    assert "${std.json.encode(audit)}\n" == exact_text("$dir/$name.audit.json")?
+                    if mode == "embedded" && name == "after-2" {
+                        assert audit.failure == "missing-evidence" && !audit.history_verified
+                        assert audit.metrics.successes == 599 && audit.metrics.errors == 1
+                        check_rejected_reply(sample)?
+                    } else if mode == "server" && name == "before-2" {
+                        assert audit.failure == "generator-overload" && audit.history_verified
+                        assert audit.metrics.successes == 600 && audit.reopened_rows == .Some(260_174)
+                        assert audit.metrics.max_lag_ns == 10_825_578
+                    } else {
+                        assert audit.failure.is_empty() && audit.history_verified
+                        assert audit.metrics.successes == 600 && audit.reopened_rows == .Some(260_174)
+                    }
+                }
+                let d = sample.driver ?? fail std.sys.io(.Invalid, name)
+                assert d.host_sha256 == "a02d47ddc0685eb2f429cdee39cddd3e0cf1ebda4ee2a8ec406bc0b84c527ed3"
+                bind_build(mut inputs, "host", hash_bytes(std.json.encode(sample.host)))?
+                bind_build(mut inputs, "schedule", d.trace_sha256)?
+                bind_build(mut inputs, "fixture", d.fixture_sha256)?
+                bind_build(mut inputs, "warmup", d.warmup_sha256)?
+                let before = name.starts_with("before")
+                if mode == "embedded" {
+                    let app = if before { client } else { updated }
+                    assert d.app_sha256 == app && d.db_sha256.is_empty()
+                } else {
+                    let db = if before { old_db } else { new_db }
+                    assert d.app_sha256 == client && d.db_sha256 == db
+                }
+            }
+            assert manifest == exact_text("$dir/SHA256SUMS")? && hash_bytes(manifest) == pin
+        }
+    }
+}
+
+priv fn check_rejected_reply(sample: Sample)
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let work = database_benchmark.prepare("nightwire", "scored", 1, 600, temp.join("input.csv")?)?
+    let d = sample.driver ?? fail std.sys.io(.Invalid, "missing driver")
+    let inventory = sample.records ?? fail std.sys.io(.Invalid, "missing inventory")
+    let rows = verify_failed_nightwire(work, d, inventory, 205)?
+    require(rows.rows == 260_173 && rows.comments == 200_059 && rows.points == 114 &&
+            rows.votes == 114, "unexpected inventory after refused reply")?
+    let forged = inventory.clone()
+    let altered = rows.clone()
+    altered.comments += 1
+    altered.rows += 1
+    forged.expected = .Some(altered.clone())
+    forged.observed = .Some(move altered)
+    require((try verify_failed_nightwire(work, d, forged, 205)) is .Err(e) &&
+            e.path == "Nightwire acknowledgements disagree with disk", "accepted an extra reply")?
+    let missed = d.observations[204]
+    require(missed.id == 205 && missed.kind == "reply" && missed.active == 5 && missed.post_status == 503 &&
+            missed.post_disposition == "unacknowledged" && missed.db_calls == 0, "unexpected failed request")?
+    for i in 200u64..204 {
+        require(d.observations[i].finished_ns > missed.dispatched_ns, "expected overlapping requests")?
+    }
+}

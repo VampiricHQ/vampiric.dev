@@ -2,7 +2,8 @@ namespace db_host
 
 // Preserve the failed HTTP result. Compare the effects of confirmed
 // transactions with both saved inventories without claiming read visibility.
-priv fn verify_failed_nightwire(work: database_benchmark.Plan, report: Report, audit: RecordAudit)
+priv fn verify_failed_nightwire(work: database_benchmark.Plan, report: Report, audit: RecordAudit,
+                                absent_reply: u64 = 0)
     -> database_benchmark.Inventory fails { std.sys.IoError } {
     require(!report.valid && !report.state_checked && report.read_order.is_empty() && report.fixture == "scored" &&
             report.state_error == "unsuccessful or unbound read" && report.observations.len() == work.actions.len() &&
@@ -32,7 +33,8 @@ priv fn verify_failed_nightwire(work: database_benchmark.Plan, report: Report, a
                 allocations.push(Allocation { id: receipt.comment_id, start: row.post_started_ns, end: row.post_finished_ns })
             }
         } else {
-            require(a.kind == "vote" && a.race == 0 && receipt.uncertain && row.post_status == 503 &&
+            let eligible = a.kind == "vote" || (a.kind == "reply" && a.id == absent_reply)
+            require(eligible && a.race == 0 && receipt.uncertain && row.post_status == 503 &&
                     !row.successful && row.read_started_ns == 0 && row.read_finished_ns == 0,
                     "unresolved Nightwire write")?
         }
@@ -48,7 +50,7 @@ priv fn verify_failed_nightwire(work: database_benchmark.Plan, report: Report, a
         now = std.num.max(now, slot.start)
         require(now < slot.end, "impossible Nightwire allocation order")?
     }
-    let replay = database_benchmark.acknowledged_nightwire_inventory(report.fixture, work.actions, writes)?
+    let replay = database_benchmark.acknowledged_nightwire_inventory(report.fixture, work.actions, writes, absent_reply)?
     let expected = audit.expected ?? fail std.sys.io(.Invalid, "missing Nightwire prediction")
     let observed = audit.observed ?? fail std.sys.io(.Invalid, "missing Nightwire disk inventory")
     let reference = std.json.encode(replay)

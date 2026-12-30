@@ -1,0 +1,68 @@
+namespace db_host
+
+// Reuse existing measurements with the new archive names in a private
+// directory. The append comparison includes a vote regression in both pairs.
+@timeout(ms: 120_000)
+test "B04 vote pairs replay all 120 votes per trial and reject mixed or repeated reports" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("votes")?
+        std.sys.Fs.create_dir_mode(dir, 448)?
+        let sums = ""
+        for (name, original) in [("before-1", "direct-first"), ("after-1", "optimized-first"),
+                                 ("after-2", "optimized-second"), ("before-2", "direct-repeat")] {
+            let raw = exact_text("../results/appends-v1/server/$original.json")?
+            private_text("$dir/$name.json", raw)?
+            sums.push("${hash_bytes(raw)}  $name.json\n")
+        }
+        private_text("$dir/SHA256SUMS", sums)?
+        let pin = hash_bytes(sums)
+        assert (try replay_votes(dir, hash_bytes("substitute"))) is .Err(_)
+        let (csv, svg) = replay_votes(dir, pin)?
+        assert csv.count("\n") == 5
+        assert csv.contains("server,before-1,10893109,26217488,32694847,14230543,23546265,32001302,22838227,15847147,51985038,28583491,14847586,714330,20382650,7829429,9354,7353222388,6231641,420769792,260174\n")
+        assert svg.contains("Hemocortex server on Nightwire votes") && svg.contains("Shorter is faster")
+        assert svg.contains("23.5 ms before and 24.3 ms after") && svg.contains("20.6 ms before and 35.9 ms after")
+        assert svg.count(">slower<") == 2
+
+        let file = "$dir/after-1.json"
+        let original = hash_bytes(exact_text(file)?)
+        let mixed = exact_text("../results/appends-v1/embedded/optimized-first.json")?
+        std.sys.write_text(file, mixed)?
+        assert (try replay_votes(dir, pin)) is .Err(e) && e.path == "unexpected vote report after-1"
+        let mixed_sums = sums.replace(original, hash_bytes(mixed))
+        std.sys.write_text("$dir/SHA256SUMS", mixed_sums)?
+        assert (try replay_votes(dir, hash_bytes(mixed_sums))) is .Err(e) && e.path == "unexpected vote workload"
+        let repeated = exact_text("$dir/before-1.json")?
+        std.sys.write_text(file, repeated)?
+        let repeated_sums = sums.replace(original, hash_bytes(repeated))
+        std.sys.write_text("$dir/SHA256SUMS", repeated_sums)?
+        assert (try replay_votes(dir, hash_bytes(repeated_sums))) is .Err(e) && e.path == "repeated vote report after-1"
+    }
+}
+
+test "B04 vote pairs separate POST and GET and require six complete simultaneous pairs" {
+    provide { std.sys.SystemFs } {
+        let raw = exact_text("../results/appends-v1/embedded/optimized-second.json")?
+        let d = std.json.decode<Sample>(raw)?.driver ?? fail std.sys.io(.Invalid, "embedded")
+        let p = vote_phases(d)?
+        assert p.solo_p95 == 26_083_519 && p.solo_mean == 16_689_848
+        assert p.paired_max == 27_444_777 && p.paired_mean == 17_723_522
+        assert p.solo_post == 15_970_118 && p.solo_get == 464_451
+        assert p.paired_post == 16_614_116 && p.paired_get == 858_991
+        d.missed_races = 1
+        assert (try vote_phases(d)) is .Err(_)
+        d.missed_races = 0
+        for i in 1u64..d.observations.len() {
+            if d.observations[i-1].due_ns == d.observations[i].due_ns {
+                d.observations[i].due_ns += 1
+                assert (try vote_phases(d)) is .Err(_)
+                d.observations[i].due_ns -= 1
+                d.observations[i].post_finished_ns = d.observations[i].read_finished_ns
+                break
+            }
+        }
+        assert (try vote_phases(d)) is .Err(e) && e.path == "incomplete vote timing"
+    }
+}
