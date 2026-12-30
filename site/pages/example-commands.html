@@ -75,17 +75,17 @@ tmp/@app server --database tmp/demo.sqlite3 --port @port --workers 2</code></pre
   </details>
   <details>
     <summary>Use PostgreSQL 18</summary>
-    <p>Create a disposable database on trusted loopback. Follow the <a href="https://github.com/VampiricHQ/@app/blob/main/POSTGRES.md">PostgreSQL setup guide</a> to put its connection settings in a private <code>tmp/pg-local.json</code> file. The app connects to 127.0.0.1 with TLS disabled.</p>
+    <p>Create a disposable database on trusted loopback. Follow the <a href="https://github.com/VampiricHQ/@app/blob/@revision/POSTGRES.md">PostgreSQL setup guide</a> to put its connection settings in a private <code>@pgfile</code> file. The app connects to 127.0.0.1 with TLS disabled.</p>
     <div class="editor">
       <div class="filebar">@icon(terminal) PostgreSQL @copy</div>
       <pre class="brief"><code data-lang="shell">blood build @app.main -o tmp/@app
-tmp/@app db prepare --database pg:tmp/pg-local.json
-tmp/@app server --database pg:tmp/pg-local.json --port @port --workers 2</code></pre>
+tmp/@app db prepare --database pg:@pgfile
+tmp/@app server --database pg:@pgfile --port @port --workers 2</code></pre>
     </div>
   </details>
   <details>
     <summary>Use MySQL 8.4</summary>
-    <p>Install MariaDB Connector/C 3.x and follow the <a href="https://github.com/VampiricHQ/@app/blob/main/MYSQL.md">MySQL setup guide</a> to configure an empty database and private Unix socket. The comparison build uses one database worker.</p>
+    <p>Install MariaDB Connector/C 3.x and follow the <a href="https://github.com/VampiricHQ/@app/blob/@revision/MYSQL.md">MySQL setup guide</a> to configure an empty database and private Unix socket. The comparison build uses one database worker.</p>
     <div class="editor">
       <div class="filebar">@icon(terminal) MySQL @copy</div>
       <pre class="brief"><code data-lang="shell">mkdir -p tmp

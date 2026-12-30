@@ -61,7 +61,7 @@ test "each local app has complete commands for both Hemocortex modes, SQLite, Po
         let examples = example_apps()?
         assert !examples.contains("@commands(") && !examples.contains("@port") && !examples.contains("@app")
         assert examples.contains("Blood 0.0.24")
-        for item in [("nightwire", "13101", "4949"), ("coven", "3000", "22122"), ("fangmates", "13103", "4951")] {
+        for item in [("nightwire", "13101", "4949"), ("coven", "13102", "22122"), ("fangmates", "13103", "4951")] {
             let app = item.0
             let port = item.1
             let section = examples.split("id=\"$app\"")[1].split("</section>")[0]
@@ -76,11 +76,12 @@ test "each local app has complete commands for both Hemocortex modes, SQLite, Po
             }
             assert section.contains("http://127.0.0.1:$port/")
             assert section.contains("blood build demo_db.main --frozen --release -o $bin/demo_db\n$bin/demo_db $remote")
-            assert section.contains("https://github.com/VampiricHQ/$app/blob/main/POSTGRES.md")
-            assert section.contains("https://github.com/VampiricHQ/$app/blob/main/MYSQL.md")
             assert section.contains("tmp/compare db prepare --database mysql:tmp/mysql.json")
             assert section.contains("tmp/compare server --database mysql:tmp/mysql.json --port $port --workers 1")
-            for target in ["tmp/demo.sqlite3", "pg:tmp/pg-local.json"] {
+            let pg = if app == "fangmates" { "tmp/database.json" } else { "tmp/pg-local.json" }
+            assert section.contains("<code>$pg</code>")
+            assert !section.contains("@pgfile")
+            for target in ["tmp/demo.sqlite3", "pg:$pg"] {
                 assert section.contains("tmp/$app db prepare --database $target")
                 assert section.contains("tmp/$app server --database $target --port $port --workers 2")
             }
@@ -134,7 +135,7 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
             assert after.len() > 1
             let revision = after[1].split("/")[0]
             assert revision.len() == 40 && std.enc.is_lower_hex(revision)
-            for resource in ["db/migrate/", "app/controllers/", "app/models/", "test/tutorial_tests.blood"] {
+            for resource in ["db/migrate/", "app/controllers/", "app/models/", "test/tutorial_tests.blood", "POSTGRES.md", "MYSQL.md"] {
                 assert section.contains("/$name/blob/$revision/$resource")
             }
             assert section.contains("git checkout --detach $revision")
