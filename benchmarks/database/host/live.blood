@@ -162,6 +162,23 @@ priv fn app_digest(info: Started) -> str needs { std.sys.Fs } fails { std.sys.Io
     hash
 }
 
+// The controller and monitor each need a carrier in addition to the
+// clients. Refuse a short pool instead of silently issuing fewer requests.
+priv fn client_count(offered: u64, carriers: u64) -> u64 fails { std.sys.IoError } {
+    let count = database_benchmark.client_limit(offered)
+    require(count > 0 && carriers >= count + 2, "insufficient load driver carriers")?
+    count
+}
+
+// Start the monitor and every client together. A zero timestamp releases
+// the waiters on setup failure. Bound the wait even if a native carrier
+// becomes unavailable after the initial capacity check.
+priv fn await_start(ready: std.sync.Latch, release: std.sync.Latch, gate: std.sync.Atomic<u64>) -> u64 {
+    ready.count_down()
+    if !release.wait_timeout(std.time.millis(5_000)) { return 0 }
+    gate.load(.SeqCst)
+}
+
 priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, cookies: Vec<str>, fields: Vec<str>,
                     move warm: Vec<database_benchmark.Screen>, group: str, driver: str, b: Budget,
                     campaign: bool = false) -> Window
@@ -173,22 +190,25 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
     let cursor = std.sync.Atomic.new<u64>(0)
     let done = std.sync.Atomic.new<u64>(0)
     let span = if c.exercise { 5_000_000_000u64 } else { 60_000_000_000u64 }
+    let count = client_count(c.offered, std.tasks.Tasks.carrier_limit())?
+    let ready = std.sync.Latch.new(count + 1)
+    let release = std.sync.Latch.new(1)
     let gate = std.sync.Atomic.new<u64>(0)
     let meter = begin_peak(group)?
     defer std.sys.Fs.close_quiet(move meter)
-    let stop_at = std.sys.Clock.now() + span + 3_000_000_000
     let counters: Option<Window> = .None
     let polls = 0u64
-    let groups = Vec.new<Vec<Observation>>()
+    let groups = Vec.new<Option<Vec<Observation>>>()
     scope {
-        let watcher = fork { watch(group, b, pids, info.postmaster, driver, stop_at, done) ?? 0u64 }
-        let clients = fork { std.tasks.run_workers<Vec<Observation>>(16, |_: u64| -> Vec<Observation> {
+        let watcher = fork {
+            let start = await_start(ready, release, gate)
+            if start == 0 { 0u64 }
+            else { watch(group, b, pids, info.postmaster, driver, start + span + 3_000_000_000, done) ?? 0u64 }
+        }
+        let clients = fork { std.tasks.run_workers<Option<Vec<Observation>>>(count, |_: u64| -> Option<Vec<Observation>> {
+            let start = await_start(ready, release, gate)
+            if start == 0 { return .None }
             let part = Vec.new<Observation>()
-            while gate.load(.SeqCst) == 0 && done.load(.SeqCst) == 0 && std.sys.Clock.now() < stop_at {
-                std.sys.Clock.sleep(std.time.nanos(100_000))
-            }
-            let start = gate.load(.SeqCst)
-            if start == 0 { return move part }
             loop {
                 let i = cursor.fetch_add(1, .SeqCst)
                 if i >= c.offered { break }
@@ -196,14 +216,17 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
                 let port = listener_port(info.port, info.second_port, i)
                 part.push(dispatch(c, port, action, cookies[lane(action)], fields[i], start, span))
             }
-            move part
+            .Some(move part)
         }) }
-        std.sys.Clock.sleep(std.time.millis(25))
+        // Do not start the clock while the pool is still spawning clients.
+        // Release all waiters even when a carrier failed or the sample failed.
+        let prepared = ready.wait_timeout(std.time.millis(3_000))
         let begin = try snapshot(group)
         let start = std.sys.Clock.now()
-        if begin is .Ok(_) { gate.store(start, .SeqCst) } else { done.store(1, .SeqCst) }
+        if prepared && begin is .Ok(_) { gate.store(start, .SeqCst) }
+        release.count_down()
         groups = std.tasks.Task.join_ok(move clients)
-        if begin is .Ok(before) {
+        if prepared && begin is .Ok(before) {
             wait_until(start + span)
             if (try snapshot(group)) is .Ok(after) && (try peak(meter)) is .Ok(peak_bytes) {
                 counters = .Some(Window { before, after, peak_bytes, driver: .None })
@@ -211,10 +234,12 @@ priv fn live_window(c: Config, info: Started, work: database_benchmark.Plan, coo
         }
         done.store(1, .SeqCst)
         polls = std.tasks.Task.join_ok(move watcher)
+        require(prepared, "load driver clients did not start")?
     }
     check_driver(std.sys.Process.pid().to_u64(), group, driver)?
     let rows = Vec.new<Observation>()
-    for part in move groups {
+    for result in move groups {
+        let part = result ?? fail std.sys.io(.Invalid, "load driver client missed the start")
         for row in move part { rows.push(move row) }
     }
     let report = live_report(c, work, span, polls, move rows, campaign)?

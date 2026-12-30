@@ -1,5 +1,15 @@
 namespace database_benchmark
 
+// A client holds its slot through the last attempt. Size the pool for
+// one timeout of arrivals, a displaced race partner and a handoff. Blood
+// 0.0.24 run_workers schedules at most 64 independent runs. Larger counts
+// would queue behind earlier runs and could never meet a common barrier.
+pub fn client_limit(offered: u64) -> u64 {
+    let count = std.num.min(offered, MAX_OFFER)
+    let arrivals = (count * TIMEOUT_NS + WINDOW_NS - 1) / WINDOW_NS
+    std.num.min(count, std.num.min(64u64, std.num.max(16u64, arrivals + 2)))
+}
+
 // Relative to the start of the measured window. The times describe one
 // logical action, from the first dispatch through the last attempt.
 @derive(Copy, std.Json)

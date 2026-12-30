@@ -162,6 +162,7 @@ priv fn capture(args: [str], run: Campaign, t: database_benchmark.WindowTicket)
     c.unit = "db-host-${std.sys.Process.pid()}-${std.sys.Clock.now()}.service"
     if args.len() == 4 { c.native_bin = args[3].clone() }
     let build = campaign_build(run, t)?
+    let _ = client_count(t.offered, std.tasks.Tasks.carrier_limit())?
     check_binaries(c, build, run.state.pins)?
     check_app_lock(c.root, run.state.pins)?
     require(std.json.encode(environment(c.first)?.host) == std.json.encode(run.environment.host), "host changed")?

@@ -1,5 +1,62 @@
 namespace db_host
 
+@timeout(ms: 15_000)
+test "B04 client pool starts every driver task together or releases all on cancellation" {
+    assert client_count(4800, 66)? == 64
+    assert (try client_count(4800, 65)) is .Err(_)
+    assert (try client_count(0, 256)) is .Err(_)
+    provide { std.tasks.PoolTasks } {
+        let carriers = std.tasks.Tasks.carrier_limit()
+        // VM fibers advertise 64 carriers, two of which are reserved.
+        // Exercise the full native pool when the machine can supply it.
+        if carriers < 24 {
+            assert (try client_count(600, carriers)) is .Err(_)
+            return
+        }
+        let offered = if carriers >= 66 { 4800u64 } else { 600u64 }
+        let count = client_count(offered, carriers)?
+        for start in [1234u64, 0] {
+            let ready = std.sync.Latch.new(count + 1)
+            let release = std.sync.Latch.new(1)
+            let gate = std.sync.Atomic.new<u64>(0)
+            scope {
+                let monitor = fork { await_start(ready, release, gate) }
+                let clients = fork { std.tasks.run_workers<u64>(count, |_: u64| -> u64 {
+                    await_start(ready, release, gate)
+                }) }
+                let prepared = ready.wait_timeout(std.time.millis(3_000))
+                gate.store(start, .SeqCst)
+                release.count_down()
+                let result = std.tasks.Task.join_ok(move clients)
+                let watched = std.tasks.Task.join_ok(move monitor)
+                assert prepared && result.len() == count && watched == start
+                for value in result { assert value == start }
+            }
+        }
+    }
+}
+
+test "B04 client pool bounds complete action intervals independently of page timing" {
+    let c = Config { app: "nightwire", root: "", dir: "", mode: "sqlite", first: 0,
+                     profile: "micro", unit: "", size: "scored", offered: 100 }
+    let work = database_benchmark.Plan { members: 10_000, fixture_sha256: "", trace_sha256: "",
+                                        warmup_sha256: "", warm: [], actions: [] }
+    let rows = Vec.new<Observation>()
+    for i in 0..100 {
+        let at = i * 600_000_000
+        work.actions.push(database_benchmark.Action { id: i + 1, slot: i, actor: 11, kind: "ranked",
+                                                     target: 1, path: "/page/1" })
+        rows.push(Observation { id: i + 1, kind: "ranked", due_ns: at, dispatched_ns: at,
+            finished_ns: at + 1, status: 200, retries: 0, db_calls: 1, timing_complete: true, successful: true })
+    }
+    for i in 0..16 { rows[i].finished_ns = rows[16].dispatched_ns }
+    let fitting = live_report(c, work, 60_000_000_000, 500, rows.clone(), true)?
+    assert fitting.max_active == 16
+    for i in 0..16 { rows[i].finished_ns += 1 }
+    assert (try live_report(c, work, 60_000_000_000, 500, move rows, true)) is .Err(e) &&
+        e.path == "more overlapping actions than clients"
+}
+
 test "B04 MySQL requires separate app listeners and the other databases require one" {
     let info = Started { supervisor: 11, app_pid: 12, db_pid: 13, port: 3101 }
     check_listeners("postgres", info)?

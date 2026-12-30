@@ -1,5 +1,28 @@
 namespace database_benchmark
 
+test "B04 client pool bounds both page history search and direct witness replay" {
+    let model = night_start("quick")
+    let actions = Vec.new<Action>()
+    let visits = Vec.new<Visit>()
+    for i in 0..600 {
+        let a = Action { id: i + 1, slot: i, actor: 33, kind: "ranked", path: "/page/1", target: 1 }
+        visits.push(Visit { read_begin: i, read_end: i + 20, page: night_expect(model, a, false, 0) })
+        actions.push(move a)
+    }
+    let order = read_order("nightwire", "quick", actions, visits)?
+    assert order.len() == 600
+    let _ = replay_views("nightwire", "quick", actions, visits, order)?
+    // Exactly 22 overlapping reads fit, even where the next read starts
+    // at an earlier read's end. A 23rd cannot come from this client pool.
+    for i in 0..22 { visits[i].read_end = 22 }
+    let _ = read_order("nightwire", "quick", actions, visits)?
+    for i in 0..22 { visits[i].read_end = 23 }
+    assert (try read_order("nightwire", "quick", actions, visits)) is .Err(e) &&
+        e.path == "too many concurrent transactions"
+    assert (try replay_views("nightwire", "quick", actions, visits, order)) is .Err(e) &&
+        e.path == "too many concurrent transactions"
+}
+
 priv fn vision_vote(id: u64, actor: u64) -> Action {
     Action { id, actor, kind: "vote", method: "POST", slot: id - 1, target: 42, value: "up",
              path: "/stories/42/vote", follow: "/stories/42" }

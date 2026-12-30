@@ -39,6 +39,18 @@ priv fn moments(actions: [Action], visits: [Visit]) -> Vec<Moment> fails { std.s
         let b = if x.begin == y.begin { y.token } else { y.begin }
         if a == b { .Equal } else if a < b { .Less } else { .Greater }
     })
+    // Both search and direct witness replay must fit the driver's pool.
+    // Reuse a slot as soon as its half-open request interval has ended.
+    // At most 64 slots can be scanned per event, even for malformed data.
+    let limit = client_limit(actions.len())
+    let ends = Vec.new<u64>()
+    for e in events {
+        let slot = 0u64
+        while slot < ends.len() && ends[slot] > e.begin { slot += 1 }
+        if slot < ends.len() { ends[slot] = e.end }
+        else if slot < limit { ends.push(e.end) }
+        else { fail std.sys.io(.Invalid, "too many concurrent transactions") }
+    }
     move events
 }
 
@@ -106,9 +118,6 @@ priv fn history_path(mut state: World, events: [Moment], actions: [Action], visi
             end = std.num.min(end, e.end)
             cursor += 1
         }
-        // One in-flight operation per client. The bound also prevents
-        // forged timings from turning offline replay into quadratic work.
-        if active.len() > 16 { fail std.sys.io(.Invalid, "too many concurrent transactions") }
         let pick = choose_event(mut state, active, actions, visits, depth, mut search) ?? return []
         let e = active.remove(pick) ?? fail std.sys.io(.Invalid, "invalid history choice")
         if e.token % 2 == 1 { depth += 1 }

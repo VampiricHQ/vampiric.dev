@@ -81,6 +81,9 @@ priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: 
         fixture_sha256: work.fixture_sha256.clone(), trace_sha256: work.trace_sha256.clone(),
         warmup_sha256: work.warmup_sha256.clone(), max_active: concurrency(mut rows),
     }
+    // Validate complete logical action intervals, including the gaps
+    // between POST and GET, independently of the page-order search.
+    require(out.max_active <= database_benchmark.client_limit(n), "more overlapping actions than clients")?
     let times = Vec.new<u64>()
     for i in 0..n {
         let row = rows[i]

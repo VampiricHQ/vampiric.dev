@@ -1,5 +1,45 @@
 namespace database_benchmark
 
+// With equal response times a cyclic assignment is equivalent to taking
+// the next available worker, including both actions sharing a race slot.
+priv fn steady_clients(actions: [Action], clients: u64, duration: u64) -> Vec<Observation> {
+    let next = Vec.new<u64>()
+    for _ in 0..clients { next.push(0) }
+    let rows = Vec.new<Observation>()
+    for a in actions {
+        let slot = (a.id - 1) % clients
+        let at = std.num.max(arrival_ns(a.slot, actions.len()), next[slot])
+        next[slot] = at + duration
+        rows.push(Observation { id: a.id, dispatched_ns: at, finished_ns: next[slot], retries: 0, successful: true })
+    }
+    move rows
+}
+
+test "B04 client pool distinguishes a slow service from delayed dispatch at 80 actions per second" {
+    assert client_limit(0) == 0 && client_limit(1) == 1 && client_limit(100) == 16
+    assert client_limit(600) == 22 && client_limit(601) == 23 && client_limit(1200) == 42
+    assert client_limit(4800) == 64 && client_limit(MAX_OFFER) == 64 && client_limit(std.u64.MAX) == 64
+    let actions = Vec.new<Action>()
+    for block in 0..48 {
+        for a in move trace_block("nightwire", scale("scored"), SEED, block) { actions.push(move a) }
+    }
+    assert actions.len() == 4800
+    let duration = 260_000_000u64
+    let old = steady_clients(actions, 16, duration)
+    assert old[16].dispatched_ns - arrival_ns(actions[16].slot, 4800) >= 60_000_000
+    assert account(actions, old).is_none()
+    let now = steady_clients(actions, client_limit(actions.len()), duration)
+    let .Some(report) = account(actions, now) else { assert false; return }
+    assert report.max_lag_ns == 0 && report.p95_ns == duration && report.successes == 4800
+    let trial = Trial { offered: report.offered, successes: report.successes, p95_ns: report.p95_ns,
+        max_lag_ns: report.max_lag_ns, peak_bytes: 1, budget_enforced: true, durable: true, reconciled: true }
+    assert valid_trial(trial, matrix()[0], SEED) && !passes(trial)
+    // At this rate two-second requests exhaust even the larger pool.
+    // The generator must still refuse to supply a capacity bound.
+    let capped = steady_clients(actions, client_limit(actions.len()), TIMEOUT_NS)
+    assert account(actions, capped).is_none()
+}
+
 // Controlled response times in memory. No system clock, network or server.
 priv fn responses(actions: Vec<Action>) -> Vec<Observation> {
     let observed: Vec<Observation> = []
