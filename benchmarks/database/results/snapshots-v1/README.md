@@ -21,7 +21,7 @@ The [subsequent Hemocortex experiment](../seek-v1/) kept the same workload and u
 
 - The systemd user manager recorded `oom-kill` for embedded Hemocortex after 41.124 seconds and for MySQL after 4.853 seconds. Both services reached a 512 MiB lifetime peak. Neither produced a complete report. The archive contains operator classifications for those cases. The offline verifier cannot reconstruct a kernel event from a failure code.
 - Hemocortex server stayed below the limit. Ten ranking actions, one vote and one reply returned 503. Each reported five active requests and no database timing. The driver recorded ten read retries. The recovered inventory matched, but missing page and timing evidence prevents validation of the whole history. The [earlier rehearsal](../rehearsal-v1/) hit the memory limit with an older build. These runs changed more than one component.
-- MongoDB returned every scheduled page, but the offline exporter failed after the timed window. The archive cannot verify the recovered records. That exclusion does not establish data loss.
+- MongoDB returned every scheduled page, but the offline exporter failed after the timed window. The archive cannot verify the recovered records. That exclusion does not establish data loss. A [separate run with an updated exporter](../mongo-export-v1/) verified all 260,174 recovered records.
 
 ## Reproduce the evidence
 
