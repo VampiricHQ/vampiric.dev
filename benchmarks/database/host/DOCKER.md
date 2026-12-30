@@ -4,6 +4,8 @@
 
 The [HTTP 503 investigation](../results/deferred-pages-v1/) replays the original four-slot configuration, compares Hemocortex builds on identical requests and tests eight in-flight slots separately. Its instructions use a separate copy of the application binaries. The qualified suite below keeps the original dependencies and concurrency limits.
 
+The [durable write comparison](../results/durable-inserts-v1/) holds admission at eight slots and measures POST latency separately from the redirected page. It includes the original and optimized trials, excluded attempts and a server trace of journal and directory syncs.
+
 A fresh container shares **4 GiB, two CPUs and no swap** across the app, its database, the HTTP driver and monitoring. Each run checks the kernel limits, effective CPU set, process membership, memory events and application responses. The data directory must be on disk. The controller uses CPUs 0 and 1 for the container. They must belong to different physical cores. The caller runs as an ordinary user with local Docker access. The kit uses the local daemon and an already downloaded Ubuntu image.
 
 The peak covers the container through the database reopen, including setup and fixture import. The CPU counters bracket the request window. A host with more RAM does not change the limit. Other jobs can still affect CPU time and disk latency. Docker also shares the host kernel and storage. Treat these results as unscored. The [isolated campaign](CAMPAIGN.md) has a separate driver, resettable peak counter, multiple budgets, capacity search and six paired rounds. Its journal cannot accept these records.

@@ -1,0 +1,11 @@
+# Timing individual server calls
+
+This is a separate diagnostic with [the original engine](https://github.com/VampiricHQ/hemocortex/tree/a993be2c5b4285a44b0d15cbc3bcae486d74be88) and the original Coven web executable. It adds clocks and an in-memory buffer, so it stays out of the before-and-after comparison. The [full driver report](coven-server.json) covers 1,200 actions including 240 acknowledged POSTs. All actions completed without retries and the reopened inventory matched.
+
+The [observer](observer.patch) wraps the logical journal's filesystem calls and the server's SQL provider. It preserves the requested sync mode. It logs the operation, monotonic start time and elapsed time in nanoseconds. It never records SQL or field values. The process writes the [CSV](observer.csv) when the listener shuts down. File and directory timings are nested within the commit time. The write measurement covers the non-query statement. Commit rows also include read transactions. Import, initialization and opening the database precede the measured actions, so the largest statement in the entire file need not be a POST.
+
+The last 240 directory syncs come from the measured transactions. For each, the preceding file sync and the enclosing commit identify the two barriers. For example, [lines 1592–1594](observer.csv#L1592-L1594) describe a single 40.621 ms commit. The journal sync took 31.059 ms and the directory sync took 9.252 ms, leaving about 0.310 ms for everything else. Elapsed sync time includes any descheduling. The numbers show where time was spent in this sample. They cannot attribute a previous 361 ms POST on another run to a particular syscall.
+
+## Repeat locally
+
+Start with a disposable export of Hemocortex commit `a993be2c5b4285a44b0d15cbc3bcae486d74be88`. Apply `git apply --unidiff-zero /absolute/path/to/observer.patch` at the export root. Run `blood build hc_server.main --release --frozen -o /absolute/path/to/copy/coven/tmp/demo_db` using a copy of the original app directory. Use the [eight-slot driver](../../deferred-pages-v1/#run-new-trials) and the same one-minute workload described in [the report](../). The process writes `observer.csv` inside the private `/tmp` mount. Each repetition needs fresh storage.

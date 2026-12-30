@@ -1,0 +1,60 @@
+diff --git a/server/main.blood b/server/main.blood
+index 7d15e01..68e13fd 100644
+--- a/server/main.blood
++++ b/server/main.blood
+@@ -15 +15,5 @@ pub fn serve_file(path: str, port: u16)
+-    provide { hemocortex.Open(path) } { serve(port)? }
++    let output = std.sync.Mutex.new<str>("")
++    let result: Option<()> = try observed_loop(path, port, output)
++    let data = std.sync.Mutex.into_inner<str>(move output)
++    if result is .None { fail sql.Error.Connection }
++    std.sys.Fs.write("/tmp/observer.csv", std.bytes.of_str(data))?
+diff --git a/server/observe.blood b/server/observe.blood
+new file mode 100644
+index 0000000..58a13ee
+--- /dev/null
++++ b/server/observe.blood
+@@ -0,0 +1,43 @@
++namespace hc_server
++
++priv fn observe(output: std.sync.Mutex<str>, label: str, start: u64) needs { std.sys.Clock } {
++    let elapsed = std.sys.Clock.now() - start
++    std.sync.Mutex.with<str, ()>(output, |mut data: str| {
++        data.push("$label,$start,$elapsed\n")
++    })
++}
++
++priv layer SyncTimer(output: std.sync.Mutex<str>): std.sys.Fs needs { std.sys.Fs, std.sys.Clock } {
++    fn sync(fd: std.os.Fd, how: std.os.SyncMode) fails { std.sys.IoError } {
++        let start = std.sys.Clock.now()
++        std.sys.Fs.sync(fd, how)?
++        observe(output, "file", start)
++    }
++    fn sync_dir_os(dir: std.path.OsPath) fails { std.sys.IoError } {
++        let start = std.sys.Clock.now()
++        std.sys.Fs.sync_dir_os(dir)?
++        observe(output, "dir", start)
++    }
++    ..
++}
++
++priv layer OpTimer(output: std.sync.Mutex<str>): sql.Db needs { sql.Db, std.sys.Clock } {
++    fn run(tx: sql.TxScope, kind: sql.BatchKind, s: str, params: [sql.Val], stmt_id: u64) -> sql.BatchOut fails { sql.Error } {
++        if kind == .Query { return sql.Db.run(tx, kind, s, params, stmt_id)? }
++        let start = std.sys.Clock.now()
++        defer observe(output, "write", start)
++        sql.Db.run(tx, kind, s, params, stmt_id)?
++    }
++    fn commit(tx_id: u64) fails { sql.Error } {
++        let start = std.sys.Clock.now()
++        defer observe(output, "commit", start)
++        sql.Db.commit(tx_id)?
++    }
++    ..
++}
++
++priv fn observed_loop(path: str, port: u16, output: std.sync.Mutex<str>)
++    needs { std.sys.Fs, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process, std.sys.Signals, std.sys.Stdio }
++    fails { sql.Error, std.sys.IoError } {
++    provide { SyncTimer(output), hemocortex.Open(path), OpTimer(output) } { serve(port)? }
++}
