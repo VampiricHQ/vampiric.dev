@@ -74,9 +74,12 @@ Use the release host built above from this directory. The host shares a Blood wo
 
 The application checkouts document the fixture loaders and their differences from the public demos in [Nightwire](https://github.com/VampiricHQ/nightwire/tree/main/benchmark), [Coven](https://github.com/VampiricHQ/coven/tree/main/benchmark) and [Fangmates](https://github.com/VampiricHQ/fangmates/tree/main/benchmark).
 
+Both `--exercise` and `--trial` use the [native SQLite build](../sqlite/) for the SQLite configuration. Build it before running either fixture size. The worker checks that the running process loads libsqlite3. The connector checks WAL and FULL synchronization on each connection. Retain the executable digest and compare it with the preflight before interpreting results. Earlier archived controls still used Blood's built-in SQLite connector.
+
 ```sh
 app=/work/nightwire
 (cd "$app" && blood run benchmark/build/main.blood -- --release)
+(cd ../sqlite && blood run build/main.blood -- "$app")
 (cd "$app" && blood build demo_db.main --frozen --release -o tmp/demo_db)
 taskset -c 2 "$build/db_host" --exercise micro 0 nightwire "$app" embedded quick 1 100
 taskset -c 2 "$build/db_host" --exercise micro 0 nightwire "$app" sqlite quick 1 100

@@ -73,10 +73,7 @@ priv fn listener(mut child: std.sys.IoChild, workers: u64, mut info: Backend) ->
     let ready = std.json.decode<Ready>(startup(mut child)?) ?? fail std.sys.io(.Invalid, "application ready line")
     require(ready.event == "ready" && ready.workers == workers && ready.port > 0, "wrong worker count")?
     let hash = executable_digest(child.pid().to_u64())?
-    if info.executable == "bench_sqlite" {
-        let pid = child.pid().to_u64()
-        require(read("/proc/$pid/maps")?.contains("/libsqlite3.so"), "native SQLite is not loaded")?
-    }
+    verify_connector(info.executable, child.pid().to_u64())?
     require(info.app_sha256.is_empty() || info.app_sha256 == hash, "changed application")?
     info.app_sha256 = hash
     ready.port

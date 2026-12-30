@@ -66,9 +66,21 @@ priv fn members(info: Started) -> Vec<u64> {
     pids
 }
 
+// The private probe uses the unmodified app. Imported workloads must use
+// the same connector as the crash-and-reopen preflight in quick.blood.
+priv fn trial_executable(c: Config) -> str {
+    if c.size.is_empty() { c.app.clone() } else { executable(c.mode) }
+}
+
+priv fn verify_connector(exe: str, pid: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if exe == "bench_sqlite" {
+        require(read("/proc/$pid/maps")?.contains("/libsqlite3.so"), "native SQLite is not loaded")?
+    }
+}
+
 priv fn run_app(c: Config, b: Budget, group: str, target: str, mut info: Started)
     needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
-    let exe = if c.size.is_empty() { c.app.clone() } else { "bench_app" }
+    let exe = trial_executable(c)
     let began = std.sys.Clock.now()
     let prepare = app_command(c, exe, ["db", "prepare", "--database", target.clone()])
     prepare.timeout_ns = 15_000_000_000
@@ -93,6 +105,7 @@ priv fn run_app(c: Config, b: Budget, group: str, target: str, mut info: Started
     let ready = std.json.decode<Ready>(startup(mut child, startup_limit)?) ?? fail std.sys.io(.Invalid, "app announcement")
     require(ready.event == "ready" && ready.workers == 2 && ready.port > 0, "app readiness")?
     info.app_pid = child.pid().to_u64()
+    verify_connector(exe, info.app_pid)?
     info.port = ready.port
     info.startup_ns = std.sys.Clock.now() - started
     let _ = verify_members(group, b.cpus, members(info), info.postmaster)?

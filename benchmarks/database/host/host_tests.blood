@@ -141,3 +141,21 @@ test "the benchmark refuses an incomplete or ambiguous Hemocortex commit marker"
         assert (try marker(path)) is .Err(_)
     }
 }
+
+test "the measured SQLite process uses the native preflight executable on both fixture sizes" {
+    let c = Config { app: "nightwire", root: "/source", dir: "/scratch/trial", unit: "db-host-run.service",
+                     first: 0, mode: "sqlite", profile: "micro" }
+    assert trial_executable(c) == "nightwire"
+    for size in ["quick", "scored"] {
+        c.size = size.clone()
+        for exercise in [true, false] {
+            c.exercise = exercise
+            c.mode = "sqlite"
+            assert trial_executable(c) == "bench_sqlite" && trial_executable(c) == executable(c.mode)
+            for mode in ["server", "embedded", "postgres"] {
+                c.mode = mode.clone()
+                assert trial_executable(c) == "bench_app"
+            }
+        }
+    }
+}
