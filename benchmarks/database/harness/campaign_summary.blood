@@ -22,6 +22,7 @@ priv struct CampaignResult {
     run_id: str, protocol_sha256: str, schedule_sha256: str, dataset: str,
     window_ns: u64, pilot_count: u64, finished: bool, gate_failure: str,
     cases: Vec<CampaignCell>, comparisons: Vec<Comparison>, windows: Vec<CampaignWindow>,
+    performance_review: PerformanceReview = PerformanceReview {},
 }
 
 priv fn ticket_in_cell(ticket: WindowTicket, cell: Cell) -> bool {
@@ -136,9 +137,10 @@ priv fn campaign_result(state: RunState) -> CampaignResult fails { std.sys.IoErr
         result.cases.push(.{ cell: cells[i].clone(), gate_failure: item.failure.clone(), ranges })
         evidence.cases.push(move item)
     }
-    result.gate_failure = if !state.finished || offers.is_empty() { "campaign incomplete" }
-                          else { evidence_error(evidence) }
-    if result.gate_failure.is_empty() { result.comparisons = comparisons(evidence.cases) }
+    let (error, rows, review) = campaign_scores(evidence, state.finished && !offers.is_empty())
+    result.gate_failure = move error
+    result.comparisons = move rows
+    result.performance_review = move review
     move result
 }
 

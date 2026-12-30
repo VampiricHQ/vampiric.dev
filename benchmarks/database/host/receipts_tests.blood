@@ -55,11 +55,28 @@ test "B05 failure-only run retains every slot, binds the journal and verifies ev
         private_text("$dir/builds.json", "${std.json.encode(builds)}\n")?
         let template = std.json.decode<Vec<CampaignBuild>>(seal_pins(dir, true)?)?
         assert template[3].db_sha256.is_empty() && template[3].version == builds[3].version
+        assert (try seal_pins(dir, false)) is .Err(_)
+        write_reference_fixture(dir, pins, builds)?
         let source = "${seal_pins(dir, false)?}\n"
         private_text("$dir/pins.json", source)?
         let ledger = ""
         private_text("$dir/journal.jsonl", ledger)?
         let run = open_campaign(dir)?
+        assert run.reference_verified && run.state.pins.preflight_sha256 != pins.preflight_sha256
+        // A different, valid worker count must still break the seal.
+        let worker_file = "$dir/reference/workers.csv"
+        let workers = exact_text(worker_file)?
+        std.sys.write_text(worker_file, workers.replace(",22,reopened", ",23,reopened"))?
+        assert (try open_campaign(dir)) is .Err(_)
+        std.sys.write_text(worker_file, workers)?
+        // Before reference checks were mandatory only the recovery digest was sealed.
+        let old = source.replace(run.state.pins.preflight_sha256, pins.preflight_sha256)
+        std.sys.write_text("$dir/pins.json", old)?
+        let legacy = open_campaign(dir)?
+        assert !legacy.reference_verified
+        verify_receipts(dir, legacy, true)?
+        assert (try verify_receipts(dir, legacy)) is .Err(e) && e.path == "unfinished campaign"
+        std.sys.write_text("$dir/pins.json", source)?
         assert (try verify_receipts(dir, run)) is .Err(_)
         verify_receipts(dir, run, true)?
         let file = lock_journal(dir)?
@@ -96,6 +113,9 @@ test "B05 failure-only run retains every slot, binds the journal and verifies ev
         assert (try verify_receipts(dir, run)) is .Err(_)
         private_text("$dir/frozen.json", run.state.schedule)?
         verify_receipts(dir, run)?
+        let unverified = run.clone()
+        unverified.reference_verified = false
+        assert (try verify_receipts(dir, unverified)) is .Err(e) && e.path == "missing reference journeys"
         let m = std.json.decode<RunManifest>(manifest(run)?)?
         assert m.failures.len() == 54 && m.sample_digests.len() == 54 && m.pins_sha256 == hash_bytes(source)
         assert m.case_failures.len() == 54 && !m.gate_failure.is_empty()

@@ -1,0 +1,73 @@
+namespace db_host
+
+// run_state has already replayed the journal and reconstructed the exact
+// schedule. Only the app and provider identify a set of executables.
+@derive(std.Json)
+priv struct AdmissionTrial { app: str, provider: str }
+
+@derive(std.Json)
+priv struct AdmissionSchedule { trials: Vec<AdmissionTrial> }
+
+priv fn pending_builds(run: Campaign) -> Vec<CampaignBuild> fails { std.sys.IoError } {
+    let state = run.state
+    let needed = Vec.new<CampaignBuild>()
+    if state.finished { return move needed }
+    if !state.schedule.is_empty() {
+        let plan = std.json.decode<AdmissionSchedule>(state.schedule) ??
+            fail std.sys.io(.Invalid, "invalid admission schedule")
+        let remaining = Set.new<str>()
+        for i in state.receipts.len() - state.pilot_count..plan.trials.len() {
+            let t = plan.trials[i]
+            let _ = remaining.insert("${t.app}/${t.provider}")
+        }
+        for b in run.builds {
+            if remaining.contains("${b.app}/${b.provider}") { needed.push(b.clone()) }
+        }
+        return move needed
+    }
+    // During pilots a failed budget does not disqualify the other budgets.
+    // An explicitly unsupported pair need not be installed to continue
+    // independent work. Its next real capture still checks every binary.
+    for b in run.builds {
+        let failed = Set.new<str>()
+        let unsupported = false
+        for r in state.receipts {
+            if r.ticket.app != b.app || r.ticket.provider != b.provider || r.failure.is_empty() { continue }
+            if r.failure == "unsupported" { unsupported = true }
+            let _ = failed.insert(r.ticket.profile.clone())
+        }
+        if !unsupported && failed.len() < 3 { needed.push(b.clone()) }
+    }
+    move needed
+}
+
+// Validate paths and bytes before any new reservation. No startup, socket
+// access or writes. capture still checks the selected build on every ticket.
+priv fn check_campaign_builds(builds: [CampaignBuild], apps: str, native: str)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(apps.starts_with("/") && native.starts_with("/"), "absolute roots required")?
+    for b in builds {
+        let c = Config { root: "$apps/${b.app}", app: b.app.clone(), mode: window_mode(b.provider)?,
+            native_bin: if docker_preflight(b.provider) { "$native/${b.provider}/bin" } else { "" },
+            size: "scored", dir: "", unit: "", first: 0, profile: "" }
+        if (try check_build(c, b)) is .Err(e) {
+            fail std.sys.io(e.kind, "${b.app}/${b.provider} ${e.path}")
+        }
+    }
+}
+
+priv fn check_campaign(run: Campaign, apps: str, native: str) -> u64
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    require(run.reference_verified, "missing reference journeys")?
+    let pins = run.state.pins
+    require(executable_digest(std.sys.Process.pid().to_u64())? == pins.driver_sha256, "changed driver")?
+    let builds = pending_builds(run)?
+    check_campaign_builds(builds, apps, native)?
+    for a in pins.app_revisions {
+        if !builds.any(|b: CampaignBuild| b.app == a.app) { continue }
+        let root = "$apps/${a.app}"
+        require(revision(root)? == a.revision, "changed ${a.app} checkout")?
+        check_app_lock(root, pins)?
+    }
+    builds.len()
+}

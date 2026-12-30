@@ -1,0 +1,88 @@
+namespace db_host
+
+// Synthetic receipts for the supplied revisions. No applications, databases or
+// private browser sessions are needed to exercise the parser.
+priv fn reference_fixture(pins: database_benchmark.RunPins) -> (str, str, str) {
+    let matrix = ""
+    let races = ""
+    let workers = ""
+    for (i, app, base, reads) in [
+        (0u64, "nightwire", 22u64, 22u64),
+        (1u64, "coven", 29u64, 30u64),
+        (2u64, "fangmates", 33u64, 96u64),
+    ] {
+        let sha = pins.app_revisions[i].revision
+        for (mode, version) in [
+            ("embedded", "0.0.1"), ("server", "0.0.1"), ("sqlite", "3.55.0"),
+            ("postgres", "18.6 (Debian 18.6-1.pgdg13+2)"), ("mysql", "8.4.13"), ("mongodb", "8.0.40"),
+        ] {
+            let start = "start,$app,$mode,$sha,$version"
+            matrix.push("$start,private-fixture-v1\npass,$app,$mode,$base,reopened,verified,keyboard+touch\n")
+            if app == "fangmates" {
+                races.push("$start,reciprocal-v1\npass,$app,$mode,29,reopened,verified,reciprocal\n")
+            }
+        }
+        workers.push("start,$app,embedded,$sha,0.0.1,private-fixture-v1\n")
+        workers.push("pass,$app,embedded,$reads,reopened,verified,second-worker\n")
+    }
+    (move matrix, move races, move workers)
+}
+
+test "B04 reference receipts bind every journey, reciprocal race and worker to the current source" {
+    let pins = quick_campaign_pins()
+    let (matrix, races, workers) = reference_fixture(pins)
+    check_reference_receipts(matrix, races, workers, pins)?
+    let sha = pins.app_revisions[2].revision.clone()
+    let replacement = std.text.repeat("d", 40)
+    pins.app_revisions[2].revision = replacement.clone()
+    let updated = matrix.replace(sha, replacement)
+    let pairs = races.replace(sha, replacement)
+    let probes = workers.replace(sha, replacement)
+    assert (try check_reference_receipts(matrix, pairs, probes, pins)) is .Err(_)
+    assert (try check_reference_receipts(updated, races, probes, pins)) is .Err(_)
+    assert (try check_reference_receipts(updated, pairs, workers, pins)) is .Err(_)
+    check_reference_receipts(updated, pairs, probes, pins)?
+    pins.app_revisions[2].revision = "short"
+    assert (try check_reference_receipts(updated.replace(replacement, "short"), pairs.replace(replacement, "short"),
+                                         probes.replace(replacement, "short"), pins)) is .Err(_)
+    pins.app_revisions.truncate(2)
+    assert (try check_reference_receipts(matrix, races, workers, pins)) is .Err(_)
+}
+
+test "B04 reference receipts reject missing, duplicate, reordered or corrupt matrix cases" {
+    let pins = quick_campaign_pins()
+    let (matrix, races, workers) = reference_fixture(pins)
+    let sha = pins.app_revisions[0].revision
+    let first = "start,nightwire,embedded,$sha,0.0.1,private-fixture-v1\npass,nightwire,embedded,22,reopened,verified,keyboard+touch\n"
+    let second = first.replace("embedded", "server")
+    for bad in [
+        matrix.replace(first, ""), matrix.replace(first, second), matrix.replace("$first$second", "$second$first"),
+        matrix.replace("0.0.1", "0.0.2"), matrix.replace("3.55.0", "3.56.0"), matrix.replace("18.6 (Debian 18.6-1.pgdg13+2)", "18.6"),
+        matrix.replace("8.4.13", "8.4.12"), matrix.replace("8.0.40", "8.0.39"),
+        matrix.replace(",22,", ",23,"), matrix.replace(",29,", ",28,"), matrix.replace(",33,", ",32,"),
+        matrix.replace("reopened", "closed"), matrix.replace("verified", "skipped"), matrix.replace("keyboard+touch", "off"),
+        matrix.replace("private-fixture-v1", "reciprocal-v1"), matrix.replace("\n", "\r\n"), matrix.trim(), "$matrix\n",
+    ] {
+        assert (try check_reference_receipts(bad, races, workers, pins)) is .Err(_)
+    }
+}
+
+test "B04 reference receipts require all six Fangmates races and only bounded second-worker reads" {
+    let pins = quick_campaign_pins()
+    let (matrix, races, workers) = reference_fixture(pins)
+    for bad in [
+        "", races.replace("server", "embedded"), races.replace("fangmates", "coven"), races.replace("29,", "30,"),
+        races.replace("reciprocal-v1", "private-fixture-v1"), races.replace("8.0.40", "8.0.39"),
+        races.replace("verified,reciprocal", "verified,keyboard+touch"),
+    ] {
+        assert (try check_reference_receipts(matrix, bad, workers, pins)) is .Err(_)
+    }
+    for bad in [
+        "", workers.replace("embedded", "server"), workers.replace("coven", "nightwire"),
+        workers.replace(",22,", ",21,"), workers.replace(",96,", ",97,"), workers.replace(",30,", ",030,"),
+        workers.replace(",30,", ",many,"), workers.replace(",30,", ","), workers.replace("0.0.1", "0.0.2"),
+        workers.replace("second-worker", "off"), workers.replace("verified", "verified,extra"),
+    ] {
+        assert (try check_reference_receipts(matrix, races, bad, pins)) is .Err(_)
+    }
+}

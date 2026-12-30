@@ -37,6 +37,8 @@ test "B05 campaign summary retains all windows, uses paired outcomes and emits s
         if pair.baseline == "sqlite" { assert pair.outcome == "mixed" }
         else { assert pair.baseline == "postgresql" && pair.outcome == "tie" }
     }
+    assert report.performance_review.status == "below-target" && report.performance_review.wins == 0
+    assert report.performance_review.unmet.len() == 36
     let csv = campaign_csv(state)?
     assert csv.ends_with("\n") && !csv.contains("\r") && csv == campaign_csv(state)?
     let n = 0u64
@@ -66,6 +68,7 @@ test "B05 campaign summary preserves pilot failures and partial metrics without 
     state.receipts[last].failure = "interrupted"
     let report = summary_report(state)?
     assert report.finished && report.gate_failure.contains("oom") && report.comparisons.is_empty()
+    assert report.performance_review == PerformanceReview {}
     assert report.windows[last].gate_failure == "interrupted" && report.windows[last].receipt.metrics is .Some
     assert report.windows[last].cpu_ns_per_success.is_none()
     let missing = 0u64
@@ -108,6 +111,7 @@ test "B05 campaign summary blocks valid-looking comparisons on one disputed or i
     state.receipts[n].metrics = .Some(m.clone())
     let unresolved = summary_report(state)?
     assert unresolved.gate_failure.contains("upper-passed") && unresolved.comparisons.is_empty()
+    assert unresolved.performance_review == PerformanceReview {}
     assert unresolved.windows[n].workload == "pass"
     m.p95_ns += 1
     m.max_lag_ns = MAX_LAG_NS + 1
@@ -119,7 +123,67 @@ test "B05 campaign summary blocks valid-looking comparisons on one disputed or i
     state.finished = false
     let partial = summary_report(state)?
     assert partial.gate_failure == "campaign incomplete" && partial.comparisons.is_empty()
+    assert partial.performance_review == PerformanceReview {}
     assert partial.windows.len() == n && partial.cases[0].ranges is .Some
+}
+
+test "B05 campaign summary keeps earlier JSON readable without granting a performance pass" {
+    let old = "{\"run_id\":\"old\",\"protocol_sha256\":\"\",\"schedule_sha256\":\"\",\"dataset\":\"scored\","
+    old.push("\"window_ns\":60000000000,\"pilot_count\":0,\"finished\":true,\"gate_failure\":\"\",")
+    old.push("\"cases\":[],\"comparisons\":[],\"windows\":[]}")
+    let report = std.json.decode<CampaignResult>(old) ?? fail std.sys.io(.Invalid, "old result unreadable")
+    assert report.performance_review.status == "unscored"
+    assert report.performance_review.wins == 0 && report.performance_review.unmet.is_empty()
+}
+
+test "B05 campaign summary requires all 36 wins and identifies a single losing memory observation" {
+    let data = eligible()
+    let (error, rows, review) = campaign_scores(data, true)
+    assert error.is_empty() && rows.len() == 36
+    assert review.status == "passed" && review.wins == 36 && review.required_comparisons == 36
+    assert review.unmet.is_empty()
+
+    // Only embedded vs SQLite misses the target, only in the final round.
+    data.cases[0].rounds[5].common.peak_bytes = 100_000_001
+    data.cases[3].rounds[5].common.peak_bytes = 110_000_000
+    let (valid, pairs, result) = campaign_scores(data, true)
+    assert valid.is_empty() && result.status == "below-target"
+    assert result.wins == 35 && result.unmet.len() == 1
+    let miss = result.unmet[0]
+    assert miss.comparison == pairs[0] && miss.comparison.outcome == "mixed"
+    assert miss.comparison.candidate == "hemocortex-embedded" && miss.comparison.baseline == "sqlite"
+    assert miss.criteria.len() == 1
+    assert miss.criteria[0] == MissedCriterion {
+        round: 6, metric: "common.peak_bytes", candidate: 100_000_001, baseline: 100_000_000,
+    }
+}
+
+test "B05 campaign summary lists all exact five percent misses and withholds scores for missing evidence" {
+    let data = examples(10500, 95_000_000, 95_000_000)
+    let (error, rows, review) = campaign_scores(data, true)
+    assert error.is_empty() && review.status == "below-target" && review.wins == 0
+    assert review.unmet.len() == 36 && review.unmet[0].comparison == rows[0]
+    for miss in review.unmet {
+        assert miss.comparison.outcome == "narrow" && miss.criteria.len() == 18
+        for i in 0..6 {
+            assert miss.criteria[3 * i] == MissedCriterion {
+                round: i + 1, metric: "lower.successes", candidate: 10500, baseline: 10000,
+            }
+            assert miss.criteria[3 * i + 1] == MissedCriterion {
+                round: i + 1, metric: "common.p95_ns", candidate: 95_000_000, baseline: 100_000_000,
+            }
+            assert miss.criteria[3 * i + 2] == MissedCriterion {
+                round: i + 1, metric: "common.peak_bytes", candidate: 95_000_000, baseline: 100_000_000,
+            }
+        }
+    }
+    let clean = eligible()
+    let (unfinished, early, pending) = campaign_scores(clean, false)
+    assert unfinished == "campaign incomplete" && early.is_empty() && pending == PerformanceReview {}
+    clean.cases[3].rounds.clear()
+    clean.cases[3].failure = "unsupported"
+    let (reason, pairs, skipped) = campaign_scores(clean, true)
+    assert reason.contains("unsupported") && pairs.is_empty() && skipped == PerformanceReview {}
 }
 
 test "B05 campaign summary distinguishes zero successes from absent metrics and failed workload limits" {

@@ -1,0 +1,59 @@
+namespace db_host
+
+// The journey runner prints one start/pass pair per case. Check the exact
+// public fields in execution order so an extra line, duplicate or swapped
+// receipt cannot stand in for a missing check. Never echo input in errors.
+priv fn check_reference_set(source: str, check: str, pins: database_benchmark.RunPins)
+    fails { std.sys.IoError } {
+    let races = check == "reciprocal"
+    let workers = check == "second-worker"
+    let count = if races { 6u64 } else if workers { 3u64 } else { 18u64 }
+    let fixture = if races { "reciprocal-v1" } else { "private-fixture-v1" }
+    let body = source.strip_suffix("\n") ?? fail std.sys.io(.Invalid, "unterminated $check receipts")
+    let lines = body.split("\n")
+    require(lines.len() == count * 2, "incomplete $check receipts")?
+    let index = 0u64
+    for pin in pins.app_revisions {
+        let app = pin.app
+        if races && app != "fangmates" { continue }
+        let requests = if races { 29u64 } else { match app {
+            "nightwire" => 22u64, "coven" => 29u64, _ => 33u64,
+        } }
+        for (mode, version) in [
+            ("embedded", "0.0.1"), ("server", "0.0.1"), ("sqlite", "3.55.0"),
+            ("postgres", "18.6 (Debian 18.6-1.pgdg13+2)"), ("mysql", "8.4.13"), ("mongodb", "8.0.40"),
+        ] {
+            if workers && mode != "embedded" { continue }
+            require(index+1 < lines.len() && lines[index] == "start,$app,$mode,${pin.revision},$version,$fixture",
+                    "unexpected $check start for $app $mode")?
+            let result = lines[index+1]
+            let n = requests
+            if workers {
+                // A single redirect GET can take up to 64 reads to reach
+                // a different worker. The first is in the base count.
+                let parts = result.split(",")
+                require(parts.len() == 7, "malformed worker receipt")?
+                n = std.num.parse_u64(parts[3]) ?? fail std.sys.io(.Invalid, "worker request count")
+                require(n >= requests && n < requests + 64, "worker request count for $app")?
+            }
+            require(result == "pass,$app,$mode,$n,reopened,verified,$check",
+                    "unexpected $check outcome for $app $mode")?
+            index += 2
+        }
+    }
+    require(index == lines.len(), "unexpected $check receipts")?
+}
+
+priv fn check_reference_receipts(matrix: str, races: str, workers: str, pins: database_benchmark.RunPins)
+    fails { std.sys.IoError } {
+    let apps = database_benchmark.preflight_apps()
+    require(pins.app_revisions.len() == apps.len(), "reference app count")?
+    for i in 0u64..apps.len() {
+        let pin = pins.app_revisions[i]
+        require(pin.app == apps[i] && pin.revision.len() == 40 && std.enc.is_lower_hex(pin.revision),
+                "reference app revision")?
+    }
+    check_reference_set(matrix, "keyboard+touch", pins)?
+    check_reference_set(races, "reciprocal", pins)?
+    check_reference_set(workers, "second-worker", pins)?
+}

@@ -100,11 +100,22 @@ priv fn verify_builds(pins: database_benchmark.RunPins, builds: [CampaignBuild])
 
 priv fn campaign_builds(dir: str, pins: database_benchmark.RunPins) -> Vec<CampaignBuild>
     needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let (builds, _) = load_campaign_builds(dir, pins)?
+    move builds
+}
+
+// Legacy Quick-only archives can still be replayed for diagnosis. They
+// cannot authorize a new window or produce an adoption report.
+priv fn load_campaign_builds(dir: str, pins: database_benchmark.RunPins) -> (Vec<CampaignBuild>, bool)
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     let bytes = std.sys.Fs.read_text("$dir/builds.json") ?? fail std.sys.io(.Invalid, "missing builds.json")
     let builds = std.json.decode<Vec<CampaignBuild>>(bytes) ?? fail std.sys.io(.Invalid, "invalid builds.json")
     require(bytes == "${std.json.encode(builds)}\n", "noncanonical builds.json")?
     verify_builds(pins, builds)?
-    let expected = preflight_builds("$dir/preflight", pins)?
+    let scan = scan_profiles("$dir/preflight")?
+    let quick = pins.clone()
+    quick.preflight_sha256 = scan.fingerprint.clone()
+    let expected = checked_builds(scan, quick)?
     for i in 0..expected.len() {
         let first = expected[i]
         let actual = builds[i]
@@ -115,5 +126,9 @@ priv fn campaign_builds(dir: str, pins: database_benchmark.RunPins) -> Vec<Campa
                 (docker_preflight(first.provider) || first.db_sha256 == actual.db_sha256),
                 "campaign executable differs from preflight")?
     }
-    move builds
+    let combined = pins.preflight_sha256 != quick.preflight_sha256
+    if combined {
+        require(reference_digest(dir, quick, builds)? == pins.preflight_sha256, "changed preflight archive")?
+    }
+    (move builds, combined)
 }

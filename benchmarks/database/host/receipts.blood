@@ -97,6 +97,7 @@ priv fn replay_archive(dir: str, run: Campaign) needs { std.sys.Fs, std.sys.Env 
 priv fn verify_receipts(dir: str, run: Campaign, allow_prefix: bool = false)
     needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     require(run.state.finished || allow_prefix, "unfinished campaign")?
+    require(run.reference_verified || allow_prefix, "missing reference journeys")?
     check_freeze(dir, run.state.schedule)?
     replay_archive(dir, run)?
 }

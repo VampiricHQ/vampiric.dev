@@ -61,8 +61,10 @@ priv fn run_windows(dir: str, apps: str, native: str, count: u64)
     require(count > 0 && apps.starts_with("/") && native.starts_with("/"), "positive count and absolute roots required")?
     let file = lock_journal(dir)?
     defer std.sys.Fs.close_quiet(move file)
+    let admitted = false
     for i in 0..count {
         let run = open_campaign(dir)?
+        require(run.reference_verified, "missing reference journeys")?
         let t = run.state.next ?? return
         if i > 0 && run.state.receipts.len() == run.state.pilot_count && t.kind != "pilot" {
             std.sys.Stdio.eprintln("Pilots complete. Write frozen.json before the first round.")
@@ -72,15 +74,11 @@ priv fn run_windows(dir: str, apps: str, native: str, count: u64)
         let base = "$dir/raw/${t.sequence}"
         if !(std.sys.Fs.exists("$base.json")?) {
             require(!std.sys.Fs.exists("$base.ticket")?, "interrupted attempt, record the failure before resuming")?
-            // Catch a mismatched later app before spending hours on the
-            // first one. capture checks the current checkout on every ticket.
-            if run.state.receipts.is_empty() {
-                for a in run.state.pins.app_revisions {
-                    if a.app == t.app { continue }
-                    let root = "$apps/${a.app}"
-                    require(revision(root)? == a.revision, "changed ${a.app} checkout")?
-                    check_app_lock(root, run.state.pins)?
-                }
+            // Replay an already saved window without requiring the old
+            // executables. Check the remaining builds before a fresh ticket.
+            if !admitted {
+                let _ = check_campaign(run, apps, native)?
+                admitted = true
             }
             let args: Vec<str> = ["--capture-window", dir.clone(), "$apps/${t.app}"]
             if docker_preflight(t.provider) { args.push("$native/${t.provider}/bin") }

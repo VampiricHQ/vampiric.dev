@@ -66,7 +66,9 @@ priv fn seal_pins(dir: str, template: bool) -> str needs { std.sys.Fs, std.sys.E
     pin_builds(mut pins, builds)?
     pins.environment_sha256 = hash_bytes(exact_text("$dir/environment.json")?)
     let _ = load_environment(dir, pins.environment_sha256)?
-    let _ = campaign_builds(dir, pins)?
+    let (verified, combined) = load_campaign_builds(dir, pins)?
+    require(!combined, "use the quick archive digest in the draft")?
+    pins.preflight_sha256 = reference_digest(dir, pins, verified)?
     let source = std.json.encode(pins)
     let _ = database_benchmark.campaign_pins(source, checked_inputs(true)?)?
     source
@@ -75,6 +77,7 @@ priv fn seal_pins(dir: str, template: bool) -> str needs { std.sys.Fs, std.sys.E
 priv struct Campaign {
     state: database_benchmark.RunState, environment: CampaignEnvironment, builds: Vec<CampaignBuild>,
     journal_sha256: str,
+    reference_verified: bool = false,
 }
 
 priv fn open_campaign(dir: str, final_hash: str = "") -> Campaign
@@ -86,8 +89,8 @@ priv fn open_campaign(dir: str, final_hash: str = "") -> Campaign
     let state = database_benchmark.run_state(source, checked_inputs(!final_hash.is_empty())?, ledger)?
     require(source == "${std.json.encode(state.pins)}\n", "noncanonical pins")?
     let env = load_environment(dir, state.pins.environment_sha256)?
-    let builds = campaign_builds(dir, state.pins)?
-    Campaign { state, environment: env, builds, journal_sha256 }
+    let (builds, reference_verified) = load_campaign_builds(dir, state.pins)?
+    Campaign { state, environment: env, builds, journal_sha256, reference_verified }
 }
 
 priv fn check_freeze(dir: str, schedule: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -116,11 +119,8 @@ priv fn expected_host(env: CampaignEnvironment, profile: str) -> Host fails { st
     move host
 }
 
-priv fn check_binaries(c: Config, build: CampaignBuild, pins: database_benchmark.RunPins)
-    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
-    check_config(c)?
-    require(executable_digest(std.sys.Process.pid().to_u64())? == pins.driver_sha256 &&
-            binary_digest("${c.root}/tmp/${trial_executable(c)}")? == build.app_sha256, "changed driver or app")?
+priv fn check_build(c: Config, build: CampaignBuild) needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(binary_digest("${c.root}/tmp/${trial_executable(c)}")? == build.app_sha256, "changed app binary")?
     let server = match c.mode {
         "server" => "${c.root}/tmp/demo_db",
         "postgres" => "${c.native_bin}/postgres",
@@ -129,6 +129,13 @@ priv fn check_binaries(c: Config, build: CampaignBuild, pins: database_benchmark
         _ => "",
     }
     if !server.is_empty() { require(binary_digest(server)? == build.db_sha256, "changed database")? }
+}
+
+priv fn check_binaries(c: Config, build: CampaignBuild, pins: database_benchmark.RunPins)
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    check_config(c)?
+    require(executable_digest(std.sys.Process.pid().to_u64())? == pins.driver_sha256, "changed driver")?
+    check_build(c, build)?
     let git = revision(c.root)?
     for a in pins.app_revisions {
         if a.app == c.app {
@@ -153,6 +160,7 @@ priv fn ticket_source(t: database_benchmark.WindowTicket) -> str { "${std.json.e
 priv fn capture(args: [str], run: Campaign, t: database_benchmark.WindowTicket)
     needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock,
             std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
+    require(run.reference_verified, "missing reference journeys")?
     let base = "${args[1]}/raw/${t.sequence}"
     let temp = std.r#test.TempDir.new()?
     defer temp.close_quiet()

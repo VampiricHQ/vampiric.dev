@@ -1,0 +1,55 @@
+namespace db_host
+
+// Keep only the public verdicts and compiler/source identifiers. Never
+// include command output or directory names from a failed invocation.
+@derive(std.Json)
+priv struct ModelObservation { engine: str, stop: str, ran: u64, budget_reached: bool }
+
+@derive(std.Json)
+priv struct ModelChoice { name: str, cached: bool, observation: ModelObservation }
+
+@derive(std.Json)
+priv struct ModelReport {
+    ok: bool, exit_code: u64, requested_engine: str, listing: bool,
+    passed: u64, picked: u64, executed: u64, refused: u64, failed: u64, cached: u64, skipped: u64,
+    head: str, evaluated: str, compiler_hash: str, choices: Vec<ModelChoice>,
+}
+
+priv fn model_names() -> Vec<str> {
+    [
+        "hemocortex.F03 fixture v1 repeats all three traces for both orders of simultaneous likes",
+        "hemocortex.F03 negative fixture identifies a doubled match",
+        "hemocortex.F03 negative fixture identifies a reversed tie break",
+        "hemocortex.F03 negative fixture identifies a withdrawn post in a feed or direct lookup",
+        "hemocortex.F03 recovery starts with a committed like and resolves both missing-reply outcomes before retry",
+    ]
+}
+
+priv fn check_model(report: ModelReport) fails { std.sys.IoError } {
+    let names = model_names()
+    require(report.ok && !report.listing && report.exit_code == 0 && report.requested_engine == "native" &&
+            report.cached == 0 && report.refused == 0 && report.failed == 0 && report.skipped == 0 &&
+            report.passed == names.len() && report.executed == names.len() && report.picked == names.len() &&
+            report.choices.len() == names.len() && report.head == report.evaluated &&
+            hex_value(report.head) && hex_value(report.compiler_hash), "incomplete three-member reference model")?
+    for i in 0..names.len() {
+        let item = report.choices[i]
+        let obs = item.observation
+        require(item.name == names[i] && !item.cached && obs.engine == "native" && obs.stop == "Complete" &&
+                obs.ran == 1 && !obs.budget_reached, "invalid reference model verdict")?
+    }
+}
+
+priv fn run_reference_model(root: str, candidate: str) -> ModelReport
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    require(root.starts_with("/") && revision(root)? == candidate, "wrong reference model checkout")?
+    let cmd = std.sys.command("blood")
+    cmd.cwd = root.clone()
+    cmd.args = ["--json", "test", "--frozen", "--engine", "native", "-k", "F03"]
+    cmd.timeout_ns = 300_000_000_000
+    let result = std.sys.Process.run_status(cmd)?
+    require(result.status == .Code(0) && revision(root)? == candidate, "failed reference model run")?
+    let report = std.json.decode<ModelReport>(result.stdout) ?? fail std.sys.io(.Invalid, "reference model JSON")
+    check_model(report)?
+    move report
+}

@@ -3,7 +3,8 @@ namespace db_host
 priv fn campaign_option(name: str) -> bool {
     match name {
         "--audit-window" | "--environment" | "--build-template" | "--seal-pins" |
-        "--campaign-next" | "--freeze-campaign" | "--capture-window" | "--record-failure" |
+        "--check-campaign" | "--reference-builds" | "--campaign-next" | "--freeze-campaign" |
+        "--capture-window" | "--record-failure" |
         "--window-receipt" | "--verify-progress" | "--verify-run" | "--export-run" |
         "--audit-controls" | "--run-windows" | "--audit-load" | "--load-chart" => true,
         _ => false,
@@ -14,6 +15,18 @@ priv fn campaign_cli(args: Vec<str>) -> u8
     needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock,
             std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
     let op = args[0]
+    if op == "--reference-builds" {
+        reference_builds_cli(args)?
+        return 0
+    }
+    if op == "--check-campaign" {
+        if args.len() != 4 { return 2 }
+        let run = open_campaign(args[1])?
+        check_freeze(args[1], run.state.schedule)?
+        let checked = check_campaign(run, args[2], args[3])?
+        std.sys.Stdio.write_out("Verified $checked app and provider builds. No trials started.\n")?
+        return 0
+    }
     if op == "--audit-load" || op == "--load-chart" {
         if args.len() != 5 { return 2 }
         let report = audit_load(.{ dir: args[1].clone(), app: args[2].clone(), profile: args[3].clone(),
@@ -82,6 +95,7 @@ priv fn campaign_cli(args: Vec<str>) -> u8
     }
     if op == "--freeze-campaign" {
         let run = open_campaign(dir)?
+        require(run.reference_verified, "missing reference journeys")?
         require(!run.state.schedule.is_empty(), "unfinished pilots")?
         replay_archive(dir, run)?
         std.sys.Stdio.write_out(run.state.schedule)?
@@ -90,6 +104,7 @@ priv fn campaign_cli(args: Vec<str>) -> u8
     let file = lock_journal(dir)?
     defer std.sys.Fs.close_quiet(move file)
     let run = open_campaign(dir)?
+    require(run.reference_verified, "missing reference journeys")?
     check_freeze(dir, run.state.schedule)?
     let t = run.state.next ?? fail std.sys.io(.Invalid, "no pending window")
     if op == "--window-receipt" {

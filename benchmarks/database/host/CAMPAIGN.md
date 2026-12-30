@@ -24,13 +24,47 @@ native=/work/native
 tools=/work/tools
 export TMPDIR=/work/trials
 run=$(mktemp -d "$TMPDIR/campaign.XXXXXXXX")
-mkdir "$run/raw"
+mkdir "$run/raw" "$run/reference"
 touch "$run/journal.jsonl"
 driver="$tools/db_host"
 blood build db_host.main --release --frozen -o "$driver"
 (cd ../harness && blood run --frozen -- --verify | cmp - ../inputs.sha256)
 (cd ../harness && blood run --frozen -- --pin-template) > "$run/draft.json"
 taskset -c 8 "$driver" --environment 0 > "$run/environment.json"
+```
+
+### Check the three-member fixtures first
+
+In the same shell, set `candidate` to the absolute path of a clean Hemocortex checkout at the revision selected by all three app locks. Build the [journey runner](https://github.com/VampiricHQ/hemocortex/tree/main/bench/journeys) at `$tools/journeys` with the matching engine and browser dependencies. Build the interactive versions as well as the benchmark binaries in step 1. Use the same release builds throughout. Keep the replica helper in `$tools`.
+
+```sh
+for app in nightwire coven fangmates; do
+  (
+    cd "$apps/$app"
+    blood build "$app.main" --release --frozen -o "tmp/$app"
+    blood build mysql_demo.main --release --frozen -o tmp/compare
+    blood run mongodb/http/build/main.blood -- --release
+    if test "$app" = fangmates; then
+      blood run mongodb/http/build/main.blood -- --race --release
+    fi
+  )
+done
+export BLOOD_NO_VERDICT_CACHE=1
+ref="$run/reference"
+"$driver" --reference-builds "$apps" "$tools/journeys" "$tools/init_replica" "$candidate" > "$ref/builds.json"
+"$tools/journeys" --matrix "$apps" "$tools/init_replica" > "$ref/matrix.csv"
+"$tools/journeys" --pairs "$apps" "$tools/init_replica" > "$ref/pairs.csv"
+for app in nightwire coven fangmates; do
+  "$tools/journeys" "$app" "$apps/$app" embedded - --workers
+done > "$ref/workers.csv"
+"$driver" --reference-builds "$apps" "$tools/journeys" "$tools/init_replica" "$candidate" | cmp - "$ref/builds.json"
+```
+
+The build record includes the five native F03 verdicts, app commits, locks and executable digests. The runner uses disposable clones for worker instrumentation. Preserve stdout in the exact order above. The verifier expects 18 keyboard and touch journeys, six simultaneous-like checks and three second-worker checks. Its [accepted reference versions](reference_receipts.blood) apply to these fixtures only. Keep stderr private. The digests establish integrity after sealing. Retain build records to show how each binary was produced.
+
+Run the 100-action recovery checks next.
+
+```sh
 "$driver" --profiles "$apps" "$run/preflight" "$tools/init_replica" "$tools/inspect"
 "$driver" --verify-profiles "$run/preflight"
 sha256sum "$driver" "$native/postgresql/bin/postgres" "$native/mysql/bin/mysqld" "$native/mongodb/bin/mongod"
@@ -53,10 +87,13 @@ In the generated single-line file, fill only the empty `db_sha256` fields for th
 ```sh
 "$driver" --seal-pins "$run" > "$run/pins.json"
 sha256sum "$run/pins.json"
+taskset -c 8 "$driver" --check-campaign "$run" "$apps" "$native"
 "$driver" --campaign-next "$run"
 ```
 
-Keep the pin digest independently. The hashes identify bytes. The association between a source revision and its binary still depends on the build record. Retain compiler flags, the source revisions of vendored packages, container digests and dynamically linked library versions and hashes in the public build notes. Review host isolation and the reference checks separately.
+Keep the pin digest independently. In the sealed pins, `preflight_sha256` hashes six LF-terminated lines. They contain `reference-v1`, the quick recovery digest, then the SHA-256 digests of the reference files `builds.json`, `matrix.csv`, `pairs.csv` and `workers.csv` in order. Older archives with only the recovery digest support `--verify-progress` and `--campaign-next`. They cannot accept new samples or produce a final report.
+
+`--check-campaign` verifies the driver, clean source revisions, dependency pins and remaining application and server executables without reserving a trial. The batch runner repeats these checks before each batch’s first fresh reservation. Review host isolation separately. Retain compiler flags, the source revisions of vendored packages, container digests and dynamically linked library versions and hashes in the public build notes.
 
 ## Run and resume
 
@@ -109,4 +146,6 @@ sha256sum "$run/journal.jsonl"
 
 At the confirmed lower load, more successful actions per second is better. At common load, shorter latency, lower CPU time per success and lower peak memory are better. Percentiles include late completions. A late response still costs a timeout even if its contents can be verified. An incomplete history cannot establish an overload. A disputed upper bound or an incomplete case suppresses all 36 comparisons. The [protocol](../protocol.json) sets the strict margins. Publishing a result or changing the framework default requires separate review.
 
-For reproduction, share only reviewed `pins.json`, `builds.json`, `environment.json`, `preflight/`, `journal.jsonl`, `frozen.json`, `raw/`, the three reports and the build notes. Exclude draft files, private diagnostics, temporary staging files, sessions, connection settings and passwords.
+The `performance_review` in `results.json` stays `unscored` when evidence is incomplete or invalid. A valid run reports `passed` only for 36 wins. Otherwise `below-target` lists the missed criteria by comparison and round. Each value is an observed count of successes in 60 seconds at the confirmed lower load, a common-load p95 in nanoseconds or a common-load peak in bytes. Every round requires over 5% more successes and over 5% less latency and memory. An exact 5% improvement misses the threshold. The review cannot change a framework default.
+
+For reproduction, share only reviewed `pins.json`, `builds.json`, `environment.json`, `reference/`, `preflight/`, `journal.jsonl`, `frozen.json`, `raw/`, the three reports and the build notes. Exclude draft files, private diagnostics, temporary staging files, sessions, connection settings and passwords.

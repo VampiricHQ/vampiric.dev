@@ -1,0 +1,53 @@
+namespace db_host
+
+// The small interactive apps and the benchmark overlays are different
+// executables. Record both sets against one clean checkout and one lock.
+// Paths, credentials and temporary state are deliberately left out.
+@derive(std.Json)
+priv struct ReferenceApp {
+    app: str, revision: str, lock_sha256: str,
+    engine: str, framework: str, adapter: str,
+    private_sha256: str, server_sha256: str, mysql_sha256: str, mongo_sha256: str, race_sha256: str,
+    bench_app: str, bench_sqlite: str, bench_mysql: str, bench_mongo: str,
+}
+
+@derive(std.Json)
+priv struct ReferenceBuilds {
+    model_revision: str,
+    journeys_sha256: str, init_replica_sha256: str, apps: Vec<ReferenceApp>, model: ModelReport,
+}
+
+priv fn reference_app(root: str, app: str) -> ReferenceApp
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let git = revision(root)?
+    let engine = locked_commit(root, "hemocortex")?
+    let lock = binary_digest("$root/package.lock")?
+    require(locked_commit(root, "hc_server")? == engine && locked_commit(root, "hc_client")? == engine,
+            "reference engine, client and server revisions differ")?
+    let bin = "$root/tmp"
+    let row = ReferenceApp {
+        app: app.clone(), revision: git, lock_sha256: lock, engine,
+        adapter: locked_commit(root, "vamp_hemocortex")?, framework: locked_commit(root, "vamp_live")?,
+        private_sha256: binary_digest("$bin/$app")?, server_sha256: binary_digest("$bin/demo_db")?,
+        mysql_sha256: binary_digest("$bin/compare")?, mongo_sha256: binary_digest("$bin/mongo_demo")?,
+        race_sha256: if app == "fangmates" { binary_digest("$bin/mongo_race")? } else { "" },
+        bench_app: binary_digest("$bin/bench_app")?, bench_sqlite: binary_digest("$bin/bench_sqlite")?,
+        bench_mysql: binary_digest("$bin/bench_mysql")?, bench_mongo: binary_digest("$bin/bench_mongo")?,
+    }
+    require(revision(root)? == row.revision && binary_digest("$root/package.lock")? == row.lock_sha256,
+            "reference checkout changed during inspection")?
+    move row
+}
+
+priv fn reference_builds_cli(args: [str])
+    needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError } {
+    require(args.len() == 5 && args[1].starts_with("/"), "expected --reference-builds APPS JOURNEYS INIT_REPLICA CANDIDATE")?
+    let apps = Vec.new<ReferenceApp>()
+    for app in database_benchmark.preflight_apps() {
+        apps.push(reference_app("${args[1]}/$app", app)?)
+    }
+    let model = run_reference_model(args[4], apps[0].engine)?
+    let record = ReferenceBuilds { model_revision: apps[0].engine.clone(), journeys_sha256: binary_digest(args[2])?,
+                                   init_replica_sha256: binary_digest(args[3])?, apps, model }
+    std.sys.Stdio.write_out("${std.json.encode(record)}\n")?
+}

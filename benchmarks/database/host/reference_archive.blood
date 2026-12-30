@@ -1,0 +1,57 @@
+namespace db_host
+
+// Bind the quick recovery archive and the three separate journey checks
+// into the same preflight field. Receipts never enter a measured window.
+priv fn reference_digest(dir: str, pins: database_benchmark.RunPins, builds: [CampaignBuild]) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let src = exact_text("$dir/reference/builds.json")?
+    let ref = std.json.decode<ReferenceBuilds>(src) ?? fail std.sys.io(.Invalid, "malformed reference builds")
+    require(src == "${std.json.encode(ref)}\n" && hex_value(ref.journeys_sha256) &&
+            hex_value(ref.init_replica_sha256), "noncanonical reference builds")?
+    check_model(ref.model)?
+    require(ref.model_revision == pins.candidate_revision, "reference model revision mismatch")?
+    check_reference_builds(ref.apps, pins, builds)?
+    let matrix = exact_text("$dir/reference/matrix.csv")?
+    let pairs = exact_text("$dir/reference/pairs.csv")?
+    let workers = exact_text("$dir/reference/workers.csv")?
+    check_reference_receipts(matrix, pairs, workers, pins)?
+    let quick = pins.preflight_sha256
+    hash_bytes("reference-v1\n$quick\n${hash_bytes(src)}\n${hash_bytes(matrix)}\n${hash_bytes(pairs)}\n${hash_bytes(workers)}\n")
+}
+
+priv fn check_reference_builds(apps: [ReferenceApp], pins: database_benchmark.RunPins,
+                               builds: [CampaignBuild]) fails { std.sys.IoError } {
+    let providers = database_benchmark.preflight_providers()
+    require(apps.len() == 3 && pins.app_revisions.len() == apps.len() &&
+            pins.provider_revisions.len() == providers.len() && builds.len() == apps.len() * providers.len(),
+            "incomplete reference builds")?
+    for i in 0..apps.len() {
+        let a = apps[i]
+        let pin = pins.app_revisions[i]
+        require(a.app == pin.app && a.revision == pin.revision && hex_value(a.lock_sha256) &&
+                a.framework == pins.framework_revision && a.engine == pins.candidate_revision &&
+                hex_value(a.adapter, 40) && a.adapter == apps[0].adapter, "reference checkout mismatch")?
+        require(hex_value(a.private_sha256) && hex_value(a.mysql_sha256) && hex_value(a.mongo_sha256) &&
+                (if a.app == "fangmates" { hex_value(a.race_sha256) } else { a.race_sha256.is_empty() }),
+                "missing reference executable")?
+        for j in 0..providers.len() {
+            let row = builds[i * providers.len() + j]
+            let provider = providers[j]
+            let same_app = match provider {
+                "mysql" => row.app_sha256 == a.bench_mysql,
+                "mongodb" => row.app_sha256 == a.bench_mongo,
+                "sqlite" => row.app_sha256 == a.bench_sqlite,
+                _ => row.app_sha256 == a.bench_app,
+            }
+            require(row.app == a.app && row.provider == provider && same_app,
+                    "reference and recovery apps differ")?
+            if provider == "hemocortex-server" || provider == "hemocortex-embedded" {
+                let adapter = pins.provider_revisions[j].connector_revision
+                require(adapter == a.adapter || hex_value(adapter), "reference adapter revision mismatch")?
+                if provider == "hemocortex-server" {
+                    require(a.server_sha256 == row.db_sha256, "reference and recovery servers differ")?
+                }
+            }
+        }
+    }
+}

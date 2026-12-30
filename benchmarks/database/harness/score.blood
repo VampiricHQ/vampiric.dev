@@ -38,7 +38,7 @@ priv struct Evidence {
     cases: Vec<Case>,
 }
 
-@derive(std.Json)
+@derive(std.Eq, std.Json)
 priv struct Comparison {
     app: str,
     profile: str,
@@ -53,9 +53,32 @@ priv struct Validation {
     comparisons: Vec<Comparison>,
 }
 
+// Report the integer observations used by the gate. Both lower windows
+// run for 60 seconds, so dividing successes by 60 cannot change the ratio.
+@derive(std.Eq, std.Json)
+priv struct MissedCriterion {
+    round: u64, metric: str, candidate: u64, baseline: u64,
+}
+
+@derive(std.Eq, std.Json)
+priv struct UnmetComparison {
+    comparison: Comparison,
+    criteria: Vec<MissedCriterion>,
+}
+
+// Performance alone never decides adoption. "unscored" means no pairs
+// were scored, including when reading a report that predates this field.
+@derive(std.Eq, std.Json)
+priv struct PerformanceReview {
+    status: str = "unscored",
+    required_comparisons: u64 = 36,
+    wins: u64 = 0,
+    unmet: Vec<UnmetComparison> = [],
+}
+
 // Only called after validation bounds all inputs and checks all pairs.
-priv fn compare_rounds(candidate: Case, baseline: Case) -> str {
-    let clear = true
+priv fn compare_rounds(candidate: Case, baseline: Case) -> (str, Vec<MissedCriterion>) {
+    let misses = Vec.new<MissedCriterion>()
     let tied = true
     let ahead = true
     let behind = true
@@ -68,22 +91,27 @@ priv fn compare_rounds(candidate: Case, baseline: Case) -> str {
         let p95 = b.common.p95_ns
         let memory = a.common.peak_bytes
         let peak = b.common.peak_bytes
-        if speed * 100 <= reference * 105 || latency * 100 >= p95 * 95 || memory * 100 >= peak * 95 {
-            clear = false
+        if speed * 100 <= reference * 105 {
+            misses.push(.{ round: a.round, metric: "lower.successes", candidate: speed, baseline: reference })
+        }
+        if latency * 100 >= p95 * 95 {
+            misses.push(.{ round: a.round, metric: "common.p95_ns", candidate: latency, baseline: p95 })
+        }
+        if memory * 100 >= peak * 95 {
+            misses.push(.{ round: a.round, metric: "common.peak_bytes", candidate: memory, baseline: peak })
         }
         if speed != reference || latency != p95 || memory != peak { tied = false }
         if speed <= reference || latency >= p95 || memory >= peak { ahead = false }
         if speed >= reference || latency <= p95 || memory <= peak { behind = false }
     }
-    if clear { return "win" }
-    if tied { return "tie" }
-    if ahead { return "narrow" }
-    if behind { return "inferior" }
-    "mixed"
+    let outcome = if misses.is_empty() { "win" } else if tied { "tie" }
+                  else if ahead { "narrow" } else if behind { "inferior" } else { "mixed" }
+    (outcome, move misses)
 }
 
-priv fn comparisons(cases: Vec<Case>) -> Vec<Comparison> {
+priv fn score_pairs(cases: Vec<Case>) -> (Vec<Comparison>, PerformanceReview) {
     let rows: Vec<Comparison> = []
+    let review = PerformanceReview { status: "below-target" }
     let width = providers().len()
     for group in 0..(cases.len() / width) {
         let start = group * width
@@ -91,13 +119,31 @@ priv fn comparisons(cases: Vec<Case>) -> Vec<Comparison> {
             for other in 2..4 {
                 let candidate = cases[start + mode]
                 let baseline = cases[start + other]
-                rows.push(Comparison {
+                let (outcome, criteria) = compare_rounds(candidate, baseline)
+                let pair = Comparison {
                     app: candidate.cell.app.clone(), profile: candidate.cell.profile.clone(),
                     candidate: candidate.cell.provider.clone(), baseline: baseline.cell.provider.clone(),
-                    outcome: compare_rounds(candidate, baseline),
-                })
+                    outcome,
+                }
+                if pair.outcome == "win" { review.wins += 1 }
+                else { review.unmet.push(.{ comparison: pair.clone(), criteria }) }
+                rows.push(move pair)
             }
         }
     }
-    rows
+    if rows.len() == review.required_comparisons && review.wins == rows.len() { review.status = "passed" }
+    (move rows, move review)
+}
+
+// Keep the normalized evidence validator's original JSON output.
+priv fn comparisons(cases: Vec<Case>) -> Vec<Comparison> {
+    let (rows, _) = score_pairs(cases)
+    move rows
+}
+
+priv fn campaign_scores(data: Evidence, complete: bool) -> (str, Vec<Comparison>, PerformanceReview) {
+    let error = if complete { evidence_error(data) } else { "campaign incomplete" }
+    if !error.is_empty() { return (move error, [], PerformanceReview {}) }
+    let (rows, review) = score_pairs(data.cases)
+    ("", move rows, move review)
 }
