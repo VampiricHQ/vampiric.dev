@@ -1,0 +1,47 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "replay the three public app revisions and the fixed Nightwire load after writer admission changed" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/writer-v1"
+        let input = LoadInput { dir: dir.clone(), app: "nightwire", profile: "micro",
+            pin: "77e864561ad24d56f7dc27520d22b4b2d83ffd6ac098f4ec172c297cbcf4063b" }
+        let result = audit_load(input)?
+        assert result.exploratory && !result.scored && result.excluded == 2
+        assert result.rows[0].failure == "oom"
+        assert result.rows[4].failure == "oom"
+        for i in [1u64, 2u64, 3u64, 5u64] {
+            let ok = result.rows[i].window ?? fail std.sys.io(.Invalid, "missing timed trial")
+            assert result.rows[i].failure.is_empty() && ok.history_verified
+            assert ok.reopened_rows == .Some(260_174) && ok.metrics.successes == 600
+        }
+        assert "${std.json.encode(result)}\n" == exact_text("$dir/results.json")?
+        let chart = load_chart(result)?
+        assert chart == exact_text("$dir/latency.svg")?
+        assert chart.split("class='duration'").len() == 5
+
+        // A separate allocator check may never supply a missing baseline above.
+        let pins = database_benchmark.campaign_pins(exact_text("$dir/pins.json")?, checked_inputs(false)?)?
+        let env = load_environment(dir, pins.environment_sha256)?
+        let builds = campaign_builds(dir, pins)?
+        let tmp = std.r#test.TempDir.new()?
+        defer tmp.close_quiet()
+        let work = database_benchmark.prepare(input.app, "scored", 1, 600, tmp.join("fixture.csv")?)?
+        let driver = "5334da1771a6f3fb84278c60e330328c28105e7b2482f0d02ec342d617ff49e3"
+        assert pins.driver_sha256 != driver
+        let sums = ""
+        for i in [0u64, 2u64] {
+            let b = builds[i]
+            assert b.app == input.app && b.provider == result.rows[i].provider
+            let name = b.provider
+            let source = exact_text("$dir/one-arena/$name.json")?
+            let row = load_row(source, "$name.json", b, driver, env, input.profile, work)?
+            sums.push("${row.sha256}  $name.json\n")
+            let a = row.window ?? fail std.sys.io(.Invalid, "missing allocator trial")
+            assert a.history_verified && a.reopened_rows == .Some(260_174) && row.failure.is_empty()
+            assert "${std.json.encode(a)}\n" == exact_text("$dir/one-arena/$name-audit.json")?
+        }
+        assert sums == exact_text("$dir/one-arena/SHA256SUMS")?
+        assert hash_bytes(sums) == "7b1784e74f31ac8f65c12a2190b6555ea9a416f733fd4651a87fdef4e28b6293"
+    }
+}

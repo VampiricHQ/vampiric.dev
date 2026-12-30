@@ -1,5 +1,7 @@
 # Compare one application at a fixed request rate
 
+See [the Nightwire results](../results/writer-v1/) for the six configurations, both memory exclusions and an optional glibc experiment. The experiment sets `MALLOC_ARENA_MAX=1` on **both** embedded services. Use a separate output directory and keep the original reports.
+
 Use this check to answer a narrow question. Can the same app handle 600 scheduled actions in a minute, including its HTTP workers and its database, on one CPU with 512 MiB and no swap? It uses the large fixture and a fresh store for each attempt. Each provider gets one turn. The [capacity study](CAMPAIGN.md) uses independent pilots and six balanced rounds and cannot accept these files as scores.
 
 To run an app on its own, start with [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) or [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally). None of those quickstarts needs the benchmark host.

@@ -12,7 +12,9 @@ Start with the [F03 reference cases](https://github.com/VampiricHQ/hemocortex/bl
 
 - [Explore 30 archived windows](results/controls-v1/) with 102 action breakdowns. The five exclusions remain visible. For a new study, use [the campaign runner](host/CAMPAIGN.md) to collect raw evidence, resume interrupted work and recompute the report.
 
-- [Compare six Nightwire configurations at 512 MiB](results/snapshots-v1/). SQLite and PostgreSQL completed all 600 actions and passed the restart check. The chart explains the four exclusions. [Run the same fixed load](host/LOAD.md) locally.
+- [Compare six Nightwire configurations at 512 MiB](results/writer-v1/). Hemocortex Server, SQLite, PostgreSQL and MongoDB completed 600 actions and verified all 260,174 records. Embedded Hemocortex and MySQL hit the limit. The archive includes a separate allocator experiment and all 18 small recovery checks. [Run the same fixed load](host/LOAD.md) locally.
+
+- [Review the previous six Nightwire runs](results/snapshots-v1/). SQLite and PostgreSQL passed. The chart explains the four exclusions.
 
 - [Trace two HTTP failures and replay four complete Nightwire runs](results/burst-v1/). After fixing writer contention, each server trial finished 600 actions without HTTP retries and verified 260,174 records after reopening. Reducing the work per write made p95 1.83× and 2.02× faster in two pairs at the same offered rate.
 

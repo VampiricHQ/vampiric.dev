@@ -1,5 +1,7 @@
 # Nightwire at 10 actions per second
 
+**Later builds.** The [new comparison](../writer-v1/) includes the writer changes and the MongoDB export fix. This archive preserves the original six attempts.
+
 On December 30, 2026 we ran [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally) with a fresh database for each of six configurations. **SQLite and PostgreSQL completed all 600 actions and passed the restart check.** Neither Hemocortex mode passed this time, so there is no Hemocortex speed ratio. One trial per configuration on a shared development machine cannot establish sustained capacity.
 
 ![Comparing embedded and server databases. SQLite and PostgreSQL passed. Four attempts were excluded.](latency.svg)
