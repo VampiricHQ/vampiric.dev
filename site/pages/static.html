@@ -9,6 +9,7 @@
   <a href="#mcp">MCP</a>
   <a href="#exporters">Exporters</a>
   <a href="#timings">Build times</a>
+  <a href="#matched">JSON vs. Studio</a>
   <a href="#deploy">Publish</a>
   <a href="#switch">Server mode</a>
 </nav>
@@ -78,12 +79,21 @@ vamp db studio</code></pre></div>
 <p>The CLI passes the selected database to <code>config/static.blood</code> as <code>VAMP_DATABASE</code>. Edit <code>app/models/publication.blood</code> to change the public query and <code>app/views/publication.blood</code> to change the pages. The <a href="https://github.com/VampiricHQ/cli/blob/main/STATIC.md#bring-an-existing-blood-renderer">directory exporter</a> uses <code data-lang="blood">vamp_web.static_pages</code> to map named routes to files. A live comments form would still need a separate <a href="/docs/conventions/#api">API</a>.</p>
 <p>Run <code>vamp test test/publication_tests.blood</code> in Field Notes to check escaping and draft visibility. For both starters, the CLI checks the staged output before replacing <code>dist/</code>. Keep <code>tmp/static.sha256</code> with your local build. If the CLI reports changed or untracked output, save that directory elsewhere, move any intentional edits into source and rebuild.</p>
 <h2 id="timings">How long does a 252-page build take?</h2>
+<p>These results use the published <strong>Vamp CLI 0.0.3</strong>. A <a href="#matched">separate experiment</a> measures an unreleased CLI that reuses the compiled exporter and compares JSON with Hemocortex.</p>
 <p>We built a publication with 250 public articles, a homepage, an archive and two shared images. Hugo was fastest in all three scenarios. Vampiric Web took <strong>3.875 s on the first build</strong> and <strong>482 ms after one edit</strong>. Astro’s median after an edit was 492 ms. The individual runs overlapped, so that small gap is inconclusive.</p>
 <p>Each chart shows median wall time across five trials on 30 December 2026. Shorter bars are faster. Each chart uses its own scale, starting at zero.</p>
 <div class="build-times">@build-times</div>
 <p>Every trial started with fresh project output directories and warm tool caches. We rebuilt once without changes and again after editing the newest article. We rotated the build order on the same four CPU cores and timed each full command. We checked all articles, index links, images, CSS and draft exclusion outside the timer.</p>
 <p>Vampiric Web 0.0.3 compiled a Blood exporter and read Hemocortex directly. Astro 7.5.5, Eleventy 3.2.0, Hugo 0.173.2 and Gatsby 5.16.3 read matching local JSON. Gatsby also built React hydration assets. These results cover this publication on one Linux machine with memory-backed storage. They exclude dependency installation, image processing and deployment.</p>
 <p><a href="/benchmarks/results/static-generators.csv">Download all 75 timings (CSV)</a> · <a href="https://github.com/VampiricHQ/vampiric.dev/tree/main/benchmarks/static">Run the experiment</a> · <a href="/benchmarks/results/static-builds.csv">Earlier Gatsby comparison (CSV)</a></p>
+<h2 id="matched">JSON vs. Studio with a reusable exporter</h2>
+<p class="note"><strong>Unreleased CLI experiment.</strong> The published Vamp CLI 0.0.3 recompiles the exporter on each build. This development version compiles it on the first build and reuses it when only the content changes. Every run still reads the content and writes all 252 pages.</p>
+<p>We ran Vampiric Web twice in each trial. <strong>Vamp · JSON</strong> read the same JSON feed as Hugo, Eleventy, Astro and Gatsby. <strong>Vamp · Studio</strong> read the posts from Hemocortex. Both used the same views and produced identical bytes across all 255 output files at every step.</p>
+<p>Hugo had the fastest first build at <strong>40.6 ms</strong>. After one post changed, the median rebuild took <strong>10.6 ms</strong> with Vampiric Web reading JSON, <strong>13.5 ms</strong> with Hemocortex and <strong>35.2 ms</strong> with Hugo. The two Vampiric Web readers also filter and order records differently, so the gap includes more than database access.</p>
+<p>Each chart shows the median of six runs on 30 December 2026. Shorter bars are faster. Each chart has its own scale.</p>
+<div class="build-times matched-times">@matched-times</div>
+<p>Each trial started in a fresh directory on one shared Linux x64 machine with four CPU cores, memory-backed storage and warm tool caches. The first build includes native compilation for both Vampiric Web projects. We rotated the build order and excluded setup, editing, verification and deployment from the timer.</p>
+<p><a href="/benchmarks/results/static-matched.csv">Download all 108 timings (CSV)</a> · <a href="https://github.com/VampiricHQ/vampiric.dev/tree/main/benchmarks/static#compare-json-and-studio">Read the method and reproduce the experiment</a></p>
 <h2 id="deploy">Publish the files</h2>
 <p>Before a framework upgrade, <a href="/docs/conventions/#update">preview the changes</a> with <code>vamp web update --dry-run</code> in your project. Published HTML stays on the previous version until you rebuild and deploy.</p>
 <p>Check that drafts, private images and database files are absent from <code>dist/</code>. Upload its contents to the root of a static host such as <a href="https://developers.cloudflare.com/pages/get-started/direct-upload/">Cloudflare Pages</a>. Visit <code>/</code> and either <code>/about/</code> for Coast or <code>/posts/</code> for Field Notes. Replace the whole published tree when withdrawing a post. An upload that only adds files can leave the old URL online. Check the old URL and any cached copies too.</p>

@@ -32,6 +32,7 @@ priv fn add_guides(mut pages: SitePages) needs { std.sys.Fs } fails { std.sys.Io
         let content = fragment(current.file)?
         if current.file == "static" {
             content = content.replace("@build-times", build_comparison(std.sys.Fs.read_text(STATIC_TIMES)?)?)
+            content = content.replace("@matched-times", build_comparison(std.sys.Fs.read_text(STATIC_MATCHED)?, true)?)
         }
         let body = """
             <div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">$links</nav><a class="source" href="$SOURCE/blob/main/site/pages/${current.file}.html">Edit on GitHub $external</a></aside>

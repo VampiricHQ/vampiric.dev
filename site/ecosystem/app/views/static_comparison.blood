@@ -1,13 +1,15 @@
 namespace ecosystem
 
-// This is the same file served with the guide. The older two-tool experiment
-// stays available at its original URL, separately from the five-tool trials.
+// Keep the published CLI, experimental exporter and earlier pair separate.
 priv const STATIC_TIMES: str = "../../benchmarks/static/generators.csv"
+priv const STATIC_MATCHED: str = "../../benchmarks/static/matched.csv"
 priv const STATIC_PAIRS: str = "../../benchmarks/static/samples.csv"
 
-priv fn median_ms(mut times: Vec<u64>) -> u64 {
+priv fn median_units(mut times: Vec<u64>, unit_ns: u64) -> u64 {
     times.sort_by { a, b => a.cmp(b) }
-    (times[2] + 500_000) / 1_000_000
+    // For odd counts both indices select the same sample. Round only once.
+    let sum = times[(times.len() - 1) / 2] + times[times.len() / 2]
+    (sum + unit_ns) / (2 * unit_ns)
 }
 
 priv fn elapsed_label(ms: u64) -> str {
@@ -18,40 +20,47 @@ priv fn elapsed_label(ms: u64) -> str {
     "${ms / 1000}.$pad$part s"
 }
 
-priv fn build_comparison(data: str) -> str fails { std.Malformed } {
+priv fn build_comparison(data: str, matched: bool = false) -> str fails { std.Malformed } {
     let rows = data.trim().lines()
-    let header = "trial,scenario,first,vamp_ns,astro_ns,eleventy_ns,hugo_ns,gatsby_ns"
-    if rows.len() != 16 || rows[0] != header { fail std.Malformed { at: 0 } }
-    let tools = ["vamp", "astro", "eleventy", "hugo", "gatsby"]
-    let titles = ["Vampiric Web", "Astro", "Eleventy", "Hugo", "Gatsby"]
+    let tools: Vec<str> = if matched { ["vamp", "json", "astro", "eleventy", "hugo", "gatsby"] }
+        else { ["vamp", "astro", "eleventy", "hugo", "gatsby"] }
+    let titles: Vec<str> = if matched { ["Vamp · Studio", "Vamp · JSON", "Astro", "Eleventy", "Hugo", "Gatsby"] }
+        else { ["Vampiric Web", "Astro", "Eleventy", "Hugo", "Gatsby"] }
     let names = ["first", "unchanged", "edit"]
     let labels = ["First build", "No changes", "One post edited"]
+    // Each project starts once per scenario in a complete rotation.
+    let trials = tools.len()
+    let header = "trial,scenario,first"
+    for tool in tools { header.push(",${tool}_ns") }
+    if rows.len() != trials * names.len() + 1 || rows[0] != header { fail std.Malformed { at: 0 } }
+    let unit_ns = if matched { 100_000u64 } else { 1_000_000u64 }
     let body = ""
     for i in 0..names.len() {
         let results = Vec.new<(u64, u64)>()
         let longest = 1u64
         for tool in 0..tools.len() {
             let samples = Vec.new<u64>()
-            for trial in 0u64..5u64 {
-                let index = trial * 3 + i + 1
+            for trial in 0..trials {
+                let index = trial * names.len() + i + 1
                 let parts = rows[index].split(",")
                 let bad = std.Malformed { at: index }
-                if parts.len() != 8 || parts[0] != "${trial + 1}" || parts[1] != names[i]
+                if parts.len() != tools.len() + 3 || parts[0] != "${trial + 1}" || parts[1] != names[i]
                     || parts[2] != tools[(trial + i) % tools.len()] { fail bad }
                 let elapsed = parts[tool + 3].parse_u64() ?? fail bad
                 if elapsed == 0 || elapsed > 300_000_000_000 { fail bad }
                 samples.push(elapsed)
             }
-            let time = median_ms(mut samples)
+            let time = median_units(mut samples, unit_ns)
             if time > longest { longest = time }
             results.push((time, tool))
         }
         results.sort_by { a, b => a.0.cmp(b.0) }
         body.push("<section class=\"build-run\"><h3>${labels[i]}</h3>")
-        for (ms, tool) in results {
-            let width = (1000 * ms + longest / 2) / longest
+        for (time, tool) in results {
+            let width = (1000 * time + longest / 2) / longest
+            let text = if matched { "${time / 10}.${time % 10} ms" } else { elapsed_label(time) }
             body.push("""
-                <div data-generator="${tools[tool]}">${titles[tool]} <span aria-hidden="true"><i style="width:${width / 10}.${width % 10}%"></i></span><strong>${elapsed_label(ms)}</strong></div>
+                <div data-generator="${tools[tool]}">${titles[tool]} <span aria-hidden="true"><i style="width:${width / 10}.${width % 10}%"></i></span><strong>$text</strong></div>
                 """)
         }
         body.push("</section>")

@@ -109,6 +109,7 @@ priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.
     std.sys.Fs.make_dir_all("$out/benchmarks/results")?
     std.sys.Fs.write("$out/benchmarks/results/static-builds.csv", std.sys.Fs.read(STATIC_PAIRS)?)?
     std.sys.Fs.write("$out/benchmarks/results/static-generators.csv", std.sys.Fs.read(STATIC_TIMES)?)?
+    std.sys.Fs.write("$out/benchmarks/results/static-matched.csv", std.sys.Fs.read(STATIC_MATCHED)?)?
     for name in ["summary.csv", "latest.json"] {
         let data = std.sys.Fs.read("$root/results/$name")?
         let digest = if name == "summary.csv" {

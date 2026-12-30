@@ -37,7 +37,9 @@ The [getting started guide](site/pages/start.html) covers installation and the p
 The [static benchmark](benchmarks/static/README.md) builds a 252-page
 publication with Vampiric Web, Astro, Eleventy, Hugo and Gatsby. The guide under
 `/docs/static/#timings` calculates medians from [75 saved measurements](benchmarks/static/generators.csv)
-and publishes the raw CSV. Rebuilding the website requires only the Blood and Vamp toolchains.
+and publishes the raw CSV. A [separate experiment](benchmarks/static/README.md#compare-json-and-studio)
+compares JSON and Hemocortex with an unreleased CLI. The charts at `/docs/static/#matched`
+use [108 additional timings](benchmarks/static/matched.csv). Rebuilding the website requires only the Blood and Vamp toolchains.
 
 ## Verify the saved runs
 

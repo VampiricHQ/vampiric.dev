@@ -52,14 +52,59 @@ priv fn stories(revision: u64) -> Vec<Story> needs { std.sys.Fs } fails { std.sy
     records
 }
 
-priv fn write_feed(root: str, rows: Vec<Story>) needs { std.sys.Fs } fails { std.sys.IoError } {
+// Keep the generated package name, lockfile and views identical. Install
+// the benchmark-only reader in an independent copy before starting a trial.
+priv fn install_feed(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let app = "$root/field_notes"
+    let project = "$root/json/field_notes"
+    for file in ["package.blood", "package.lock", "workspace.blood", "app/views/publication.blood",
+                 "app/models/publication.blood", "config/static.blood", "public/assets/vamp.css"] {
+        if std.sys.Fs.read("$app/$file")? != std.sys.Fs.read("$project/$file")? {
+            fail std.sys.io(.Invalid, "expected matching generated projects: $file")
+        }
+    }
+    if std.sys.Fs.exists("$project/app/models/feed.blood")? || std.sys.Fs.exists("$project/stories.json")? {
+        fail std.sys.io(.Invalid, "use a fresh copy of field_notes")
+    }
+    let entry = std.sys.Fs.read("json/static.blood.in")?
+    let reader = std.sys.Fs.read("json/feed.blood.in")?
+    std.sys.Fs.write("$project/app/models/feed.blood", reader)?
+    std.sys.Fs.write("$project/config/static.blood", entry)?
+    std.sys.Fs.make_dir_all("$project/public/media")?
+    for photo in ["identity", "project"] {
+        let bytes = std.sys.Fs.read("../../brand/previews/$photo.png")?
+        std.sys.Fs.write("$project/public/media/${cover_id(photo)?}.png", bytes)?
+    }
+}
+
+priv fn write_feed(root: str, rows: Vec<Story>, matched: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
     let feed = std.json.encode(rows)
     for folder in ["gatsby", "astro", "eleventy", "hugo/data"] {
         std.sys.write_text("$root/$folder/stories.json", feed)?
     }
+    if matched { std.sys.write_text("$root/json/field_notes/stories.json", feed)? }
 }
 
-priv fn prepare(root: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+priv fn check_feeds(root: str, revision: u64, include_vamp: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let feed = std.bytes.of_str(std.json.encode(stories(revision)?))
+    let folders: Vec<str> = ["gatsby", "astro", "eleventy", "hugo/data"]
+    if include_vamp { folders.push("json/field_notes") }
+    for folder in folders {
+        if std.sys.Fs.read("$root/$folder/stories.json")? != feed {
+            fail std.sys.io(.Invalid, "different input: $folder/stories.json")
+        }
+    }
+}
+
+// Extend an existing five-generator fixture without replaying its inserts.
+priv fn prepare_json(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    check_feeds(root, 0, false)?
+    install_feed(root)?
+    std.sys.Fs.write("$root/json/field_notes/stories.json", std.sys.Fs.read("$root/gatsby/stories.json")?)?
+}
+
+priv fn prepare(root: str, matched: bool) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    if matched { install_feed(root)? }
     std.sys.Fs.make_dir_all("$root/hugo/data")?
     let assets = ["gatsby/static", "astro/public", "eleventy/public", "hugo/static"]
     let view = std.sys.Fs.read_text("$root/field_notes/app/views/publication.blood") ?? fail std.sys.io(.Invalid, "starter view")
@@ -91,10 +136,10 @@ priv fn prepare(root: str) needs { std.sys.Fs, std.sys.Process } fails { std.sys
             inserts.truncate(0)
         }
     }
-    write_feed(root, rows)?
+    write_feed(root, rows, matched)?
 }
 
-priv fn edit(root: str, revision: u64) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+priv fn edit(root: str, revision: u64, matched: bool) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let before = stories(revision - 1)?
     let after = stories(revision)?
     let last = before[250]
@@ -102,5 +147,5 @@ priv fn edit(root: str, revision: u64) needs { std.sys.Fs, std.sys.Process } fai
     let original = std.json.encode(cells)
     let body = std.json.encode(after[250].body)
     call(root, "save", "{\"table\":\"posts\",\"changes\":[{\"op\":\"update\",\"original\":$original,\"values\":{\"body\":$body}}]}")?
-    write_feed(root, after)?
+    write_feed(root, after, matched)?
 }

@@ -29,3 +29,71 @@ test "main content comparison tolerates React image syntax and rejects extra reg
         assert (try body_at("/b")) is .Err(_)
     }
 }
+
+test "both benchmark formats preserve their tool order" {
+    assert generators(false) == ["vamp", "astro", "eleventy", "hugo", "gatsby"]
+    assert generators(true) == ["vamp", "json", "astro", "eleventy", "hugo", "gatsby"]
+}
+
+test "the matched results contain six complete rotations and reproduce the documented medians" {
+    provide { std.sys.SystemFs } {
+        let rows = std.sys.Fs.read_text("matched.csv")?.trim().lines()
+        let tools = generators(true)
+        let phases = ["first", "unchanged", "edit"]
+        assert rows.len() == 1 + tools.len() * phases.len()
+        assert rows[0] == "trial,scenario,first,vamp_ns,json_ns,astro_ns,eleventy_ns,hugo_ns,gatsby_ns"
+        let medians = Vec.new<u64>()
+        for tool in 0..tools.len() {
+            for phase in 0..phases.len() {
+                let samples = Vec.new<u64>()
+                for trial in 0..tools.len() {
+                    let row = rows[1 + trial * phases.len() + phase].split(",")
+                    assert row.len() == tools.len() + 3
+                    assert row[0] == "${trial + 1}" && row[1] == phases[phase]
+                    assert row[2] == tools[(trial + phase) % tools.len()]
+                    let elapsed = row[tool + 3].parse_u64() ?? 0
+                    assert elapsed > 0 && elapsed <= 300_000_000_000
+                    samples.push(elapsed)
+                }
+                samples.sort_by { a, b => a.cmp(b) }
+                // Average the middle pair before rounding to tenths of a millisecond.
+                medians.push((samples[2] + samples[3] + 100_000) / 200_000)
+            }
+        }
+        assert medians == [57108, 128, 135, 45771, 104, 106, 6849, 6065, 6446,
+                           2885, 2922, 2943, 406, 395, 352, 88707, 53487, 48959]
+    }
+}
+
+test "all five JSON readers see the same revision and stale edits are rejected" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("../../brand/previews")?
+        std.sys.write_text("../../brand/previews/project.png", "first")?
+        std.sys.write_text("../../brand/previews/identity.png", "second")?
+        for name in ["gatsby", "astro", "eleventy", "hugo/data", "json/field_notes"] {
+            std.sys.Fs.make_dir_all("/run/$name")?
+        }
+        write_feed("/run", stories(0)?, true)?
+        check_feeds("/run", 0, true)?
+        write_feed("/run", stories(1)?, false)?
+        check_feeds("/run", 1, false)?
+        assert (try check_feeds("/run", 1, true)) is .Err(_)
+        write_feed("/run", stories(1)?, true)?
+        check_feeds("/run", 1, true)?
+    }
+}
+
+test "matched Vamp output rejects stale pages and differences outside main" {
+    provide { std.sys.MemFs } {
+        for dir in ["/db", "/json"] {
+            std.sys.Fs.make_dir_all("$dir/posts")?
+            std.sys.write_text("$dir/posts/index.html", "<title>A</title><main>Same</main>")?
+        }
+        compare_tree("/db", "/json")?
+        std.sys.write_text("/json/posts/index.html", "<title>B</title><main>Same</main>")?
+        assert (try compare_tree("/db", "/json")) is .Err(_)
+        std.sys.write_text("/json/posts/index.html", "<title>A</title><main>Same</main>")?
+        std.sys.write_text("/json/posts/draft.html", "draft")?
+        assert (try compare_tree("/db", "/json")) is .Err(_)
+    }
+}

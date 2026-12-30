@@ -158,13 +158,15 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .build-times { padding:0 clamp(12px,3vw,24px); margin-block:24px; background:#1e1a2c; border:1px solid var(--line); border-radius:14px }
 .build-run { padding-block:18px }
 .build-run + .build-run { border-top:1px solid var(--line) }
-.build-run h3 { margin:0 0 .6rem; font-size:1rem }
+.docs article .build-run h3 { margin:0 0 .6rem; font-size:1rem }
 .build-run div { display:grid; grid-template-columns:13ch 1fr 7ch; align-items:center; gap:.5em; padding-block:.2em; font-size:clamp(13px,2vw,15px); color:var(--muted) }
 .build-run span { background:#ffffff0a; border-radius:4px }
 .build-run strong { text-align:right; font-variant-numeric:tabular-nums; color:#f5efff }
 .build-run i { display:block; border-radius:4px; height:.65em; background:#bd93f9 }
 .build-run [data-generator=vamp] { color:#8be9cf }
-.build-run [data-generator=vamp] i { background:currentColor }
+.build-run [data-generator=json] { color:var(--vw-cyan) }
+.build-run :is([data-generator=vamp],[data-generator=json]) i { background:currentColor }
+.matched-times .build-run div { grid-template-columns:13ch 1fr 9ch }
 .bench th { color:var(--accent); font-size:12px; text-transform:uppercase; letter-spacing:.06em }
 .bench tbody tr:last-child td { border-bottom:0 }
 .missing p { margin-bottom:25px }

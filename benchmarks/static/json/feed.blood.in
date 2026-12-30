@@ -1,0 +1,72 @@
+namespace field_notes
+
+// Benchmark input only. Reuse the generated views unchanged, including the
+// article renderer's image path cache. A cache miss must never query SQL.
+priv layer NoDatabase: sql.Db {
+    fn dialect() -> sql.Dialect { .Sqlite }
+    fn run(_tx: sql.TxScope, _kind: sql.BatchKind, _statement: str, _params: [sql.Val], _id: u64)
+        -> sql.BatchOut fails { sql.Error } { fail .Usage }
+    fn exec_script(_source: str) fails { sql.Error } { fail .Usage }
+    fn begin(_mode: sql.TxMode) -> u64 fails { sql.Error } { fail .Usage }
+    fn commit(_id: u64) fails { sql.Error } { fail .Usage }
+    fn rollback(_id: u64) fails { sql.Error } { fail .Usage }
+}
+
+@derive(std.Json)
+priv struct FeedStory {
+    slug: str
+    title: str
+    body: str
+    published: bool
+    cover: str = ""
+    alt: str = ""
+}
+
+priv fn copy_cover(out: str, id: str, mut copied: Map<str, str>) needs { std.sys.Fs }
+    fails { std.sys.IoError } {
+    if copied.contains(id) { return }
+    let path = vamp_web.static_image_path(id, "image/png") ?? fail std.sys.io(.Invalid, "invalid cover ID")
+    let bytes = std.sys.Fs.read("public/$path")?
+    let verified = vamp_web.static_image(id, "image/png", bytes) ?? fail std.sys.io(.Invalid, path)
+    if copied.is_empty() { std.sys.Fs.make_dir_all("$out/media")? }
+    std.sys.Fs.write("$out/$verified", bytes)?
+    copied.insert(id.clone(), verified.clone())
+}
+
+pub fn publish_feed(out: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let input = std.sys.Fs.read_text("stories.json") ?? fail std.sys.io(.Invalid, "read stories.json")
+    let rows = std.json.decode<Vec<FeedStory>>(input) ?? fail std.sys.io(.Invalid, "parse stories.json")
+    let routes: Vec<vamp_web.NamedRoute> = [publication_route(1, "home", "/"), publication_route(2, "posts", "/posts")]
+    let posts = Vec.new<PublicPost>()
+    for i in 0..rows.len() {
+        let id = rows.len() - i
+        let row = rows[id-1]
+        if !row.published { continue }
+        if row.slug.is_empty() || row.slug.contains("/") || row.slug.contains(".") {
+            fail std.sys.io(.Invalid, "use one lowercase URL segment per post slug")
+        }
+        posts.push(PublicPost { id: id.to_i64(), slug: row.slug.clone(), title: row.title.clone(),
+                                content_size: (row.body.len() + row.alt.len()).to_i64() })
+        routes.push(publication_route((routes.len() + 1).to_u32(), "story_${row.slug}", "/posts/${row.slug}"))
+    }
+    let pages = vamp_web.static_pages(routes) ?? fail std.sys.io(.Invalid, "invalid blog routes")
+    let theme = std.sys.Fs.read_text("public/assets/vamp.css") ?? fail std.sys.io(.Invalid, "compiled theme")
+    std.sys.Fs.make_dir_all("$out/assets")?
+    std.sys.write_text("$out/assets/vamp.css", "$theme\n$PUBLICATION_STYLE")?
+    write_page(out, pages[0], public_index(posts, true)?)?
+    write_page(out, pages[1], public_index(posts, false)?)?
+    let copied = Map.new<str, str>()
+    provide { NoDatabase } {
+        for i in 0..posts.len() {
+            let post = posts[i]
+            let row = rows[post.id.to_u64()-1]
+            let cover: Option<str> = if row.cover.is_empty() { .None } else {
+                copy_cover(out, row.cover, mut copied)?
+                .Some(row.cover.clone())
+            }
+            let content = PostContent { id: post.id, body: row.body.clone(), cover_id: cover, cover_alt: row.alt.clone() }
+            let article = public_article(post, content, [], out, mut copied) ?? fail std.sys.io(.Invalid, "invalid article")
+            write_page(out, pages[i+2], article)?
+        }
+    }
+}

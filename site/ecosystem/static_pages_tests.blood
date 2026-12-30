@@ -54,10 +54,15 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert guide.contains("vamp new field_notes --static --hemocortex --no-wasm")
         assert guide.contains("post_images") && guide.contains("asset_id") && guide.contains("position")
         assert guide.contains("id=\"timings\"") && guide.contains("/benchmarks/results/static-builds.csv")
-        assert !guide.contains("@build-times") && guide.count("class=\"build-run\"") == 3
+        assert !guide.contains("@build-times") && !guide.contains("@matched-times")
+        assert guide.count("class=\"build-run\"") == 6
         for name in ["vamp", "astro", "eleventy", "hugo", "gatsby"] {
-            assert guide.count("data-generator=\"$name\"") == 3
+            assert guide.count("data-generator=\"$name\"") == 6
         }
+        assert guide.count("data-generator=\"json\"") == 3
+        assert guide.contains("id=\"matched\"") && guide.contains("unreleased")
+        assert guide.contains("/benchmarks/results/static-matched.csv")
+        assert std.sys.Fs.read(dir.join("benchmarks/results/static-matched.csv")?)? == std.sys.Fs.read(STATIC_MATCHED)?
         assert guide.contains("/benchmarks/results/static-generators.csv")
         assert std.sys.Fs.read(dir.join("benchmarks/results/static-generators.csv")?)? == std.sys.Fs.read(STATIC_TIMES)?
         assert std.sys.Fs.read(dir.join("benchmarks/results/static-builds.csv")?)? == std.sys.Fs.read(STATIC_PAIRS)?
@@ -85,7 +90,7 @@ test "all public pages use the Web route plan and the same catalog and report li
 
 test "comparison validates all five trials and reports each generator's median" {
     let times: Vec<u64> = [8000000000, 1000000000, 4000000000, 2000000000, 3000000000]
-    assert elapsed_label(median_ms(mut times)) == "3.000 s"
+    assert elapsed_label(median_units(mut times, 1_000_000)) == "3.000 s"
     assert elapsed_label(602) == "602 ms"
     assert (try build_comparison("pair,scenario,first,vamp_ns,gatsby_ns\n")) is .Err(_)
     provide { std.sys.SystemFs } {
@@ -101,5 +106,21 @@ test "comparison validates all five trials and reports each generator's median" 
         let field = row.split(",")[6]
         assert (try build_comparison(samples.replace(field, "0"))) is .Err(_)
         assert (try build_comparison(samples.replace(field, "300000000001"))) is .Err(_)
+    }
+}
+
+test "the unreleased exporter comparison uses six trials and averages both middle samples" {
+    provide { std.sys.SystemFs } {
+        let samples = std.sys.Fs.read_text(STATIC_MATCHED)?
+        let comparison = build_comparison(samples, true)?
+        for value in ["5710.8", "12.8", "13.5", "4577.1", "10.4", "10.6", "40.6", "39.5", "35.2"] {
+            assert comparison.contains("<strong>$value ms</strong>")
+        }
+        assert (try build_comparison(samples)) is .Err(_)
+        assert (try build_comparison(std.sys.Fs.read_text(STATIC_TIMES)?, true)) is .Err(_)
+        assert (try build_comparison(samples.replace("6,edit,json", "6,edit,vamp"), true)) is .Err(_)
+        assert (try build_comparison(samples.replace("json_ns", "vamp_ns"), true)) is .Err(_)
+        let field = samples.lines()[18].split(",")[4]
+        assert (try build_comparison(samples.replace(field, "0"), true)) is .Err(_)
     }
 }
