@@ -1,0 +1,157 @@
+namespace ecosystem
+
+// Only publish a reviewed --verify-bundle output. Keep the reviewed
+// revision and the three independently computed digests in source control.
+// No directory scan, environment variable or newest-file fallback.
+priv struct StudySource {
+    archive: str, revision: str, manifest: str, results: str, csv: str,
+}
+
+priv fn study_source() -> Option<StudySource> { .None }
+
+priv const STUDY_PROTOCOL: str = "342c339162516ce79d975db114ee4a36d046c35da793ac7507e421a1be57219c"
+priv const STUDY_PATH: str = "/benchmarks/databases/capacity/"
+
+// The driver verifies the raw samples. Read only the columns rendered here.
+// Retain exact half-integer medians until the last display conversion.
+@derive(Copy, std.Json)
+priv struct StudyMedian { whole: u64, numerator: u64, denominator: u64 }
+
+@derive(Copy, std.Json)
+priv struct StudyRange { min: u64, median: StudyMedian, max: u64 }
+
+@derive(std.Json)
+priv struct StudyMetrics {
+    kind: str = "", offered: StudyRange, successes: StudyRange, errors: StudyRange,
+    retries: StudyRange, timeouts: StudyRange, p50_ns: StudyRange, p95_ns: StudyRange,
+    p99_ns: StudyRange, peak_bytes: Option<StudyRange> = .None,
+}
+
+@derive(std.Json)
+priv struct StudyOmission { kind: str, missing_rounds: Vec<u64> }
+
+@derive(std.Json)
+priv struct StudyLoad {
+    kind: str, metrics: StudyMetrics, actions: Vec<StudyMetrics>, omitted_actions: Vec<StudyOmission>,
+}
+
+@derive(std.Json)
+priv struct StudyCell { app: str, profile: str, provider: str, cores: u64, memory_bytes: u64 }
+
+@derive(std.Json)
+priv struct StudyCase { cell: StudyCell, gate_failure: str, loads: Vec<StudyLoad> }
+
+@derive(std.Json)
+priv struct StudyReview { status: str, wins: u64, required_comparisons: u64 }
+
+@derive(std.Json)
+priv struct StudyReport {
+    run_id: str, protocol_sha256: str, schedule_sha256: str, dataset: str, window_ns: u64,
+    finished: bool, gate_failure: str, cases: Vec<StudyCase>, performance_review: StudyReview,
+}
+
+@derive(std.Json)
+priv struct StudyManifest {
+    run_id: str, started_utc: str, protocol_sha256: str, schedule_sha256: str,
+    driver_revision: str, journal_sha256: str, gate_failure: str,
+}
+
+priv fn study_profiles() -> Vec<(str, str, u64, u64)> {
+    [("micro", "1 CPU · 512 MiB", 1u64, 536_870_912u64),
+     ("small-vps", "1 CPU · 1 GiB", 1u64, 1_073_741_824u64),
+     ("standard-vps", "2 CPUs · 4 GiB", 2u64, 4_294_967_296u64)]
+}
+
+priv fn study_loads() -> Vec<(str, str)> {
+    [("common", "Equal load"), ("lower", "Capacity"), ("upper", "Overload")]
+}
+
+priv fn study_twice(r: StudyRange) -> u64 fails { std.Malformed } {
+    let m = r.median
+    // This bound leaves room for the two percent scalings in db_fixed.
+    db_require(r.max <= 100_000_000_000_000 && r.min <= m.whole && m.whole <= r.max)?
+    db_require((m.denominator == 1 && m.numerator == 0) ||
+               (m.denominator == 2 && m.numerator == 1 && m.whole < r.max))?
+    m.whole * 2 + m.numerator
+}
+
+priv fn study_validate_load(app: str, load: StudyLoad, budget: u64) fails { std.Malformed } {
+    let m = load.metrics
+    let peak = m.peak_bytes ?? fail std.Malformed { at: 0 }
+    db_require(peak.min > 0 && peak.max <= budget && m.kind.is_empty())?
+    db_require(m.offered.min > 0 && m.offered.min == m.offered.max && m.offered.max <= 10_000_000)?
+    db_require(m.successes.max <= m.offered.max && (load.kind == "upper" || m.successes.min > 0))?
+    let kinds = db_actions(app)
+    db_require(load.actions.len() + load.omitted_actions.len() == kinds.len())?
+    for kind in kinds {
+        let n = 0u64
+        for a in load.actions {
+            if a.kind != kind { continue }
+            db_require(a.offered.min > 0 && a.offered.max <= m.offered.max && a.peak_bytes.is_none())?
+            n += 1
+        }
+        for omission in load.omitted_actions {
+            if omission.kind != kind { continue }
+            db_require(!omission.missing_rounds.is_empty())?
+            let previous = 0u64
+            for round in omission.missing_rounds {
+                db_require(previous < round && round <= 6)?
+                previous = round
+            }
+            n += 1
+        }
+        db_require(n == 1)?
+    }
+}
+
+priv fn study_decode(source: StudySource, index: str, json: str, csv: str)
+    -> (StudyManifest, StudyReport) fails { std.Malformed } {
+    db_require(std.enc.hex_32(std.crypto.sha256(index)) == source.manifest &&
+               std.enc.hex_32(std.crypto.sha256(json)) == source.results &&
+               std.enc.hex_32(std.crypto.sha256(csv)) == source.csv)?
+    let meta = std.json.decode<StudyManifest>(index) ?? fail std.Malformed { at: 0 }
+    let data = std.json.decode<StudyReport>(json) ?? fail std.Malformed { at: 0 }
+    db_require(meta.driver_revision.len() == 40 && std.enc.is_lower_hex(meta.driver_revision) &&
+               meta.journal_sha256.len() == 64 && std.enc.is_lower_hex(meta.journal_sha256) &&
+               meta.started_utc.len() >= 10 && !meta.run_id.is_empty() && meta.run_id == data.run_id)?
+    db_require(meta.protocol_sha256 == STUDY_PROTOCOL && data.protocol_sha256 == STUDY_PROTOCOL &&
+               meta.schedule_sha256.len() == 64 && std.enc.is_lower_hex(meta.schedule_sha256) &&
+               meta.schedule_sha256 == data.schedule_sha256 && meta.gate_failure == data.gate_failure)?
+    db_require(data.finished && data.dataset == "scored" && data.window_ns == 60_000_000_000 &&
+               data.cases.len() == 54)?
+    let review = data.performance_review
+    db_require(review.required_comparisons == 36 && review.wins <= 36)?
+    let failures = 0u64
+    let i = 0u64
+    for app in db_sources() {
+        for profile in study_profiles() {
+            let common = 0u64
+            for provider in db_providers() {
+                let row = data.cases[i]
+                i += 1
+                db_require(row.cell.app == app.app && row.cell.profile == profile.0 && row.cell.provider == provider &&
+                           row.cell.cores == profile.2 && row.cell.memory_bytes == profile.3)?
+                if !row.gate_failure.is_empty() {
+                    failures += 1
+                    db_require(row.loads.is_empty())?
+                    continue
+                }
+                db_require(row.loads.len() == 3)?
+                let loads = study_loads()
+                for j in 0u64..3 {
+                    db_require(row.loads[j].kind == loads[j].0)?
+                    study_validate_load(app.app, row.loads[j], profile.3)?
+                }
+                let offer = row.loads[0].metrics.offered.min
+                db_require(common == 0 || offer == common)?
+                common = offer
+            }
+        }
+    }
+    if !data.gate_failure.is_empty() {
+        db_require(review.status == "unscored" && review.wins == 0)?
+    } else {
+        db_require(failures == 0 && review.status == (if review.wins == 36 { "passed" } else { "below-target" }))?
+    }
+    (move meta, move data)
+}

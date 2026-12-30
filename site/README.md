@@ -29,6 +29,19 @@ Open `/benchmarks/databases/` in a local build to compare Nightwire, Coven and F
 
 The [Blood exporter](ecosystem/app/views/database_report.blood) checks the digests of the reports, raw attempts and generated CSV files. To update the site, first replay the [Nightwire](../benchmarks/database/results/writer-v1/) and [community](../benchmarks/database/results/communities-v1/) archives following their verification commands. Commit the evidence, then update the source revision and digests together. Run the site tests and rebuild. Retain exclusions in both downloads. A fixed load of ten actions per second cannot establish maximum throughput.
 
+The recovery page uses the [current three app revisions](../benchmarks/database/results/qualification-v2/). The exporter checks all 18 attempt files against the digest from `--verify-profiles`, then checks the expected and observed inventories and their three shared JSONL exports. The timing pages retain the older builds that produced those measurements.
+
+### Capacity study
+
+The [publication selection](ecosystem/app/views/campaign_data.blood) is empty while the [isolated measurements](../benchmarks/database/host/CAMPAIGN.md) are pending. This keeps the site on the existing fixed-load report. Selecting a reviewed run adds 117 static pages under `/benchmarks/databases/capacity/`. They cover three apps, three budgets, three loads and every action, including a whole-app view. No database, script or hosted demo is needed to switch views.
+
+1. Follow the [bundle procedure](../benchmarks/database/host/BUNDLE.md) with the recorded driver. Replay the received bundle against the independent journal digest. Review all failures, the raw observations and the build notes. Commit the public bundle under `benchmarks/database/results/<archive>/` before changing the site.
+2. Record `sha256sum report/manifest.json report/results.json report/summary.csv` inside the verified bundle. In `study_source()`, return `.Some(StudySource { ... })` with `archive` set to that directory name, `revision` to the full evidence commit and `manifest`, `results` and `csv` to those three digests. The exporter checks all three files and the protocol, schedule and matrix. It depends on the prior bundle replay for verification of raw samples.
+3. Run the [site checks](#vampiric-site) and inspect each app. Trace a P95 value through `cases[].loads[].metrics.p95_ns` and the six corresponding `windows[].receipt` entries. Find each raw file by sequence in `manifest.json`. Whole-app capacity uses successful actions in the lower-load windows divided by 60. For an action use `loads[].actions`. The table shows the median and range. Only equal-load pages show latency and memory ratios. Missing cases suppress comparisons.
+4. In a disposable checkout, change a byte in one copy of the CSV. Require `vamp build --release` to fail and leave the previous `dist/` intact. Restore the input and rebuild. Check keyboard navigation and narrow screens before requesting deployment approval.
+
+Keep the previous publication commit. To roll back, build that checkout again, verify the original download digests and use the [deployment procedure](#deploy) after approval. Keep earlier public evidence available. A passing export never changes the framework default.
+
 ## Code examples
 
 For Blood examples, put HTML-escaped source inside `<code data-lang="blood">…</code>`. Use the same marker for an inline expression or wrap it in `<pre>` for a full listing. The final Blood build adds [Blood Highlight](https://github.com/VampiricHQ/blood_highlight) spans to the static HTML, so colours work with JavaScript disabled. Rebuild the site after changing the highlighter. The site ships a [vendored copy](ecosystem/vendor/) for offline builds.

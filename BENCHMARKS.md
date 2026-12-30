@@ -4,6 +4,12 @@ The [HTTP report](benchmarks/http/report/index.html) compares seven servers.
 The [local search experiment](benchmarks/search/README.md) records tool timings
 and response sizes. See the [framework evaluations](https://github.com/VampiricHQ/web/blob/main/BENCHMARKS.md) for browser and agent experiments.
 
+## Databases in Vampiric applications
+
+Try [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) and [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally) on your own machine. Hemocortex runs inside the app or as a separate server with the same models and SQL interface.
+
+All [18 process recovery checks](benchmarks/database/results/qualification-v2/) returned the expected records after 1,800 scheduled actions and 174 extra probes. The earlier [fixed-load experiments](benchmarks/database/) compare response times on a shared machine. The [capacity study](benchmarks/database/host/CAMPAIGN.md) still needs an isolated host. Its [report exporter](site/README.md#capacity-study) keeps those datasets separate and only publishes a reviewed archive.
+
 ## Web frameworks
 
 ### HTTP/1.1 loopback · December 27, 2026

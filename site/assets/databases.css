@@ -50,6 +50,22 @@
 .db-notes h2 { font-size:24px }
 .db-notes p { margin-top:16px; line-height:1.7 }
 .db-downloads { margin-top:20px; gap:12px 20px }
+.db-study .db-actions { margin:12px 0; flex-wrap:wrap }
+.db-study .db-actions::before { content:attr(aria-label); width:6em; font-size:14px; color:var(--muted) }
+.db-study .study-filters { margin:12px 0 0 }
+.db-study .db-intro { padding:16px 0 0 }
+.db-study .db-intro p { margin-top:8px }
+.study-graph { margin:24px 0 }
+.study-graph h3 { font-size:24px }
+.study-graph p { margin-top:6px; font-size:15px }
+.study-graph h4 { font-size:19px; margin:0 0 10px }
+.db-study .db-scroll small { display:block }
+@media(max-width:600px) {
+  .db-study .db-intro p,.study-graph p { font-size:14px; line-height:1.5 }
+  .db-study .db-panel li { padding:7px 0 }
+  .db-study .db-actions::before { width:100% }
+  .db-study .db-panel small { white-space:normal }
+}
 @media(max-width:860px) {
   .db-heading,.db-intro { display:grid; gap:12px }
   .db-date { padding-bottom:0 }

@@ -1,0 +1,156 @@
+namespace ecosystem
+
+priv fn study_path(app: str, profile: str, load: u64, action: str) -> str {
+    if app == "nightwire" && profile == "micro" && load == 0 && action.is_empty() {
+        return STUDY_PATH
+    }
+    let path = "$STUDY_PATH$app/$profile/${study_loads()[load].0}/"
+    if action.is_empty() { return move path }
+    "$path$action/"
+}
+
+priv fn study_navigation(app: str, profile: str, load: u64, action: str) -> str fails { std.Malformed } {
+    let nav = "<nav class=\"db-apps\" aria-label=\"Application\">"
+    for item in db_sources() {
+        let path = if item.app == app { study_path(app, profile, load, action) }
+                   else { study_path(item.app, profile, load, "") }
+        nav.push(db_link(item.name, path, item.app == app))
+    }
+    nav.push("</nav><details class=\"db-values study-filters\"><summary>Change dataset, budget, load or action</summary>")
+    nav.push("<nav class=\"db-actions\" aria-label=\"Dataset\">")
+    nav.push(db_link("Recovery checks", "${DB_WEB}recovery/", false))
+    nav.push(db_link("Fixed load", db_path(app, action), false))
+    nav.push(db_link("Capacity study", study_path(app, profile, load, action), true))
+    nav.push("</nav><nav class=\"db-actions\" aria-label=\"Budget\">")
+    for (key, name, _, _) in study_profiles() {
+        nav.push(db_link(name, study_path(app, key, load, action), key == profile))
+    }
+    nav.push("</nav><nav class=\"db-actions\" aria-label=\"Load\">")
+    let loads = study_loads()
+    for i in 0..loads.len() {
+        nav.push(db_link(loads[i].1, study_path(app, profile, i, action), i == load))
+    }
+    nav.push("</nav><nav class=\"db-actions\" aria-label=\"Action\">")
+    nav.push(db_link("All actions", study_path(app, profile, load, ""), action.is_empty()))
+    for key in db_actions(app) {
+        nav.push(db_link(db_label(key)?, study_path(app, profile, load, key), key == action))
+    }
+    nav.push("</nav></details>")
+    move nav
+}
+
+priv fn study_headline(data: StudyReport) -> str {
+    if !data.gate_failure.is_empty() {
+        let n = 0u64
+        for row in data.cases { if row.gate_failure.is_empty() { n += 1 } }
+        return "$n of 54 cases verified. No scores."
+    }
+    "${data.performance_review.wins} of 36 comparisons met the performance target."
+}
+
+priv fn study_body(source: StudySource, meta: StudyManifest, data: StudyReport,
+                   app: DbSource, profile: str, cases: [StudyCase], load: u64, action: str)
+    -> str fails { std.Malformed } {
+    let loads = study_loads()
+    let rows = study_lines(cases, load, action)
+    let ranked = data.gate_failure.is_empty()
+    let whole = action.is_empty()
+    let heading = db_label(action)?
+    let notes = match load {
+        0 => "Every available database received the same number of scheduled actions per minute.",
+        1 => "Each database received its own highest confirmed passing load. Request rates differ.",
+        _ => "Each database received its own failing load. This shows what happened beyond capacity.",
+    }
+    let ratios = if ranked {
+        "Ratios use Hemocortex in the same group as the baseline. We compare latency and memory only at equal load."
+    } else { "Some cases failed verification. The remaining observations are descriptive. Ratios are withheld." }
+    let headline = study_headline(data)
+    let date = escape(meta.started_utc.split("T")[0])
+    let budget = ""
+    for p in study_profiles() { if p.0 == profile { budget = p.1.clone() } }
+    let archive = "$SOURCE/tree/${source.revision}/benchmarks/database/results/${source.archive}"
+    let driver = "$SOURCE/blob/${meta.driver_revision}/benchmarks/database"
+    let graphs = study_graph(rows, "time", ranked && load == 0)?
+    if whole {
+        graphs.push(study_graph(rows, "memory", ranked && load == 0)?)
+        graphs.push(study_graph(rows, "capacity", ranked)?)
+        graphs.push("<p>Capacity always uses the passing load. It counts successful actions over a full minute.</p>")
+    } else {
+        let link = study_path(app.app, profile, load, "")
+        graphs.push("<p>See <a href=\"$link\">all actions</a> for whole-app peak memory and capacity.</p>")
+    }
+    """
+    <div class="wrap db-report db-study">
+      <div class="db-heading">
+        <div><p class="db-kicker"><a href="/benchmarks/">Benchmarks</a> / <a href="$DB_WEB">Databases</a></p>
+        <h1>Capacity study</h1></div>
+        <p class="db-date">Started $date</p>
+      </div>
+      ${study_navigation(app.app, profile, load, action)?}
+      <section aria-label="Measurements">
+        <div class="db-intro"><div><h2>${app.name} · $heading</h2>
+        <p><strong>$budget · ${loads[load].1}</strong></p>
+        <p>$notes $ratios</p></div></div>
+        $graphs
+        ${study_table(rows, whole)?}
+      </section>
+      <div class="db-notes">
+        <section><h2>Performance target</h2>
+          <p><strong>$headline</strong> A win requires over 5% more throughput and over 5% less
+          equal-load P95 latency and peak memory in every paired round. Both Hemocortex modes face
+          SQLite and PostgreSQL across three apps and three budgets.</p>
+          <p>Bars show medians. The table shows variation between rounds. A missing action has no bar.
+          <a href="/hemocortex/">Hemocortex</a> remains opt-in.</p>
+        </section>
+        <section><h2>Reproduce this study</h2>
+          <p>Each minute follows a fresh import and 100 warmup reads. The app and database share the budget.
+          Check the <a href="$archive/raw/">original samples</a> and
+          <a href="$driver/host/BUNDLE.md">offline verification steps</a>.</p>
+          <nav class="db-downloads" aria-label="Evidence and instructions">
+            <a href="${STUDY_PATH}summary.csv" download>CSV</a>
+            <a href="${STUDY_PATH}results.json" download>JSON</a>
+            <a href="${STUDY_PATH}manifest.json" download>Manifest</a>
+            <a href="$archive">Archive</a>
+            <a href="$driver/protocol.json">Protocol</a>
+            <a href="$driver/host/CAMPAIGN.md">Rebuild</a>
+            <a href="https://github.com/VampiricHQ/${app.app}#run-locally">Run ${app.name} locally</a>
+          </nav>
+        </section>
+      </div>
+    </div>
+    """
+}
+
+// Generate every action, budget and load as an addressable static page.
+// The driver, manifest and CSV remain available even on a failed study.
+priv fn publish_study(out: str, root: str, source: StudySource) -> str
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    db_require(source.revision.len() == 40 && std.enc.is_lower_hex(source.revision))?
+    let index = std.sys.Fs.read_text("$root/manifest.json")?
+    let json = std.sys.Fs.read_text("$root/results.json")?
+    let csv = std.sys.Fs.read_text("$root/summary.csv")?
+    let (meta, data) = study_decode(source, index, json, csv)?
+    let first = 0u64
+    for app in db_sources() {
+        let actions: Vec<str> = [""]
+        for kind in db_actions(app.app) { actions.push(kind.clone()) }
+        for profile in study_profiles() {
+            let cases = data.cases.view_of()[first..first + 6]
+            let loads = study_loads()
+            for i in 0..loads.len() {
+                for action in actions {
+                    let path = study_path(app.app, profile.0, i, action)
+                    let title = "${app.name} · ${db_label(action)?} · ${profile.1} · ${loads[i].1} · Vampiric"
+                    let body = study_body(source, meta, data, app, profile.0, cases, i, action)?
+                    let page = layout(.{ title, description: "Compare database response times, peak memory and capacity across six rounds in a Vampiric application." }, body, "Benchmarks")?
+                    publish(out, path[1..path.len()], db_styles(page))?
+                }
+            }
+            first += 6
+        }
+    }
+    std.sys.write_text("$out${STUDY_PATH}summary.csv", csv)?
+    std.sys.write_text("$out${STUDY_PATH}results.json", json)?
+    std.sys.write_text("$out${STUDY_PATH}manifest.json", index)?
+    study_headline(data)
+}

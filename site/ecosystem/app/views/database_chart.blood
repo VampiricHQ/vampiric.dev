@@ -29,13 +29,21 @@ priv fn db_compare(n: u64, base: u64, memory: bool) -> str {
 }
 
 priv fn db_exclusion(row: DbRow) -> str {
-    match row.failure {
+    db_failure_label(row.failure)
+}
+
+priv fn db_failure_label(reason: str) -> str {
+    match reason {
         "oom" => "Out of memory",
         "memory-limit" => "Memory limit reached",
         "generator-overload" => "Generator overloaded",
         "correctness" => "History unverified",
         "missing-evidence" => "Incomplete evidence",
-        _ => escape(row.failure),
+        "common-overload" => "Overload at equal load",
+        "lower-overload" => "Capacity did not repeat",
+        "upper-passed" => "Upper bound passed",
+        "interrupted" => "Interrupted",
+        _ => escape(reason),
     }
 }
 

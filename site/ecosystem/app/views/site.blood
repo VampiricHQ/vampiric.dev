@@ -29,12 +29,22 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
     std.sys.Fs.write("$assets/castle.png", std.sys.Fs.read("../art/castle.png")?)?
     let kit = build_icons(assets)?
     let home = fragment("home")?.replace("@count", kit.count).replace("@extensions", "${items.len()}")
+    let engine = fragment("hemocortex")?
+    if study_source() is .Some(study) {
+        let headline = publish_study(out, "$DB_DATA/${study.archive}/report", study)?
+        home = home.replace("@db-first-run", "<a href=\"$STUDY_PATH\">$headline</a>")
+        engine = engine.replace("App study · No scores yet", "Earlier fixed-load study")
+            .replace("The full comparison is still in progress.", "")
+            .replace("The full app comparison has no scores yet.", "")
+            .replace("<h2>Three apps on 512 MiB</h2>",
+                "<h2>Three apps on 512 MiB</h2><p><a href=\"$STUDY_PATH\">See the six-round capacity study</a>. $headline</p>")
+    }
     write_report(out, mut home)?
     write_database_report(out, mut home)?
     publish(out, "", layout(.{ title: "Vampiric Web — The full-stack web framework for Blood",
         description: "Build static sites and full-stack apps in Blood with Vampiric Web. Generate forms, database migrations and tests with Vamp CLI." }, home)?)?
     publish(out, "hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
-        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, fragment("hemocortex")?)?)?
+        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?)?
     publish(out, "examples/", layout(.{ title: "Example apps · Vampiric",
         description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?)?
     publish(out, "icons/", layout(.{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?, "Icons")?)?

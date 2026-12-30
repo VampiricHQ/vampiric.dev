@@ -56,12 +56,20 @@ test "the Nightwire server baseline stays separate from an excluded embedded tri
 
 test "the small fixture verifies every recovered export and is separate from latency" {
     provide { std.sys.SystemFs } {
-        let root = "$DB_DATA/writer-v1/preflight"
-        let body = db_recovery(root, "d06216a4979b03ed67623213dc33661652508e5a00603e2657dc5d1b7792d17b", "archive")?
-        assert body.count("<strong>Passed</strong>") == 18
-        assert body.contains("1129 recovered records") && body.contains("1119 recovered records")
-        assert body.contains("1131 recovered records") && !body.contains("db-bar")
-        let bad: Option<str> = try db_recovery(root, "different", "archive")
+        let body = db_recovery(DB_RECOVERY_PIN)?
+        let archive = "602e1088c0b4556a87a3a7fcd63e2f37df74b763/benchmarks/database/results/qualification-v2"
+        assert body.contains("18 / 18") && body.count("<strong>Passed</strong>") == 18
+        assert body.contains("1800 scheduled actions and 174 extra probes")
+        assert body.contains("$SOURCE/tree/$archive") && body.count("$SOURCE/blob/$archive/preflight/") == 21
+        for (app, rows, probes) in [("nightwire", 1129u64, 7u64), ("coven", 1119u64, 12u64), ("fangmates", 1131u64, 10u64)] {
+            assert body.contains("https://github.com/VampiricHQ/$app#run-locally")
+            assert body.contains("$rows recovered records") && body.contains("$probes extra probes per configuration")
+            for provider in db_providers() {
+                assert body.contains("$SOURCE/blob/$archive/preflight/$app-$provider.json")
+            }
+        }
+        assert body.contains("earlier builds") && !body.contains("db-bar") && !body.contains("writer-v1")
+        let bad: Option<str> = try db_recovery("different")
         assert bad.is_none()
     }
 }

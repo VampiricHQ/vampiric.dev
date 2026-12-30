@@ -1,0 +1,147 @@
+namespace ecosystem
+
+// In-memory samples for rendering tests only. Nothing here is a publication
+// source, and no page in dist/ is produced by these tests.
+priv fn study_count(n: u64) -> StudyRange {
+    StudyRange { min: n, median: .{ whole: n, numerator: 0, denominator: 1 }, max: n }
+}
+
+priv fn study_fixture() -> (StudyManifest, StudyReport) {
+    let pin = std.enc.hex_32(std.crypto.sha256("fixture"))
+    let manifest = StudyManifest {
+        run_id: "example", started_utc: "2026-12-30T00:00:00Z", driver_revision: pin[0..40].clone(),
+        protocol_sha256: STUDY_PROTOCOL, journal_sha256: pin.clone(), schedule_sha256: pin.clone(), gate_failure: "",
+    }
+    let data = StudyReport {
+        run_id: "example", protocol_sha256: STUDY_PROTOCOL, schedule_sha256: pin.clone(), dataset: "scored",
+        window_ns: 60_000_000_000, finished: true, gate_failure: "", cases: [],
+        performance_review: .{ status: "below-target", wins: 1, required_comparisons: 36 },
+    }
+    for app in db_sources() {
+        for profile in study_profiles() {
+            for db in db_providers() {
+                let c = StudyCase {
+                    cell: .{ app: app.app.clone(), profile: profile.0.clone(), provider: db.clone(),
+                             cores: profile.2, memory_bytes: profile.3 },
+                    gate_failure: "", loads: [],
+                }
+                for (kind, _) in study_loads() {
+                    let slower = db == "sqlite"
+                    let n = if kind == "common" { 300u64 } else if slower { 600u64 } else { 1200u64 }
+                    let ms = if kind == "common" { 40u64 } else if kind == "lower" { 170u64 } else { 275u64 }
+                    let p95 = ms * (if slower { 2_000_000u64 } else { 1_000_000u64 })
+                    let load = StudyLoad {
+                        kind: kind.clone(), metrics: .{
+                            offered: study_count(n), successes: study_count(n), errors: study_count(0),
+                            timeouts: study_count(0), retries: study_count(0), p50_ns: study_count(p95 / 2),
+                            p95_ns: study_count(p95), p99_ns: study_count(p95 + 1_000_000),
+                            peak_bytes: .Some(study_count(128 * 1_048_576)),
+                        }, actions: [], omitted_actions: [],
+                    }
+                    for action in db_actions(app.app) {
+                        let a = load.metrics.clone()
+                        a.kind = action.clone()
+                        a.peak_bytes = .None
+                        load.actions.push(move a)
+                    }
+                    c.loads.push(move load)
+                }
+                data.cases.push(move c)
+            }
+        }
+    }
+    (move manifest, move data)
+}
+
+priv fn study_pins(m: StudyManifest, d: StudyReport) -> StudySource {
+    StudySource { archive: "fixture", revision: m.driver_revision.clone(),
+        manifest: std.enc.hex_32(std.crypto.sha256(std.json.encode(m))),
+        results: std.enc.hex_32(std.crypto.sha256(std.json.encode(d))),
+        csv: std.enc.hex_32(std.crypto.sha256("csv")) }
+}
+
+test "B06 require all three digests, all budgets and one complete schedule" {
+    let (m, d) = study_fixture()
+    let pins = study_pins(m, d)
+    let index = std.json.encode(m)
+    let json = std.json.encode(d)
+    let (_, checked) = study_decode(pins, index, json, "csv")?
+    assert checked.cases.len() == 54
+    assert (try study_decode(pins, index, json, "csv\n")) is .Err(_)
+    assert (try study_decode(pins, "$index ", json, "csv")) is .Err(_)
+    assert (try study_decode(pins, index, "$json ", "csv")) is .Err(_)
+    d.finished = false
+    assert (try study_decode(study_pins(m, d), index, std.json.encode(d), "csv")) is .Err(_)
+    d.finished = true
+    d.cases[53].cell.profile = "micro"
+    assert (try study_decode(study_pins(m, d), index, std.json.encode(d), "csv")) is .Err(_)
+    d.cases[53].cell.profile = "standard-vps"
+    d.cases[3].loads[0].metrics.offered = study_count(305)
+    assert (try study_decode(study_pins(m, d), index, std.json.encode(d), "csv")) is .Err(_)
+}
+
+test "B06 load selection changes latency while capacity stays at the confirmed rate" {
+    let (meta, d) = study_fixture()
+    let source = study_pins(meta, d)
+    let total = 0u64
+    let start = 0u64
+    for app in db_sources() {
+        for profile in study_profiles() {
+            let cases = d.cases.view_of()[start..start + 6]
+            for i in 0u64..3 {
+                let body = study_body(source, meta, d, app, profile.0, cases, i, "")?
+                assert body.contains("20.00 /s") && body.contains("10.00 /s")
+                assert body.contains("Longer bars mean more") && body.contains("Shorter bars are faster")
+                assert body.contains("0.50× the rate") && body.contains("128.00 MiB")
+                assert body.contains("2.00× as long") == (i == 0)
+                assert body.contains(if i == 0 { "40.00 ms" } else if i == 1 { "170.00 ms" } else { "275.00 ms" })
+                assert body.contains(profile.1) && body.contains("aria-current=\"page\"")
+                assert body.contains("summary.csv") && body.contains("results.json") && body.contains("manifest.json")
+                total += 1
+                for action in db_actions(app.app) {
+                    let detail = study_body(source, meta, d, app, profile.0, cases, i, action)?
+                    assert detail.contains(study_path(app.app, profile.0, i, action))
+                    assert !detail.contains("MiB</strong>") && !detail.contains("Confirmed capacity")
+                    assert detail.contains("<caption>Median across six rounds")
+                    total += 1
+                }
+            }
+            start += 6
+        }
+    }
+    assert total == 117
+}
+
+test "B06 failed providers and absent actions cannot become zero bars or a comparison" {
+    let (m, d) = study_fixture()
+    d.gate_failure = "incomplete"
+    m.gate_failure = "incomplete"
+    d.performance_review.status = "unscored"
+    d.performance_review.wins = 0
+    d.cases[2].gate_failure = "oom"
+    d.cases[2].loads.clear()
+    let missing = d.cases[0].loads[0].actions[2].kind.clone()
+    d.cases[0].loads[0].actions.truncate(2)
+    d.cases[0].loads[0].omitted_actions.push(.{ kind: missing.clone(), missing_rounds: [2, 6] })
+    let source = study_pins(m, d)
+    let (_, checked) = study_decode(source, std.json.encode(m), std.json.encode(d), "csv")?
+    let body = study_body(source, m, checked, db_sources()[0], "micro", checked.cases.view_of()[0..6], 0, missing)?
+    assert body.contains("53 of 54 cases verified. No scores.")
+    assert body.contains("Out of memory") && body.contains("Absent in rounds 2 6")
+    assert !body.contains("×") && !body.contains(">0.00 ms<")
+    assert body.count("class=\"db-bar\"") == 4
+    d.performance_review.status = "passed"
+    d.performance_review.wins = 36
+    assert (try study_decode(study_pins(m, d), std.json.encode(m), std.json.encode(d), "csv")) is .Err(_)
+}
+
+test "B06 preserve variability, reject invalid medians and convert half a successful action exactly" {
+    let r = StudyRange { min: 600, median: .{ whole: 600, numerator: 1, denominator: 2 }, max: 602 }
+    assert study_span(r, "count")? == "600.5 <small>(600 – 602)</small>"
+    assert study_span(r, "capacity")? == "10.01 /s <small>(10.00 /s – 10.03 /s)</small>"
+    r.median.denominator = 0
+    assert (try study_twice(r)) is .Err(_)
+    r.median.denominator = 2
+    r.median.whole = 602
+    assert (try study_twice(r)) is .Err(_)
+}

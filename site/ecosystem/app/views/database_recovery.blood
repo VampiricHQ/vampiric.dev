@@ -2,29 +2,51 @@ namespace ecosystem
 
 // Use the same file order and digest as --verify-profiles. These checks
 // deliberately cover the small fixture and carry no latency estimates.
+priv const DB_RECOVERY_PIN: str = "28f6a650f0c81d04c6fa8c7337a2ec6a99d1c872ecbbc60eeac362ed901b5d39"
+
 @derive(std.Json)
 priv struct DbInventory { rows: u64, sha256: str }
 
 @derive(std.Json)
-priv struct DbRecords { reason: str, observed: DbInventory }
+priv struct DbRecords { reason: str, expected: DbInventory, observed: DbInventory }
 
 @derive(std.Json)
-priv struct DbCheck { scored: bool, failure: str, records: DbRecords }
+priv struct DbRestart { observed: str, recovered: bool }
+
+@derive(Copy, std.Json)
+priv struct DbReceipt { correct_view: bool }
+
+@derive(std.Json)
+priv struct DbProbe { name: str }
+
+@derive(std.Json)
+priv struct DbCheck {
+    app: str, requested: str, backend: DbRestart, scored: bool, failure: str,
+    actions: Vec<DbReceipt>, probes: Vec<DbProbe>, records: DbRecords,
+}
 
 @derive(std.Json)
 priv struct DbAttempt { app: str, provider: str, error: str, result: DbCheck }
 
-priv fn db_recovery(root: str, pin: str, url: str) -> str
+priv fn db_recovery(pin: str) -> str
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let root = "$DB_DATA/qualification-v2/preflight"
+    let revision = "602e1088c0b4556a87a3a7fcd63e2f37df74b763"
+    let archive = "$revision/benchmarks/database/results/qualification-v2"
+    let url = "$SOURCE/blob/$archive/preflight"
     let sum = std.crypto.Sha256.new()
     let tables = ""
+    let cases = 0u64
+    let actions = 0u64
+    let probes = 0u64
     for (app, name, check) in [
-        ("nightwire", "Nightwire", "Two submissions from one voter count once."),
+        ("nightwire", "Nightwire", "Two simultaneous votes from one member count once."),
         ("coven", "Coven", "Removing a friend revokes access to a private post."),
         ("fangmates", "Fangmates", "Reciprocal likes create exactly one match, even after a retry."),
     ] {
         let snapshot = ""
         let count = 0u64
+        let extra = 0u64
         let links = ""
         for provider in db_providers() {
             let file = "$app-$provider.json"
@@ -34,23 +56,34 @@ priv fn db_recovery(root: str, pin: str, url: str) -> str
             let item = std.json.decode<DbAttempt>(raw) ?? fail std.Malformed { at: 0 }
             let r = item.result
             db_require(item.error.is_empty() && item.app == app && item.provider == provider &&
+                       r.app == app && r.requested == provider && r.backend.observed == provider && r.backend.recovered &&
                        !r.scored && r.failure.is_empty() && r.records.reason.is_empty())?
+            db_require(r.actions.len() == 100 && !r.probes.is_empty())?
+            for action in r.actions { db_require(action.correct_view)? }
+            for probe in r.probes { db_require(!probe.name.is_empty())? }
             let inventory = r.records.observed
+            db_require(inventory.sha256 == r.records.expected.sha256 && inventory.rows == r.records.expected.rows)?
             if snapshot.is_empty() {
                 snapshot = inventory.sha256.clone()
                 count = inventory.rows
+                extra = r.probes.len()
                 db_require(snapshot.len() == 64 && std.bytes.of_str(snapshot).all(|b: u8| (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')))?
-                let records = std.sys.Fs.read("$root/$snapshot.jsonl")?
-                db_require(std.enc.hex_32(std.crypto.sha256(records.view_of())) == snapshot)?
+                let records = std.sys.Fs.read_text("$root/$snapshot.jsonl")?
+                db_require(std.enc.hex_32(std.crypto.sha256(records)) == snapshot && records.lines().len() == count)?
             }
-            db_require(snapshot == inventory.sha256 && count == inventory.rows)?
+            db_require(snapshot == inventory.sha256 && count == inventory.rows && extra == r.probes.len())?
+            cases += 1
+            actions += r.actions.len()
+            probes += r.probes.len()
             let db = db_provider_title(provider)?
             links.push("<li><a href=\"$url/$file\">$db</a><strong>Passed</strong></li>")
         }
         tables.push("""
             <section><h2>$name</h2><p>$check</p>
+            <p>$extra extra probes per configuration</p>
             <ul>$links</ul>
-            <a href="$url/$snapshot.jsonl">$count recovered records</a></section>
+            <a href="$url/$snapshot.jsonl">$count recovered records</a>
+            <a href="https://github.com/VampiricHQ/$app#run-locally">Run $name locally</a></section>
             """)
     }
     db_require(std.enc.hex_32(sum.finish()) == pin)?
@@ -65,17 +98,20 @@ priv fn db_recovery(root: str, pin: str, url: str) -> str
       <div class="db-intro">
         <div><h2>What survived a restart?</h2>
         <p>Each app started with 100 fictional members and 1,000 related records.
-        After 100 actions we killed the app and database processes, restarted them and checked the saved records.</p></div>
-        <p class="db-tally"><strong>18 / 18</strong> checks passed</p>
+        After 100 scheduled actions per configuration, we killed the app and any separate database process.
+        On restart, we checked the records and access permissions.</p></div>
+        <p class="db-tally"><strong>$cases / 18</strong> checks passed</p>
       </div>
       <div class="db-recovery">$tables</div>
       <div class="db-notes">
         <section><h2>Identical records per app</h2>
-          <p>Every configuration produced the same normalized export for a given app.
-          Select a database to read the individual report. Open the recovered records to check that shared result.</p></section>
+          <p>Across $actions scheduled actions and $probes extra probes, all six configurations
+          produced the same records for each app. The recovered records also matched an independent model.
+          Select a database to read its report or <a href="$SOURCE/tree/$archive">replay the checks offline</a>.</p></section>
         <section><h2>Scope of the check</h2>
-          <p>The operating system stayed up. These checks cover process failure on a small fixture.
-          See <a href="$DB_WEB">the larger timed runs</a> for latency and memory.</p></section>
+          <p>The host stayed on, so power loss remains untested. These checks measure correctness.
+          The <a href="$DB_WEB">fixed-load runs</a> measured latency and memory on earlier builds
+          with a larger dataset.</p></section>
       </div>
     </div>
     """

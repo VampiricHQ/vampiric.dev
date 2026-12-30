@@ -164,6 +164,7 @@ priv fn db_navigation(app: str) -> str {
         choices.push(db_link(item.name, db_path(item.app, ""), item.app == app))
     }
     choices.push(db_link("Recovery", "${DB_WEB}recovery/", app == "recovery"))
+    if study_source() is .Some { choices.push(db_link("Capacity study", STUDY_PATH, false)) }
     move choices
 }
 
@@ -263,9 +264,7 @@ priv fn db_styles(page: str) -> str {
 
 priv fn write_database_report(out: str, mut home: str)
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let checks = db_recovery("$DB_DATA/writer-v1/preflight",
-        "d06216a4979b03ed67623213dc33661652508e5a00603e2657dc5d1b7792d17b",
-        "$SOURCE/blob/22f4d297b65753224447ad0f7769c43091c42597/benchmarks/database/results/writer-v1/preflight")?
+    let checks = db_recovery(DB_RECOVERY_PIN)?
     let recovery = layout(.{ title: "Crash recovery · Database benchmarks · Vampiric",
         description: "Inspect saved records across three apps and six database configurations after killing and restarting their processes." }, checks, "Benchmarks")?
     publish(out, "benchmarks/databases/recovery/", db_styles(recovery))?

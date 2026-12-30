@@ -1,0 +1,139 @@
+namespace ecosystem
+
+priv struct StudyLine {
+    provider: str, reason: str, values: Option<StudyMetrics>, capacity: Option<StudyRange>,
+}
+
+// Capacity always belongs to the whole application at the confirmed lower
+// bound. An omitted action has neither a percentile nor a synthetic zero.
+priv fn study_lines(cases: [StudyCase], load: u64, action: str) -> Vec<StudyLine> {
+    let rows = Vec.new<StudyLine>()
+    for c in cases {
+        let line = StudyLine { provider: c.cell.provider.clone(), reason: c.gate_failure.clone(),
+                               values: .None, capacity: .None }
+        if line.reason.is_empty() {
+            let selected = c.loads[load]
+            line.capacity = .Some(c.loads[1].metrics.successes)
+            if action.is_empty() { line.values = .Some(selected.metrics.clone()) }
+            for a in selected.actions {
+                if a.kind == action { line.values = .Some(a.clone()) }
+            }
+            for missing in selected.omitted_actions {
+                if missing.kind != action { continue }
+                line.reason = "Absent in rounds"
+                for round in missing.missing_rounds { line.reason.push(" $round") }
+            }
+        }
+        rows.push(move line)
+    }
+    move rows
+}
+
+// Counts are doubled so the median of the two middle observations keeps
+// its half unit. Each capacity sample covers exactly sixty seconds.
+priv fn study_value(twice: u64, metric: str) -> str {
+    match metric {
+        "capacity" => "${db_fixed(twice, 120)} /s",
+        "memory" => "${db_fixed(twice, 2_097_152)} MiB",
+        "time" => "${db_fixed(twice, 2_000_000)} ms",
+        _ => if twice % 2 == 0 { "${twice / 2}" } else { "${twice / 2}.5" },
+    }
+}
+
+priv fn study_span(r: StudyRange, metric: str) -> str fails { std.Malformed } {
+    let middle = study_value(study_twice(r)?, metric)
+    if r.min == r.max { return move middle }
+    let low = study_value(2 * r.min, metric)
+    let high = study_value(2 * r.max, metric)
+    "$middle <small>($low – $high)</small>"
+}
+
+priv fn study_point(line: StudyLine, metric: str) -> Option<u64> fails { std.Malformed } {
+    if metric == "capacity" {
+        let c = line.capacity ?? return .None
+        return .Some(study_twice(c)?)
+    }
+    let m = line.values ?? return .None
+    if metric == "memory" {
+        let peak = m.peak_bytes ?? return .None
+        return .Some(study_twice(peak)?)
+    }
+    .Some(study_twice(m.p95_ns)?)
+}
+
+priv fn study_graph(lines: [StudyLine], metric: str, ratios: bool) -> str fails { std.Malformed } {
+    let (heading, direction) = match metric {
+        "capacity" => ("Confirmed capacity", "Longer bars mean more successful actions per second."),
+        "memory" => ("Peak memory", "Shorter bars mean less memory for the app and database together."),
+        _ => ("P95 latency", "Shorter bars are faster. Times include queueing, retries and redirects."),
+    }
+    let html = "<section class=\"study-graph\"><h3>$heading</h3><p>$direction</p>"
+    let largest = 0u64
+    for line in lines {
+        if study_point(line, metric)? is .Some(value) { largest = std.num.max(largest, value) }
+    }
+    let groups: Vec<(str, Vec<u64>)> = [
+        ("Comparing Embedded Databases", [0u64, 2u64]),
+        ("Comparing Server Databases", [1u64, 3u64, 4u64, 5u64]),
+    ]
+    for (title, indices) in groups {
+        let base = study_point(lines[indices[0]], metric)? ?? 0
+        html.push("<section class=\"db-panel\"><h4>$title</h4><ul>")
+        for i in indices {
+            let line = lines[i]
+            let name = db_name(line.provider)?
+            let style = if i == indices[0] { "db-engine" } else { "db-other" }
+            html.push("<li class=\"$style\"><b>$name</b>")
+            let value = study_point(line, metric)? ?? {
+                html.push("<span class=\"db-failure\">${db_failure_label(line.reason)}</span></li>")
+                continue
+            }
+            let width = if largest == 0 { "0" } else { db_fixed(value * 100, largest) }
+            let label = if !ratios { "" }
+                else if i == indices[0] { "Baseline" }
+                else if base == 0 { "No baseline" }
+                else if metric == "capacity" { "${db_fixed(value, base)}× the rate" }
+                else { db_compare(value, base, metric == "memory") }
+            html.push("<span class=\"db-bar\" aria-hidden=\"true\"><i style=\"width:$width%\"></i></span>")
+            html.push("<strong>${study_value(value, metric)}</strong><small>$label</small></li>")
+        }
+        html.push("</ul></section>")
+    }
+    html.push("</section>")
+    move html
+}
+
+priv fn study_table(rows: [StudyLine], whole: bool) -> str fails { std.Malformed } {
+    let html = """
+        <div class="db-scroll" tabindex="0" role="region" aria-label="Results by database. Scroll for more columns.">
+        <table><caption>Median across six rounds with the minimum and maximum in parentheses when they differ</caption>
+        <thead><tr><th scope="col">Database</th><th scope="col">Scheduled</th><th scope="col">Successful</th>
+        <th scope="col">Errors</th><th scope="col">Timeouts</th><th scope="col">Retries</th>
+        <th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th>
+        """
+    if whole { html.push("<th scope=\"col\">Peak memory</th><th scope=\"col\">Capacity</th>") }
+    html.push("</tr></thead><tbody>")
+    let span = if whole { "10" } else { "8" }
+    for i in [0u64, 2u64, 1u64, 3u64, 4u64, 5u64] {
+        let line = rows[i]
+        html.push("<tr><th scope=\"row\">${db_provider_title(line.provider)?}</th>")
+        let m = line.values ?? {
+            html.push("<td colspan=\"$span\">${db_failure_label(line.reason)}</td></tr>")
+            continue
+        }
+        for r in [m.offered, m.successes, m.errors, m.timeouts, m.retries] {
+            html.push("<td>${study_span(r, "count")?}</td>")
+        }
+        for r in [m.p50_ns, m.p95_ns, m.p99_ns] {
+            html.push("<td>${study_span(r, "time")?}</td>")
+        }
+        if whole {
+            let memory = m.peak_bytes ?? fail std.Malformed { at: 0 }
+            let capacity = line.capacity ?? fail std.Malformed { at: 0 }
+            html.push("<td>${study_span(memory, "memory")?}</td><td>${study_span(capacity, "capacity")?}</td>")
+        }
+        html.push("</tr>")
+    }
+    html.push("</tbody></table></div>")
+    move html
+}
