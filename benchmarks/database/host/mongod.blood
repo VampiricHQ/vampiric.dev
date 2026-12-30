@@ -27,7 +27,7 @@ priv fn mongo_listener(ipv4: str, ipv6: str) -> str fails { std.sys.IoError } {
 
 priv fn mongo_owner(c: Config, pid: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
     require(read("${c.dir}/data/mongod.lock")? == "$pid" &&
-            std.sys.Fs.read_link("/proc/$pid/exe")? == "${c.native_bin}/mongod", "MongoDB owner")?
+            std.sys.Fs.read_link("/proc/$pid/exe")? == std.sys.Fs.resolve("${c.native_bin}/mongod")?, "MongoDB owner")?
     let socket = mongo_listener(read("/proc/net/tcp")?, read("/proc/net/tcp6")?)?
     let dir = "/proc/$pid/fd"
     for fd in std.sys.Fs.list(dir)? {

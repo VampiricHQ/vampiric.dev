@@ -54,6 +54,33 @@ test "B04 admission and capture both detect replaced tools without launching the
     }
 }
 
+test "B04 path checks precede reservation and do not start the database" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("campaign")?
+        let run = admission_fixture(dir)?
+        std.sys.Fs.create_dir_mode("$dir/raw", 448)?
+        let t = excluded_pilot("nightwire", "micro", "mysql", "interrupted").ticket
+        let b = campaign_build(run, t)?
+        let c = assigned(t, 0)?
+        c.native_bin = "$dir/native/mysql/bin"
+        c.root = "$dir/nightwire"
+        c.dir = "/${std.text.repeat("a", 92)}/trial"
+        assert "${c.dir}/my.sock".len() == 107
+        check_build(c, b, run.tools)?
+        c.dir = "/${std.text.repeat("a", 93)}/trial"
+        assert "${c.dir}/my.sock".len() == 108
+        assert (try check_build(c, b, run.tools)) is .Err(e) &&
+               e.path == "local MySQL binaries and short socket path required"
+        c.dir = "$dir/trial"
+        c.native_bin = "$dir/native:mysql/bin"
+        assert (try check_build(c, b, run.tools)) is .Err(e) &&
+               e.path == "local MySQL binaries and short socket path required"
+        assert std.sys.Fs.list_lossless("$dir/raw")?.entries.is_empty()
+    }
+}
+
 test "B04 validates the tool inventory offline and keeps installation paths private" {
     provide { std.sys.SystemEnv, std.sys.SystemFs } {
         let temp = std.r#test.TempDir.new()?

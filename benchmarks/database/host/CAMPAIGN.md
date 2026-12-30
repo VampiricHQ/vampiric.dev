@@ -43,6 +43,8 @@ The environment records CPU placement, filesystem and nine executable hashes. Us
 
 The PostgreSQL client falls back to `/usr/bin/psql` when absent from the native bin directory. A relocated bin directory is fine. Install regular executable files under it. These checks inspect the files and their execute bits. Mount options, permissions for the service user and shared libraries still need a working host. The one-argument `--environment 0` command only prints host metadata. Older host-only archives remain readable for offline verification. New measurements require the full inventory.
 
+Keep `TMPDIR` short enough for the full MySQL socket name, including the generated trial directory and `/my.sock`, to fit in 107 bytes. The host checks the path before committing a trial to the schedule. Avoid colon and semicolon characters in MySQL installation paths and relocated PostgreSQL library directories. MongoDB process checks resolve a symlinked bin directory before comparing the running executable.
+
 ### Check the three-member fixtures first
 
 In the same shell, set `candidate` to the absolute path of a clean Hemocortex checkout at the revision selected by all three app locks. Build the [journey runner](https://github.com/VampiricHQ/hemocortex/tree/main/bench/journeys) at `$tools/journeys` with the matching engine and browser dependencies. Build the interactive versions as well as the benchmark binaries in step 1. Use the same release builds throughout. Use the recorded MongoDB helpers for the browser and recovery checks.

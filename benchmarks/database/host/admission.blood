@@ -41,16 +41,18 @@ priv fn pending_builds(run: Campaign) -> Vec<CampaignBuild> fails { std.sys.IoEr
     move needed
 }
 
-// Validate paths and bytes before any new reservation. No startup, socket
-// access or writes. capture still checks the selected build on every ticket.
+// Use the same temporary directory layout as capture, including the MySQL
+// socket path. No service starts and no reservation is written.
 priv fn check_campaign_builds(builds: [CampaignBuild], apps: str, native: str, tools: [NativeTool])
-    needs { std.sys.Fs } fails { std.sys.IoError } {
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     require(apps.starts_with("/") && native.starts_with("/"), "absolute roots required")?
     check_tool_list(tools)?
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
     for b in builds {
         let c = Config { root: "$apps/${b.app}", app: b.app.clone(), mode: window_mode(b.provider)?,
             native_bin: if docker_preflight(b.provider) { "$native/${b.provider}/bin" } else { "" },
-            size: "scored", dir: "", unit: "", first: 0, profile: "" }
+            size: "scored", dir: temp.join("trial")?, unit: "", first: 0, profile: "" }
         if (try check_build(c, b, tools)) is .Err(e) {
             fail std.sys.io(e.kind, "${b.app}/${b.provider} ${e.path}")
         }

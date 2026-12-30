@@ -38,7 +38,11 @@ test "B04 MongoDB refuses port conflicts, reopens clean storage and stops after 
         let temp = std.r#test.TempDir.new()?
         defer temp.close_quiet()
         let c = mongo_test_config(temp.join("trial")?)
-        c.native_bin = bin.clone()
+        // /proc reports a resolved executable even if the native directory
+        // is reached via a symlink and the configured path ends in a slash.
+        let alias = temp.join("bin")?
+        std.sys.Fs.symlink(bin, alias)?
+        c.native_bin = "$alias/"
         c.root = std.sys.Env.var("DB_HOST_TEST_FANGMATES") ?? ""
         check_config(c)?
         let fixture = temp.join("fixture.csv")?

@@ -157,6 +157,8 @@ priv fn check_build(c: Config, build: CampaignBuild, tools: [NativeTool])
     if c.mode == "server" {
         require(checked_executable("${c.root}/tmp/demo_db")? == build.db_sha256, "changed database")?
     } else if docker_preflight(build.provider) {
+        if c.mode == "mysql" { check_mysql_paths(c)? }
+        if c.mode == "postgres" { let _ = pg_env(c, [])? }
         check_installed_tools(c.native_bin, build, tools)?
     }
 }
