@@ -7,12 +7,22 @@ priv struct CampaignEnvironment {
     started_utc: str, build_flags: str, first_cpu: u64, swap_bytes: u64, host: Host,
 }
 
+// stat -f -c %T identifies common RAM filesystems. The operator must
+// still check the backing device, especially for layered mounts.
+priv fn check_trial_storage(filesystem: str) fails { std.sys.IoError } {
+    let kind = std.text.lower(filesystem.trim())
+    require(!kind.is_empty() && !kind.starts_with("unknown") &&
+            kind != "tmpfs" && kind != "ramfs" && kind != "devtmpfs" && kind != "hugetlbfs",
+            "disk-backed trial storage required")?
+}
+
 priv fn environment(first: u64) -> CampaignEnvironment
     needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     let temp = std.r#test.TempDir.new()?
     defer temp.close_quiet()
     let parent = std.path.parent(temp.join("trial")?) ?? fail std.sys.io(.Invalid, "trial storage")
     let host = metadata(first, budget("standard-vps", first)?, parent)?
+    check_trial_storage(host.filesystem)?
     let utc = tool("/usr/bin/date", ["--utc", "+%Y-%m-%dT%H:%M:%SZ"])?
     CampaignEnvironment { started_utc: utc, build_flags: "--release --frozen", first_cpu: first, swap_bytes: 0, host }
 }
@@ -32,10 +42,11 @@ priv fn load_environment(dir: str, sha: str) -> CampaignEnvironment
             env.started_utc.len() == 20 && env.started_utc.ends_with("Z") &&
             !env.build_flags.is_empty() && env.swap_bytes == 0 &&
             !host.total_ram.is_empty() && !host.cpu_model.is_empty() && !host.online_cpus.is_empty() &&
-            !host.kernel.is_empty() && !host.filesystem.is_empty() &&
+            !host.kernel.is_empty() &&
             driver != env.first_cpu && driver != env.first_cpu + 1 && host.core_ids.len() == 3 &&
             host.core_ids[0] != host.core_ids[1] && host.core_ids[0] != host.core_ids[2] &&
             host.core_ids[1] != host.core_ids[2], "unverified environment")?
+    check_trial_storage(host.filesystem)?
     move env
 }
 

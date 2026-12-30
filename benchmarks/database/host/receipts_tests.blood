@@ -7,6 +7,28 @@ priv fn mock_environment() -> CampaignEnvironment {
             kernel: "Linux", filesystem: "btrfs" } }
 }
 
+test "B04 and B05 reject volatile or unidentified trial storage even with a matching digest" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("campaign")?
+        std.sys.Fs.create_dir_mode(dir, 448)?
+        let env = mock_environment()
+        for fs in ["tmpfs", "ramfs", "devtmpfs", "hugetlbfs", " TMPFS ", "", " ", "unknown", "UNKNOWN (0x1234)"] {
+            env.host.filesystem = fs.clone()
+            let data = "${std.json.encode(env)}\n"
+            std.sys.write_text("$dir/environment.json", data)?
+            assert (try load_environment(dir, hash_bytes(data))) is .Err(e) && e.path == "disk-backed trial storage required"
+        }
+        for fs in ["btrfs", "ext2/ext3", "xfs"] {
+            env.host.filesystem = fs.clone()
+            let data = "${std.json.encode(env)}\n"
+            std.sys.write_text("$dir/environment.json", data)?
+            assert load_environment(dir, hash_bytes(data))?.host.filesystem == fs
+        }
+    }
+}
+
 // No performance claims here. Exercise the whole resume and export path
 // with 54 explicitly interrupted attempts and no eligible measurements.
 @timeout(ms: 120_000)
