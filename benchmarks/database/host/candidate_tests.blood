@@ -1,0 +1,93 @@
+namespace db_host
+
+// Construct only the fields shared between a release and its preflight.
+// The real development manifest is replayed in the release instructions.
+priv fn review_fixture(ref: ReferenceBuilds) -> ReviewManifest {
+    let a = ref.apps[0]
+    let m = ReviewManifest {
+        source: a.engine.clone(), adapter_engine: a.engine.clone(), adapter: a.adapter.clone(),
+        blood: "0.0.24", framework: a.framework.clone(), app_lock_sha256: a.lock_sha256.clone(),
+        journeys: .{ name: "journeys", sha256: ref.journeys_sha256.clone() },
+        launcher: .{ name: "demo_db", sha256: a.server_sha256.clone() }, apps: [],
+    }
+    for app in ref.apps {
+        m.apps.push(.{ name: app.app.clone(), revision: app.revision.clone(),
+            executable: .{ name: app.app.clone(), sha256: app.private_sha256.clone() } })
+    }
+    move m
+}
+
+@timeout(ms: 120_000)
+test "R04 qualification matches public builds but cannot establish a performance win" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let root = "../results/qualification-v2"
+        let tmp = std.r#test.TempDir.new()?
+        defer tmp.close_quiet()
+        let builds = std.json.decode<ReferenceBuilds>(exact_text("$root/reference/builds.json")?)?
+        let manifest = review_fixture(builds)
+        let source = std.json.encode(manifest)
+        let file = tmp.join("manifest.json")?
+        private_text(file, source)?
+        let request = ReviewInputs {
+            root, manifest_path: file, manifest_pin: hash_bytes(source), journal: hash_bytes(""),
+            pins: "e0f11f1d4a6f2cdc36dcfb3ad2cbbda54c30691eb14102351a3e61cc901d61f8",
+        }
+        let result = review_candidate(request)?
+        assert result.recommendation == "stay opt-in" && result.performance.status == "unscored"
+        assert result.measured_windows == 0 && result.pilot_count == 0 && result.bundle_sha256.is_none()
+        assert result.performance.evaluated == 0 && result.performance.required == 36 && !result.performance.can_review
+        let altered = request.clone()
+        altered.manifest_pin = hash_bytes("replacement")
+        assert (try review_candidate(altered)) is .Err(e) && e.path == "changed candidate manifest"
+        let stale = request.clone()
+        stale.pins = hash_bytes("different builds")
+        assert (try review_candidate(stale)) is .Err(e) && e.path == "changed campaign pins or missing journeys"
+        let other = request.clone()
+        other.journal = hash_bytes("missing receipts")
+        assert (try review_candidate(other)) is .Err(e) && e.path == "changed journal"
+    }
+}
+
+test "R04 reject mixed engine, app, adapter, lock, launcher and journey revisions" {
+    provide { std.sys.SystemFs } {
+        let root = "../results/qualification-v2"
+        let ref = std.json.decode<ReferenceBuilds>(exact_text("$root/reference/builds.json")?)?
+        let pins = std.json.decode<database_benchmark.RunPins>(exact_text("$root/pins.json")?)?
+        let good = review_fixture(ref)
+        check_candidate(good, pins, ref)?
+        for changed in ["engine", "framework", "adapter", "application", "executable", "lock", "launcher", "runner"] {
+            let wrong = good.clone()
+            match changed {
+                "engine" => wrong.adapter_engine = pins.driver_revision.clone(),
+                "framework" => wrong.framework = pins.driver_revision.clone(),
+                "adapter" => wrong.adapter = pins.driver_revision.clone(),
+                "application" => wrong.apps[1].revision = pins.driver_revision.clone(),
+                "executable" => wrong.apps[2].executable.sha256 = hash_bytes(changed),
+                "lock" => wrong.app_lock_sha256 = hash_bytes(changed),
+                "launcher" => wrong.launcher.sha256 = hash_bytes(changed),
+                _ => wrong.journeys.sha256 = hash_bytes(changed),
+            }
+            assert (try check_candidate(wrong, pins, ref)) is .Err(_)
+        }
+    }
+}
+
+@timeout(ms: 240_000)
+test "R04 published failures require a verified bundle and stay unscored" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let tmp = std.r#test.TempDir.new()?
+        defer tmp.close_quiet()
+        let original = tmp.join("private")?
+        let root = tmp.join("bundle")?
+        let pin = interrupted_bundle(original)?
+        copy_bundle(original, pin, root)?
+        let run = open_campaign(root, pin)?
+        assert run.state.finished && (try review_records(root, run)) is .Err(_)
+        let digest = finish_bundle(root, pin, true)?
+        assert review_records(root, run)? == .Some(digest)
+        let result = database_benchmark.performance_check(run.state)?
+        assert !result.can_review && result.status == "unscored" && result.evaluated == 0
+        std.sys.write_text("$root/report/summary.csv", "changed")?
+        assert (try review_records(root, run)) is .Err(e) && e.path == "published CSV differs from replay"
+    }
+}

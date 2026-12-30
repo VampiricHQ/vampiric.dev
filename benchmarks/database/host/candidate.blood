@@ -1,0 +1,100 @@
+namespace db_host
+
+// Read the release fields that overlap with the benchmark. hc_verify
+// checks the other artifacts and exercises the server separately.
+@derive(std.Json)
+priv struct ReviewBinary { name: str, sha256: str }
+
+@derive(std.Json)
+priv struct ReviewApp { name: str, revision: str, executable: ReviewBinary }
+
+@derive(std.Json)
+priv struct ReviewManifest {
+    source: str, adapter_engine: str, framework: str, adapter: str, blood: str,
+    app_lock_sha256: str, launcher: ReviewBinary, journeys: ReviewBinary, apps: Vec<ReviewApp>,
+}
+
+@derive(std.Json)
+priv struct CandidateReview {
+    run_id: str, engine: str, adapter: str, framework: str, apps: Vec<database_benchmark.AppPin>,
+    driver: str, protocol_sha256: str, manifest_sha256: str, pins_sha256: str,
+    journal_sha256: str, bundle_sha256: Option<str>, pilot_count: u64, measured_windows: u64,
+    performance: database_benchmark.PerformanceCheck, recommendation: str,
+}
+
+priv fn check_candidate(m: ReviewManifest, pins: database_benchmark.RunPins, ref: ReferenceBuilds)
+    fails { std.sys.IoError } {
+    require(m.source == pins.candidate_revision && m.source == m.adapter_engine &&
+            m.source == ref.model_revision && m.framework == pins.framework_revision &&
+            "Blood ${m.blood}" == pins.toolchain, "candidate or toolchain mismatch")?
+    require(m.apps.len() == 3 && ref.apps.len() == 3 && pins.app_revisions.len() == 3 &&
+            m.journeys.name == "journeys" && m.journeys.sha256 == ref.journeys_sha256 &&
+            m.launcher.name == "demo_db", "candidate journey mismatch")?
+    for i in 0u64..3 {
+        let expected = m.apps[i]
+        let actual = ref.apps[i]
+        let pin = pins.app_revisions[i]
+        require(expected.name == actual.app && actual.app == pin.app &&
+                expected.revision == actual.revision && pin.revision == actual.revision &&
+                m.framework == actual.framework && m.adapter == actual.adapter && m.source == actual.engine,
+                "candidate application source mismatch")?
+        // The apps use demo_db. The separate consumer test uses hc_server.
+        require(expected.executable.name == actual.app && expected.executable.sha256 == actual.private_sha256 &&
+                m.launcher.sha256 == actual.server_sha256 && m.app_lock_sha256 == actual.lock_sha256,
+                "candidate application build mismatch")?
+    }
+}
+
+priv struct ReviewInputs {
+    root: str, pins: str, journal: str, manifest_path: str, manifest_pin: str,
+}
+
+priv fn review_records(root: str, run: Campaign) -> Option<str>
+    needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    if run.state.finished {
+        // A final verdict requires full replay, including every sample,
+        // regenerated report, manifest and checksum in the public copy.
+        return .Some(finish_bundle(root, run.journal_sha256, false)?)
+    }
+    if run.state.receipts.is_empty() && !std.sys.Fs.exists("$root/raw")? {
+        // Git omits empty directories in preflight-only archives.
+        check_freeze(root, run.state.schedule)?
+    } else {
+        verify_receipts(root, run, true)?
+    }
+    .None
+}
+
+priv fn review_candidate(input: ReviewInputs) -> CandidateReview
+    needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let root = input.root
+    require(hex_value(input.journal) && hex_value(input.pins) && hex_value(input.manifest_pin),
+            "expected three independent digests")?
+    let source = exact_text(input.manifest_path)?
+    require(hash_bytes(source) == input.manifest_pin, "changed candidate manifest")?
+    let candidate = std.json.decode<ReviewManifest>(source) ?? fail std.sys.io(.Invalid, "invalid candidate manifest")
+    let builds = exact_text("$root/reference/builds.json")?
+    let run = open_campaign(root, input.journal)?
+    let state = run.state
+    let p = state.pins
+    require(run.reference_verified && hash_bytes("${std.json.encode(p)}\n") == input.pins,
+            "changed campaign pins or missing journeys")?
+    let ref = std.json.decode<ReferenceBuilds>(builds) ?? fail std.sys.io(.Invalid, "invalid reference applications")
+    check_candidate(candidate, p, ref)?
+    let digest = review_records(root, run)?
+    require(exact_text("$root/reference/builds.json")? == builds, "reference changed during review")?
+    let performance = database_benchmark.performance_check(state)?
+    // A performance pass allows a separate review of release, operations
+    // and deployment evidence. It never selects a database for an app.
+    let recommendation = if performance.can_review && digest.is_some() {
+        "review operational evidence"
+    } else { "stay opt-in" }
+    CandidateReview {
+        run_id: p.run_id.clone(), engine: p.candidate_revision.clone(), framework: p.framework_revision.clone(),
+        adapter: candidate.adapter.clone(), apps: p.app_revisions.clone(), driver: p.driver_revision.clone(),
+        protocol_sha256: p.protocol_sha256.clone(), manifest_sha256: input.manifest_pin.clone(),
+        pins_sha256: input.pins.clone(), journal_sha256: run.journal_sha256.clone(), bundle_sha256: move digest,
+        pilot_count: state.pilot_count, measured_windows: state.receipts.len() - state.pilot_count,
+        performance, recommendation,
+    }
+}

@@ -165,3 +165,20 @@ At the confirmed lower load, more successful actions per second is better. At co
 The `performance_review` in `results.json` stays `unscored` when evidence is incomplete or invalid. A valid run reports `passed` only for 36 wins. Otherwise `below-target` lists the missed criteria by comparison and round. Each value is an observed count of successes in 60 seconds at the confirmed lower load, a common-load p95 in nanoseconds or a common-load peak in bytes. Every round requires over 5% more successes and over 5% less latency and memory. An exact 5% improvement misses the threshold. The review cannot change a framework default.
 
 For an independently verifiable copy, use the [public bundle commands](BUNDLE.md). They regenerate all three report files and check the evidence on disk. For reproduction, share only reviewed `pins.json`, `builds.json`, `environment.json`, `reference/`, `preflight/`, `journal.jsonl`, `frozen.json`, `raw/`, the three reports and the build notes. Exclude draft files, private diagnostics, temporary staging files, sessions, connection settings and passwords.
+
+## Check a Hemocortex candidate
+
+From this directory, build the Blood 0.0.24 driver and use the digests retained independently for the campaign and the [release manifest](https://github.com/VampiricHQ/hemocortex/tree/main/releases/candidates/). Set `evidence` to the preflight directory or the completed public bundle and `manifest` to the candidate's `manifest.json`. This command runs offline.
+
+```sh
+set -eu
+mkdir -p tmp
+blood build db_host.main --release --frozen -o tmp/db_host
+tmp/db_host --review-candidate "$evidence" "$PINS_SHA256" "$JOURNAL_SHA256" "$manifest" "$MANIFEST_SHA256"
+```
+
+An incomplete run stays unscored. A completed run requires the full bundle, including replay of all captures and the three regenerated reports. The command checks the engine, adapter, framework, app revisions, common lock, interactive binaries, journey runner and bundled server against the preflight. Use Hemocortex's separate release verifier for the standalone server, consumer and embedded example.
+
+The JSON records how many of the required 36 comparisons were evaluated. A missing baseline or a single missed criterion keeps the recommendation at `stay opt-in`. Inspect `performance_review.unmet` in the verified results for the affected pairs, metrics and rounds. A complete performance pass only permits a separate review of operational evidence and release readiness. The command never changes the framework default. A nonzero exit means the inputs failed verification and no recommendation can be used.
+
+Run `blood test --frozen --engine native -k R04` to exercise the positive and negative controls.

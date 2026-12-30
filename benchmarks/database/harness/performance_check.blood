@@ -1,0 +1,33 @@
+namespace database_benchmark
+
+// The performance prerequisite for a separate operational review. This
+// result grants no approval to change a database or framework default.
+@derive(std.Json)
+pub struct PerformanceCheck {
+    pub status: str,
+    pub gate_failure: str,
+    pub evaluated: u64,
+    pub required: u64,
+    pub wins: u64,
+    pub can_review: bool,
+}
+
+priv fn assess_performance(gate_failure: str, count: u64, review: PerformanceReview) -> PerformanceCheck {
+    // Two builds against two baselines in three apps at three budgets.
+    let required = 36u64
+    let complete = gate_failure.is_empty() && count == required && review.required_comparisons == required
+    let can_review = complete && review.status == "passed" && review.wins == required && review.unmet.is_empty()
+    let status = if can_review { "passed" }
+        else if complete && review.status == "below-target" { "below-target" }
+        else { "unscored" }
+    PerformanceCheck {
+        status, gate_failure: gate_failure.clone(), evaluated: count, required, wins: review.wins, can_review,
+    }
+}
+
+// The host must replay the raw receipts before relying on this result.
+// Derive it from the same paired comparisons as the published report.
+pub fn performance_check(state: RunState) -> PerformanceCheck fails { std.sys.IoError } {
+    let result = campaign_result(state)?
+    assess_performance(result.gate_failure, result.comparisons.len(), result.performance_review)
+}

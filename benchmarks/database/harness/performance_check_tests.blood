@@ -1,0 +1,55 @@
+namespace database_benchmark
+
+test "R04 only the complete 36-win matrix meets the performance prerequisite" {
+    let (failure, pairs, review) = campaign_scores(eligible(), true)
+    let check = assess_performance(failure, pairs.len(), review)
+    assert check.status == "passed" && check.gate_failure.is_empty() && check.can_review
+    assert check.evaluated == 36 && check.required == 36 && check.wins == 36
+    let reread = std.json.decode<PerformanceCheck>(std.json.encode(check))?
+    assert reread.can_review && reread.wins == check.required
+    assert !assess_performance("missing evidence", 36, review).can_review
+    assert !assess_performance("", 35, review).can_review
+    review.required_comparisons = 35
+    review.wins = 35
+    assert !assess_performance("", 35, review).can_review
+    assert !assess_performance("", 36, review).can_review
+}
+
+test "R04 removing the PostgreSQL baseline from a winning matrix leaves it unscored" {
+    let data = eligible()
+    let removed = data.cases.remove(3)?
+    assert removed.cell.provider == "postgresql" && data.cases.len() == 53
+    let (failure, pairs, review) = campaign_scores(data, true)
+    let check = assess_performance(failure, pairs.len(), review)
+    assert check.status == "unscored" && check.gate_failure == "missing or extra case"
+    assert !check.can_review && check.wins == 0 && check.evaluated == 0 && check.required == 36
+}
+
+test "R04 one losing memory result blocks review even with 35 winning pairs" {
+    let data = eligible()
+    // Leave extra headroom against PostgreSQL to isolate the SQLite comparison.
+    data.cases[3].rounds[5].common.peak_bytes = 110_000_000
+    let (error, before, clean) = campaign_scores(data, true)
+    assert assess_performance(error, before.len(), clean).can_review
+    data.cases[0].rounds[5].common.peak_bytes = 100_000_001
+    let (failure, pairs, review) = campaign_scores(data, true)
+    let check = assess_performance(failure, pairs.len(), review)
+    assert check.status == "below-target" && check.gate_failure.is_empty() && !check.can_review
+    assert check.evaluated == 36 && check.required == 36 && check.wins == 35
+    assert review.unmet.len() == 1 && review.unmet[0].comparison.baseline == "sqlite"
+    assert review.unmet[0].criteria.len() == 1 && review.unmet[0].criteria[0].metric == "common.peak_bytes"
+    review.status = "passed"
+    review.wins = 36
+    assert !assess_performance(failure, pairs.len(), review).can_review
+}
+
+@timeout(ms: 180_000)
+test "R04 check derives pending and scored outcomes directly from campaign state" {
+    let (source, ledger) = mock_windows(false)?
+    let pending = performance_check(run_state(source, "inputs", "")?)?
+    assert pending.status == "unscored" && pending.gate_failure == "campaign incomplete"
+    assert pending.evaluated == 0 && pending.wins == 0 && pending.required == 36 && !pending.can_review
+    let result = performance_check(run_state(source, "inputs", ledger)?)?
+    assert result.status == "below-target" && result.gate_failure.is_empty()
+    assert result.evaluated == 36 && result.wins == 0 && result.required == 36 && !result.can_review
+}
