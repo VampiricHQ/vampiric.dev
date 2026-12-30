@@ -1,17 +1,8 @@
-<p class="lede">Build a small blog called Notebook. You’ll use <code>vamp</code>, the Vampiric command-line tool, to create an app, add a post editor and test it.</p>
-<h2 id="create">Build the command-line tool</h2>
-<p><a href="/docs/#install">Get the source and tools</a>, then start in the <code>vampiric-web</code> folder. Run the steps in the same terminal. The first build can take a minute.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Build vamp @copy</div><pre><code data-lang="shell">cd framework
-mkdir -p tmp/bin
-blood build vamp.main -o tmp/bin/vamp
-export PATH="$PWD/tmp/bin:$PATH"
-WEB="$PWD/web"
-vamp --version</code></pre></div>
-<p>The <code>export</code> line lets this terminal find <code>vamp</code>. The <code>WEB</code> variable points to the local framework source.</p>
-<h2>Create Notebook</h2>
-<p>Move up two folders to create <code>notebook</code> beside <code>vampiric-web</code>. Choose a new folder name if <code>notebook</code> already exists. The tool copies the framework into your app.</p>
-<div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">cd ../..
-vamp new notebook --full-stack --local "$WEB"
+<p class="lede">Build a small blog called Notebook with Vampiric Web. You’ll use Vamp CLI to create the app, add a post editor and test it.</p>
+<h2 id="create">Create Notebook</h2>
+<p><a href="/docs/#install">Install Vamp CLI, Blood and Clang</a>. The CLI release includes the Web runtime. Start in a folder where you keep projects and choose a new app name if <code>notebook</code> already exists.</p>
+<div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">vamp version
+vamp new notebook --full-stack
 cd notebook</code></pre></div>
 <p>The full-stack starter includes a Blood WebAssembly package in <code>clients/browser</code> and compiled Tailwind CSS with daisyUI. Run <code>vamp doctor --browser</code> before building the module. Use <code>--no-wasm</code> to skip it, <code>--api</code> for a JSON service or <a href="/docs/static/">start with a static site</a>.</p>
 <h2>Add posts</h2>

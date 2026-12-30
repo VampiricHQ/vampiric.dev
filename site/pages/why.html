@@ -10,7 +10,7 @@
   <div class="editor"><div class="filebar">@icon(test) main.blood @copy</div><pre><code data-lang="blood">@effect</code></pre></div>
   <p><code data-lang="blood">needs</code> declares the file system. <code data-lang="blood">provide</code> gives the test its own empty one. The compiler checks that the dependency is available. The test checks that only “published” makes the function return true.</p>
   <p class="note">For the same syntax highlighting in your own docs, use <a href="https://github.com/VampiricHQ/blood_highlight">Blood Highlight</a>. It turns Blood source into HTML at build time.</p>
-  <p>With <a href="/docs/#install">the source and Blood 0.0.24 installed</a>, run this from the framework repository.</p>
+  <p>With <a href="/docs/#source">the source and Blood 0.0.24 installed</a>, run this from the framework repository.</p>
   <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">cd examples/effects
 blood test</code></pre></div>
   <h2>What Blood already ships</h2>
@@ -19,9 +19,9 @@ blood test</code></pre></div>
     <dt>Storage and pages</dt><dd>The <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/sql/README.md">SQL library</a> supports SQLite, PostgreSQL, transactions and forward-only migrations. <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/html/README.md">HTML templates</a> escape values according to where they appear. Both HTML and the <a href="https://github.com/anomalyco/blood/blob/v0.0.24/pkg/README.md">Redis client</a> are still early.</dd>
     <dt>Concurrency and feedback</dt><dd><a href="https://github.com/anomalyco/blood/blob/v0.0.24/docs/guide/concurrency.md">Scoped tasks</a> can run independent work in parallel. The <a href="https://github.com/anomalyco/blood/tree/v0.0.24">toolchain</a> supports incremental checks and can reuse test results when inputs stay the same.</dd>
   </dl>
-  <h2>What Vampiric adds</h2>
-  <p>The language gives you building blocks. Vampiric puts them in a predictable layout and supplies a command-line tool. <a href="/docs/conventions/">Generate a blog</a> to see how the model, form, database change and tests fit together.</p>
-  <p>Vampiric renders HTML on the server. Readers get the page in the first response. If you need live updates, the <a href="https://github.com/VampiricHQ/cli/blob/main/README.md">command guide</a> shows how to stream changes.</p>
+  <h2>What Vampiric Web adds</h2>
+  <p>The framework gives your models, forms, migrations and tests a predictable layout. Use the separate <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a> toolkit to <a href="/docs/conventions/">generate a blog</a> and see how those pieces fit together.</p>
+  <p>Vampiric Web renders HTML on the server. Readers get the page in the first response. If you need live updates, the <a href="https://github.com/VampiricHQ/cli/blob/main/README.md">command guide</a> shows how to stream changes.</p>
   <h2>How other languages approach it</h2>
   <p>Any of these languages can enforce the same publishing rule. The difference is where you describe it, what the tooling checks and what you get on day one.</p>
   @languages

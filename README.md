@@ -1,7 +1,16 @@
 # vampiric.dev
 
-[![Vamp CLI](brand/library/marks/vampiric-cli.svg)](https://github.com/VampiricHQ/cli) [Vamp CLI](https://github.com/VampiricHQ/cli) is the ecosystem toolkit. [Download the latest release](https://github.com/VampiricHQ/cli/releases/latest).
-Website, offline demo and benchmark experiments for [Vampiric](https://github.com/VampiricHQ/web). The framework pins the separate CLI as a Git submodule.
+Website, offline demo and benchmark experiments for [Vampiric Web](https://github.com/VampiricHQ/web), the full-stack web framework for Blood.
+
+## Building with Vamp CLI
+
+<img src="brand/library/marks/vampiric-cli.svg" width="56" alt="">
+
+[Vamp CLI](https://github.com/VampiricHQ/cli) is a separate toolkit for Blood and Vampiric projects. Its goal is to be the [Vite+](https://viteplus.dev/guide/) of the Blood ecosystem. Today it creates, tests and builds Web apps, including this site. Blood version management and Cloud deployment are [planned](https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md).
+
+[Download Vamp CLI](https://github.com/VampiricHQ/cli/releases/latest) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
+
+## Explore the website
 
 - [Browse and install Vampiric Icons](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/) or [review the roadmap](https://vampiric-web.voxel-north-technologies-inc.workers.dev/roadmap/).
 - [Explore the benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).

@@ -2,12 +2,12 @@
 
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
-The complete website is a Vampiric static application. The build uses Blood 0.0.24 and the `vamp` CLI. It works offline with the included assets. From this checkout beside [vampiric-web](https://github.com/VampiricHQ/web), run
-Run `git -C ../vampiric-web submodule update --init --recursive` before building the CLI.
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://github.com/VampiricHQ/cli/releases/latest) separately. Keep the extracted CLI distribution together and add its `bin/` directory to your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
+
+The website builds offline with its included assets. Start in this repository’s root.
 
 ```sh
-(cd ../vampiric-web/framework && mkdir -p tmp/bin && blood build vamp.main -o tmp/bin/vamp)
-export PATH="$PWD/../vampiric-web/framework/tmp/bin:$PATH"
+vamp version
 cd site/ecosystem
 blood check --frozen
 blood lint

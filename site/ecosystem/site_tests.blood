@@ -1,5 +1,21 @@
 namespace ecosystem
 
+test "the app guide uses the released CLI and the journal builds directly with Blood" {
+    provide { std.sys.SystemFs } {
+        let start = fragment("start")?
+        let app = fragment("conventions")?
+        let journal = fragment("journal")?
+        assert start.contains("https://github.com/VampiricHQ/cli/releases/latest")
+        assert start.contains("git clone https://github.com/VampiricHQ/web.git")
+        assert app.contains("vamp new notebook --full-stack\ncd notebook")
+        assert journal.contains("blood build journal.main")
+        for page in [start, app, journal] {
+            assert !page.contains("--recurse-submodules")
+            assert !page.contains("blood build vamp.main")
+        }
+    }
+}
+
 test "home and benchmarks point to the database plan and preserve the HTTP section links" {
     provide { std.sys.SystemFs } {
         let home = fragment("home")?

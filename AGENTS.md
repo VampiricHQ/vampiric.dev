@@ -1,8 +1,8 @@
 # Working on vampiric.dev
 
-Website, offline demo and benchmark experiments for Vampiric Web. The framework pins the separate VampiricHQ/cli submodule in the sibling checkout at `../vampiric-web` — make framework changes there, not here. This repo uses copies of the Blood example sources so a standalone checkout builds offline; refresh those inputs from `../vampiric-web` when they change.
+Website, offline demo and benchmark experiments for Vampiric Web. Make framework changes in [VampiricHQ/web](https://github.com/VampiricHQ/web) and tooling changes in [VampiricHQ/cli](https://github.com/VampiricHQ/cli). This repo uses copies of the Blood example sources so a standalone checkout builds offline. Refresh those inputs from the framework when they change.
 
-- Use the pinned Blood 0.0.24 toolchain and the Vampiric CLI from the sibling framework checkout. The static app in `site/ecosystem/` renders fragments in `site/pages/`.
+- Use the pinned Blood 0.0.24 toolchain and a standalone Vamp CLI installation on `PATH`. The static app in `site/ecosystem/` renders fragments in `site/pages/`.
 - Build the whole site from the repository root. See `site/README.md` for setup and deployment.
 
   ```sh

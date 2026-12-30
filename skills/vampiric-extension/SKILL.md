@@ -26,6 +26,6 @@ Check `vamp docs extensions`, the [catalog](../../site/ecosystem/catalog.json) a
 
 ## Submit a directory entry
 
-Follow the [listing guide](../../site/ecosystem/README.md). Add one plain-text object to the catalog, with a unique short name, owner, exact tag, category, purpose, use case, three steps, observable check, capabilities and FFI flag. Omit `cli` for community packages. The site builds commands from metadata. Changes to the CLI's reviewed package list require a separate framework change and tests.
+Follow the [listing guide](../../site/ecosystem/README.md). Add one plain-text object to the catalog, with a unique short name, owner, exact tag, category, purpose, use case, three steps, observable check, capabilities and FFI flag. Omit `cli` for community packages. The site builds commands from metadata. Changes to the reviewed package list require a separate change and tests in [Vamp CLI](https://github.com/VampiricHQ/cli).
 
 From `site/ecosystem` run `blood check`, `blood lint`, `blood test --engine native` and `blood run`. Check the directory and detail page against the released README. Keep generated pages out of the change. Prepare the PR with the release URL, access rationale and observed test results. Publish or open a PR only when authorized.

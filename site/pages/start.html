@@ -1,18 +1,19 @@
-<p class="lede">Vampiric helps you build web apps in Blood. Start with Night Journal, a sample blog where you can write a draft and see what readers can open.</p>
+<p class="lede">Vampiric Web is a full-stack web framework for Blood. Start with Night Journal, a sample blog where you can write a draft and see what readers can open.</p>
 <a class="button primary" href="/demo/">@icon(play) Try the browser demo</a>
 <p>Choose <strong>Publish locally</strong>, then <strong>Return to draft</strong>. The post disappears from the list. Even someone with the direct link should see “Post not found”. Everything stays in this tab.</p>
-<h2 id="install">Get Vampiric</h2>
-<p><img src="/assets/still/vampiric-cli.svg" width="42" height="42" alt=""> <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a> is the toolkit for the Vampiric ecosystem. Create Web apps today. Run <code>vamp blood</code> or <code>vamp cloud</code> to explore upcoming compiler management and hosting commands.</p>
+<h2 id="install">Install Vamp CLI</h2>
+<p><img src="/assets/still/vampiric-cli.svg" width="42" height="42" alt=""> <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a> is a separate toolkit for Blood and Vampiric projects. Its goal is to be the <a href="https://viteplus.dev/guide/">Vite+</a> of the Blood ecosystem. You can create, test and build Web apps today. Run <code>vamp blood</code> or <code>vamp cloud</code> to preview plans for Blood version management and Cloud deployment.</p>
 <p>On Linux x86-64 you can download the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest CLI archive</a>. Check the archive’s SHA-256 against the digest on GitHub, extract it into a new writable directory and add its <code>bin</code> folder to your <code>PATH</code>. Keep the extracted libraries beside <code>bin</code>. Run <code>vamp --version</code> to check the installation and <a href="/docs/conventions/#update"><code>vamp update</code></a> for future releases.</p>
-<p>Creating apps requires <a href="@blood">Blood 0.0.24</a> and Clang 16 or newer. To follow the examples below, get the source as well.</p>
-<h3>Run the examples from source</h3>
+<p>Install <a href="@blood">Blood 0.0.24</a> and Clang 16 or newer separately. The CLI release includes the Web runtime, so you can <a href="/docs/conventions/#create">create your first app</a> right away. To build the tool itself, follow the <a href="https://github.com/VampiricHQ/cli#build-from-source">Vamp CLI source guide</a>.</p>
+<p>Upgrading from 0.0.1? Install the new archive manually once. Later updates use the standalone CLI repository.</p>
+<h2 id="source">Run the Web examples from source</h2>
 <p>You’ll also need Git for the examples. We tested these commands on Linux x86-64. Use fictional data while the framework is experimental.</p>
 <p>Open a terminal in a folder where you keep projects. Check your tools, then download the framework once.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">blood --version
 clang --version
-git clone --recurse-submodules https://github.com/VampiricHQ/web.git vampiric-web
+git clone https://github.com/VampiricHQ/web.git vampiric-web
 cd vampiric-web</code></pre></div>
-<p>From the <code>vampiric-web</code> folder, you can <a href="/docs/journal/#server">run the sample blog</a>, <a href="/docs/conventions/#create">create your own app</a> or try the small test below.</p>
+<p>From the <code>vampiric-web</code> folder, you can <a href="/docs/journal/#server">run the sample blog</a> or try the small test below. Both examples run directly with Blood.</p>
 <h2>Test what a reader can see</h2>
 <p>This example simulates two addresses in memory. The post list is <code>/posts</code>. The direct link to the story is <code>/posts/42</code>. You can check both without starting a server.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre><code data-lang="shell">cd examples/visibility
@@ -25,7 +26,7 @@ Published   /posts [First snow]   /posts/42 200
 Draft   /posts []   /posts/42 404</code></pre></div>
 <p>Empty brackets mean the list is empty. A <code>404</code> means the reader sees “Not found”. A <code>200</code> means the post opens.</p>
 <h2 id="agent">Fix a bug with a coding agent</h2>
-<p>Use the <a href="#install">local example above</a>. In <a href="@repo/blob/main/examples/visibility/main.blood">main.blood</a>, remove <code data-lang="blood">&amp;&amp; visible(published)</code> from <code data-lang="blood">detail_status</code>. Save and run <code>blood test</code>. One test now fails with <code>200 != 404</code>. The direct link exposes a draft.</p>
+<p>Use the <a href="#source">local example above</a>. In <a href="@repo/blob/main/examples/visibility/main.blood">main.blood</a>, remove <code data-lang="blood">&amp;&amp; visible(published)</code> from <code data-lang="blood">detail_status</code>. Save and run <code>blood test</code>. One test now fails with <code>200 != 404</code>. The direct link exposes a draft.</p>
 <p>Open your coding agent in <code>examples/visibility</code> and give it this task.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Agent task @taskcopy</div><pre class="brief"><code data-lang="text">A draft is hidden from /posts but still opens at /posts/42. Make drafts behave like missing posts on the direct link. Keep published posts readable. Run blood test before and after the fix. Leave the tests intact and show me how both pages decide what to display.</code></pre></div>
 <p>Review the change. Both <code data-lang="blood">index_title</code> and <code data-lang="blood">detail_status</code> should call <code data-lang="blood">visible(published)</code>. Run <code>blood test</code> again and check that all three tests pass.</p>

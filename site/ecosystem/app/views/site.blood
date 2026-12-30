@@ -30,8 +30,8 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
     let kit = build_icons(assets)?
     let home = fragment("home")?.replace("@count", kit.count).replace("@extensions", "${items.len()}")
     write_report(out, mut home)?
-    publish(out, "", layout(.{ title: "Vampiric — The full-stack web framework for Blood",
-        description: "Build a static site or a full-stack app in Blood. Create pages, forms, database migrations and tests with Vampiric." }, home)?)?
+    publish(out, "", layout(.{ title: "Vampiric Web — The full-stack web framework for Blood",
+        description: "Build static sites and full-stack apps in Blood with Vampiric Web. Generate forms, database migrations and tests with Vamp CLI." }, home)?)?
     publish(out, "hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
         description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore the recovery tests and plans to compare databases on small servers." }, fragment("hemocortex")?)?)?
     publish(out, "examples/", layout(.{ title: "Example apps · Vampiric",
