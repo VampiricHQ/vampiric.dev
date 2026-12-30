@@ -1,0 +1,23 @@
+namespace database_benchmark
+
+// Reconstruct confirmed effects without treating a lost reply as a match.
+// The caller must compare this projection with the inventory after reopen.
+pub fn acknowledged_fangmates_inventory(size: str, actions: [Action], writes: [TimedWrite])
+    -> Inventory fails { std.sys.IoError } {
+    let outcomes = timed_writes(size, actions, writes)?
+    let rows = seed_records("fangmates", size)
+    validate_choices(actions, rows, scale(size).members)?
+    for a in actions {
+        if a.method == "GET" { continue }
+        let receipt = outcomes.get(a.id) ?? fail std.sys.io(.Invalid, "missing Fangmates receipt")
+        if !receipt.acknowledged { continue }
+        let confirmed = a.clone()
+        if a.race != 0 && a.id != a.race {
+            let first = outcomes.get(a.race) ?? fail std.sys.io(.Invalid, "missing reciprocal like")
+            if !first.acknowledged { confirmed.race = 0 }
+        }
+        let unused = 0u64
+        apply_action(confirmed, mut rows, mut unused)
+    }
+    inventory(rows)
+}

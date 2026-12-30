@@ -1,0 +1,23 @@
+namespace db_host
+
+test "the local Docker suite isolates networking, keeps the kit read-only and caps the combined load" {
+    let paths = DockerMounts { kit: "/local", work: "/one", temp: "/two" }
+    for mode in ["embedded", "server", "sqlite", "postgres", "mysql", "mongodb"] {
+        let config = container_config(["--container-check", "nightwire", mode.clone(), "large",
+            "minute", "1", "600", "0"], "/data/trial")?
+        let command = docker_command(paths, "1000:1000", config)
+        let args = command.args
+        assert command.program == "/usr/bin/docker" && args[0] == "--host" && args[1] == "unix:///var/run/docker.sock"
+        for flag in ["--network=none", "--read-only", "--memory=4g", "--memory-swap=4g",
+                     "--cpus=2", "--cpuset-cpus=0-1", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+                     "/local/apps:/apps:ro", "/local/native:/native:ro", "/one:/data:rw", "/two:/tmp:rw",
+                     CONTAINER_IMAGE, "--container-check", "minute", "600", "1000:1000"] {
+            assert args.contains(flag)
+        }
+        assert args.contains("/local/sqlite-lib:/sqlite-lib:ro") == (mode == "sqlite")
+        for arg in args {
+            assert !arg.contains(":/var/run/docker.sock:") && !arg.starts_with("--privileged")
+            assert arg != "--run-windows" && arg != "--trial"
+        }
+    }
+}

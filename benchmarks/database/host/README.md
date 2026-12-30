@@ -1,5 +1,7 @@
 # Linux trial host and HTTP controls
 
+To model a small server on a shared workstation, use the [4 GiB Docker exercise](DOCKER.md). It limits the whole application, database and HTTP generator to two CPUs without swap. The [local results](../results/docker-4g-v1/) retain excluded cases and remain separate from the capacity study.
+
 For crash recovery on the 100-member fixtures use [the six-provider preflight](../profiles/README.md). Its commands run independently of the resource controls below. The earlier SQLite controls used the standard Blood connector. The preflight loads native SQLite with full synchronization.
 
 This Blood 0.0.24 package exercises resource enforcement and admission timing for the [database study](../README.md). All the controls on this page have `exploratory: true`. [Review the per-action data](../results/controls-v1/) or [collect a new campaign](CAMPAIGN.md). The one-second controls use private demo records. They cannot be scored against [protocol v3](../protocol.json).

@@ -1,0 +1,97 @@
+namespace db_host
+
+priv const CONTAINER_IMAGE: str = "ubuntu@sha256:59ece4bf6b7ecc5850550e13c2703fd252715fa4b0108bddb402651f68274c4c"
+
+// Only the outer controller sees the local Docker socket. The container has
+// no network beyond loopback and only two disposable writable directories.
+priv struct DockerMounts { kit: str, work: str, temp: str }
+
+priv fn docker_command(paths: DockerMounts, user: str, c: Config) -> std.sys.Command {
+    let DockerMounts { kit: lab, work, temp } = paths
+    let cmd = std.sys.command("/usr/bin/docker")
+    cmd.args = ["--host", "unix:///var/run/docker.sock", "run", "--rm", "--pull=never",
+        "--network=none", "--memory=4g", "--memory-swap=4g", "--cpus=2", "--cpuset-cpus=0-1",
+        "--pids-limit=512", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
+        "--user", user.clone(), "--workdir", "/host",
+        "-v", "$lab/bin:/tools:ro", "-v", "$lab/apps:/apps:ro", "-v", "$lab/libs:/libs:ro",
+        "-v", "$lab/native:/native:ro", "-v", "$lab/mysql-client:/usr/lib/mysql/plugin:ro",
+        "-v", "$lab/inputs.sha256:/inputs.sha256:ro", "-v", "$lab/protocol.json:/protocol.json:ro",
+        "-v", "$work:/data:rw", "-v", "$temp:/tmp:rw"]
+    if c.mode == "sqlite" {
+        cmd.args.push("-v")
+        cmd.args.push("$lab/sqlite-lib:/sqlite-lib:ro")
+    }
+    let libs = if c.mode == "sqlite" { "/sqlite-lib:/libs:/native/extra" } else { "/libs:/native/extra" }
+    for arg in ["-e", "LD_LIBRARY_PATH=$libs", CONTAINER_IMAGE, "/tools/db_host", "--container-check",
+                c.app.clone(), c.mode.clone(), "large", if c.exercise { "burst" } else { "minute" },
+                "1", "${c.offered}", "0"] { cmd.args.push(arg.clone()) }
+    cmd.timeout_ns = 1_200_000_000_000
+    move cmd
+}
+
+priv fn container_suite(args: [str]) -> u8
+    needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    require(args.len() >= 4 && args.len() <= 6,
+        "usage: --docker-suite ABSOLUTE_KIT NEW_OUTPUT burst|minute [APP [MODE]]")?
+    let lab = args[1]
+    let output = args[2]
+    require(lab.starts_with("/") && !lab.contains(":") && !lab.contains(",") &&
+            std.sys.Fs.resolve(lab)? == lab && !std.sys.Fs.exists(output)?, "expected kit and fresh output")?
+    let user = number(tool("/usr/bin/id", ["-u"])?)?
+    let group = number(tool("/usr/bin/id", ["-g"])?)?
+    require(user > 0, "run the suite as a regular user")?
+    let dir = "../results/qualification-v2"
+    require(hash_bytes(exact_text("$dir/pins.json")?) == "e0f11f1d4a6f2cdc36dcfb3ad2cbbda54c30691eb14102351a3e61cc901d61f8",
+            "changed build references")?
+    let reference = open_campaign(dir, hash_bytes(""))?
+    require(reference.reference_verified && reference.builds.len() == 18 &&
+            std.json.encode(collect_tools("$lab/native")?) == std.json.encode(reference.tools),
+            "different native database tools")?
+    let driver = checked_executable("$lab/bin/db_host")?
+    let selected = Vec.new<(Config, CampaignBuild)>()
+    for row in reference.builds {
+        let mode = window_mode(row.provider)?
+        if args.len() >= 5 && args[4] != row.app { continue }
+        if args.len() == 6 && args[5] != mode { continue }
+        let count = if args[3] == "burst" { "100" } else { "600" }
+        let c = container_config(["--container-check", row.app.clone(), mode, "large", args[3].clone(), "1", count, "0"],
+                                 "/data/trial")?
+        c.root = "$lab${c.root}"
+        if !c.native_bin.is_empty() { c.native_bin = "$lab${c.native_bin}" }
+        check_build(c, row, reference.tools)?
+        selected.push((move c, row.clone()))
+    }
+    require(!selected.is_empty(), "unknown app or provider")?
+    std.sys.Fs.create_dir_mode(output, 448)?
+    let excluded = 0u64
+    for (c, build) in selected {
+        let work = std.r#test.TempDir.new_in(lab, "store")?
+        defer work.close_quiet()
+        let temp = std.r#test.TempDir.new_in(lab, "scratch")?
+        defer temp.close_quiet()
+        let paths = DockerMounts { kit: lab.clone(), work: work.path().clone(), temp: temp.path().clone() }
+        let cmd = docker_command(paths, "$user:$group", c)
+        let name = "${c.app}-${c.mode}.json"
+        std.sys.Stdio.eprintln("Starting $name")
+        let result = std.sys.Process.run_status(cmd)?
+        if result.stdout.is_empty() {
+            private_text("$output/$name.failure", "No measurement\n")?
+            std.sys.Stdio.eprintln("No measurement for $name. Private diagnostic follows.\n${result.stderr}")
+            excluded += 1
+            continue
+        }
+        private_text("$output/$name", result.stdout)?
+        let row = std.json.decode<ContainerCheck>(result.stdout) ?? fail std.sys.io(.Invalid, "bad Docker output")
+        let valid = audit_container(result.stdout)?
+        require(row.app == c.app && row.mode == c.mode && row.driver.host_sha256 == driver &&
+                row.driver.app_sha256 == build.app_sha256 && row.driver.db_sha256 == build.db_sha256 &&
+                row.driver.fixture == c.size && row.driver.round == c.round && row.driver.offered == c.offered &&
+                row.driver.window_ns == (if c.exercise { 5_000_000_000u64 } else { 60_000_000_000u64 }) &&
+                ((valid && result.status == .Code(0)) || (!valid && result.status == .Code(1))),
+                "wrong Docker trial or exit status")?
+        if !valid { excluded += 1 }
+        std.sys.Stdio.write_out("${hash_bytes(result.stdout)}  $name\n")?
+    }
+    std.sys.Stdio.eprintln("Unscored. $excluded excluded.")
+    if excluded == 0 { 0 } else { 1 }
+}

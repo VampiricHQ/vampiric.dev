@@ -1,0 +1,21 @@
+namespace database_benchmark
+
+test "acknowledged Fangmates projection needs both directed likes before adding a match" {
+    let pair = racing_likes()
+    let initial = seed_records("fangmates")
+    let base = inventory(initial)
+    for first in [false, true] {
+        for second in [false, true] {
+            let writes = [decision_reply(1, first, !first), decision_reply(2, second, !second)]
+            let actual = acknowledged_fangmates_inventory("quick", pair, writes)?
+            let expected = sorted_rows(initial)
+            if first { expected.push(MIRA_LIKE) }
+            if second { expected.push(SOL_LIKE) }
+            if first && second { expected.push(MUTUAL) }
+            let check = check_timed_fangmates("quick", pair, writes, expected)?
+            assert check.reason.is_empty() && std.json.encode(actual) == std.json.encode(check.observed)
+            assert actual.matches == base.matches + (if first && second { 1u64 } else { 0u64 })
+        }
+    }
+    assert (try acknowledged_fangmates_inventory("quick", pair, [decision_reply(1)])) is .Err(_)
+}

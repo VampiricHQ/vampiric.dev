@@ -1,0 +1,82 @@
+namespace db_host
+
+// One ranked read from a fresh Nightwire fixture. The initial ranking
+// starts at story 7, then 42 through 240. Each story has four comments.
+priv fn container_read(failed: bool = false) -> ContainerCheck needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = std.r#test.TempDir.new_in("/tmp", "audit-read")?
+    defer dir.close_quiet()
+    let c = container_config(["--container-check", "nightwire", "embedded", "quick", "burst", "1", "1", "0"],
+                             "/data/trial")?
+    let plan = database_benchmark.prepare(c.app, c.size, c.round, c.offered, dir.join("input")?)?
+    let warm = Vec.new<database_benchmark.Screen>()
+    for a in plan.warm {
+        warm.push(database_benchmark.Screen { subject: if a.target == 1 { 7 } else { 40 + a.target }, ids: [0, 4] })
+    }
+    let row = Observation { id: 1, kind: "ranked", due_ns: 0, dispatched_ns: 10, finished_ns: 50,
+        read_started_ns: 11, read_finished_ns: 50, status: 200, retries: 0, successful: true,
+        db_calls: 1, db_ns: 10, timing_complete: true, page: .Some(warm[0].clone()) }
+    if failed {
+        row.status = 503
+        row.successful = false
+        row.retries = 1
+        row.page = .None
+    }
+    let driver = live_report(c, plan, 5_000_000_000, 51, [move row])?
+    driver.warm_views = move warm
+    driver.protocol_sha256 = database_benchmark.PROTOCOL_SHA256
+    driver.app_sha256 = hash_bytes("app")
+    driver.host_sha256 = hash_bytes("driver")
+    let initial = database_benchmark.acknowledged_nightwire_inventory("quick", plan.actions, [])?
+    let records = Option<RecordAudit>.Some(RecordAudit { matched: true, error: "",
+        expected: .Some(initial.clone()), observed: .Some(move initial) })
+    bind_views(c, plan, records, mut driver)
+    let before = Counters { cpu_us: 10, throttled_us: 0, current_bytes: 4096, anon_bytes: 4096,
+        file_bytes: 0, high: 0, max: 0, oom: 0, oom_kill: 0, oom_group_kill: 0 }
+    let after = before.clone()
+    after.cpu_us = 25
+    ContainerCheck { app: "nightwire", mode: "embedded", budget: budget(c.profile, c.first)?,
+        cpu_max: "200000 100000", swap_max: "0", filesystem: "btrfs", peak_bytes_through_reopen: 8192,
+        pressure_clear: true, before, after, processes: Started { supervisor: 2, app_pid: 3, port: 1234,
+            prepare_ns: 1, import_ns: 2, startup_ns: 3 }, driver, records }
+}
+
+test "Docker replay distinguishes excluded controls from inconsistent resource and application evidence" {
+    provide { std.sys.SystemFs } {
+        let b = container_read()?
+        let raw = std.json.encode(b)
+        assert audit_container("$raw\n")?
+        assert (try audit_container(raw.replace("200000 100000", "max 100000"))) is .Err(_)
+        assert (try audit_container(raw.replace("btrfs", "tmpfs"))) is .Err(_)
+        assert (try audit_container(raw.replace("embedded", "server"))) is .Err(_)
+        let bad = b.clone()
+        bad.after.max = 1
+        assert (try audit_container(std.json.encode(bad))) is .Err(_)
+        bad.pressure_clear = false
+        assert !audit_container(std.json.encode(bad))?
+        bad = b.clone()
+        bad.driver.p95_ns += 1
+        assert (try audit_container(std.json.encode(bad))) is .Err(_)
+        bad = b.clone()
+        bad.driver.read_order[0] = 1
+        assert (try audit_container(std.json.encode(bad))) is .Err(_)
+        let records = b.records ?? fail std.sys.io(.Invalid, "missing inventory")
+        let found = records.observed ?? fail std.sys.io(.Invalid, "missing rows")
+        assert (try audit_container(raw.replace(found.sha256, hash_bytes("substituted")))) is .Err(_)
+        b.driver.monitor_checks = 0
+        b.driver.valid = false
+        assert !audit_container(std.json.encode(b))?
+    }
+}
+
+test "Docker 503 replay checks response intervals and recovered rows while withholding a read witness" {
+    provide { std.sys.SystemFs } {
+        let failed = container_read(true)?
+        let raw = std.json.encode(failed)
+        assert failed.driver.read_order.is_empty() && !audit_container(raw)?
+        let records = failed.records ?? fail std.sys.io(.Invalid, "missing inventory")
+        let found = records.observed ?? fail std.sys.io(.Invalid, "missing rows")
+        assert (try audit_container(raw.replace(found.sha256, hash_bytes("both substituted")))) is .Err(_)
+        failed.driver.observations[0].read_finished_ns += 1
+        assert (try audit_container(std.json.encode(failed))) is .Err(_)
+    }
+}

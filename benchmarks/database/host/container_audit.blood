@@ -1,0 +1,120 @@
+namespace db_host
+
+// This is a whole-container peak. The before and after snapshots cover
+// only the request window. Pressure can also begin while reopening.
+priv fn check_container_resources(box: ContainerCheck, c: Config) fails { std.sys.IoError } {
+    let limit = budget(c.profile, c.first)?
+    require(std.json.encode(box.budget) == std.json.encode(limit), "container budget")?
+    check_limits(limit, "${box.budget.memory_bytes}", box.swap_max, box.cpu_max)?
+    check_trial_storage(box.filesystem)?
+    let a = box.before
+    let b = box.after
+    let peak = box.peak_bytes_through_reopen
+    require(a.current_bytes > 0 && b.current_bytes > 0 && peak >= a.current_bytes && peak >= b.current_bytes &&
+            b.cpu_us > a.cpu_us && b.throttled_us >= a.throttled_us && b.high >= a.high && b.max >= a.max &&
+            b.oom >= a.oom && b.oom_kill >= a.oom_kill && b.oom_group_kill >= a.oom_group_kill,
+            "inconsistent container counters")?
+    require(!box.pressure_clear || (peak <= limit.memory_bytes && no_pressure(a) && no_pressure(b)),
+            "inconsistent container pressure")?
+    let p = box.processes
+    check_processes(c.mode, p)?
+    for pid in members(p) { require(pid > 1, "container driver cannot be a service")? }
+    require(p.prepare_ns > 0 && p.import_ns > 0 && p.startup_ns > 0, "missing container startup")?
+    if c.mode == "postgres" { require(pg_settings(p.db_version, p.db_settings), "missing PostgreSQL settings")? }
+    if p.db_pid != 0 {
+        require(p.database_start_ns > 0 && p.before_database_bytes > 0 &&
+                p.with_database_peak_bytes > p.before_database_bytes && p.with_database_peak_bytes <= peak &&
+                p.db_private_dirty_bytes <= p.with_database_peak_bytes && hex_value(box.driver.db_sha256),
+                "missing container database charge or digest")?
+    } else {
+        require(p.database_start_ns == 0 && p.before_database_bytes == 0 && p.with_database_peak_bytes == 0 &&
+                p.db_private_dirty_bytes == 0 && box.driver.db_sha256.is_empty(), "unexpected database process")?
+    }
+}
+
+// A failed GET prevents a full history witness. Check the acknowledged
+// POSTs against the saved inventory without claiming the reads succeeded.
+priv fn container_projection(c: Config, work: database_benchmark.Plan, r: Report, audit: RecordAudit)
+    -> database_benchmark.Inventory fails { std.sys.IoError } {
+    let writes = Vec.new<database_benchmark.TimedWrite>()
+    let absent = 0u64
+    for i in 0..work.actions.len() {
+        let a = work.actions[i]
+        if a.method != "POST" { continue }
+        let w = write_receipt(a, r.observations[i])?
+        if a.kind == "reply" && w.uncertain { absent = a.id }
+        writes.push(w)
+    }
+    require(c.app == "coven" || audit.post_ids.is_empty(), "unexpected container post IDs")?
+    match c.app {
+        "coven" => database_benchmark.acknowledged_coven_inventory(c.size, work.actions, writes, audit.post_ids)?,
+        "fangmates" => database_benchmark.acknowledged_fangmates_inventory(c.size, work.actions, writes)?,
+        _ => database_benchmark.acknowledged_nightwire_inventory(c.size, work.actions, writes, absent)?,
+    }
+}
+
+// A valid record may describe a failed control. Recompute the same failure
+// before returning false. A contradictory record fails verification instead.
+priv fn audit_container(source: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let box = std.json.decode<ContainerCheck>(source) ?? fail std.sys.io(.Invalid, "unreadable container check")
+    require(box.exploratory && box.scope == "container including driver and import" &&
+            std.json.encode(box) == (source.strip_suffix("\n") ?? source), "unexpected container record")?
+    let r = box.driver
+    let span = r.window_ns
+    require((span == 5_000_000_000 || span == 60_000_000_000) && r.protocol_sha256 == database_benchmark.PROTOCOL_SHA256 &&
+            hex_value(r.host_sha256) && hex_value(r.app_sha256) && r.warm_views.len() == 100 &&
+            r.monitor_checks <= (span + 3_000_000_000) / 100_000_000 + 1 &&
+            r.observations.len() == r.offered, "missing container workload evidence")?
+    let c = container_config(["--container-check", box.app.clone(), box.mode.clone(),
+        if r.fixture == "scored" { "large" } else { r.fixture.clone() },
+        if span == 5_000_000_000 { "burst" } else { "minute" },
+        "${r.round}", "${r.offered}", box.budget.cpus.split("-")[0].clone()], "/data/trial")?
+    check_container_resources(box, c)?
+    let temp = std.r#test.TempDir.new_in("/tmp", "container-audit")?
+    defer temp.close_quiet()
+    let work = database_benchmark.prepare(c.app, c.size, c.round, c.offered, temp.join("fixture.csv")?)?
+    for i in 0..r.offered {
+        let row = r.observations[i]
+        // Each action has at most a POST, a GET and one GET retry.
+        require(row.db_calls <= 3_000_000 && row.db_ns <= 6_000_000_000 && row.finished_ns > row.due_ns &&
+                (row.page is .None || row.status == 200) &&
+                row.successful == (row.page is .Some(_) && row.status == 200 && row.finished_ns - row.due_ns < 2_000_000_000),
+                "inconsistent container response")?
+        let a = work.actions[i]
+        check_write(row, a, true)?
+        // Even an excluded control must retain valid response intervals.
+        if a.method == "GET" || row.redirected {
+            let start = if row.redirected { row.follow_started_ns } else { row.dispatched_ns }
+            require((a.method != "GET" || (!row.redirected && !row.matched)) && row.read_started_ns >= start &&
+                    (row.status == 0 || (row.read_finished_ns == row.finished_ns &&
+                     row.read_started_ns < row.read_finished_ns)), "inconsistent container read timing")?
+        } else {
+            require(row.read_started_ns == 0 && row.read_finished_ns == 0, "read without a redirect")?
+        }
+    }
+    let expected = live_report(c, work, span, r.monitor_checks, r.observations.clone())?
+    expected.protocol_sha256 = database_benchmark.PROTOCOL_SHA256
+    expected.host_sha256 = r.host_sha256.clone()
+    expected.app_sha256 = r.app_sha256.clone()
+    expected.db_sha256 = r.db_sha256.clone()
+    expected.warm_views = r.warm_views.clone()
+    database_benchmark.check_warmup(c.app, c.size, work.warm, r.warm_views)?
+    bind_views(c, work, box.records, mut expected)
+    require(std.json.encode(expected) == std.json.encode(r), "container report differs from replay")?
+    if box.records is .Some(audit) {
+        let wanted = audit.expected ?? fail std.sys.io(.Invalid, "missing container prediction")
+        let found = audit.observed ?? fail std.sys.io(.Invalid, "missing container inventory")
+        require(hex_value(wanted.sha256) && hex_value(found.sha256) && audit.missing <= wanted.rows &&
+                audit.extra <= found.rows && wanted.rows - audit.missing == found.rows - audit.extra &&
+                audit.matched == (audit.missing == 0 && audit.extra == 0) &&
+                audit.matched == (std.json.encode(wanted) == std.json.encode(found)) &&
+                audit.error == (if audit.matched { "" } else { "recovered record mismatch" }),
+                "inconsistent container inventory")?
+        let replay = if expected.state_checked {
+            let pages = visits(work, r, audit)?
+            database_benchmark.replay_views(c.app, c.size, work.actions, pages, r.read_order)?
+        } else { container_projection(c, work, r, audit)? }
+        require(std.json.encode(replay) == std.json.encode(wanted), "container inventory differs from replay")?
+    }
+    box.pressure_clear && expected.valid && expected.state_checked
+}
