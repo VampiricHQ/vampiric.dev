@@ -68,7 +68,9 @@ Run the offline check from the host directory. It regenerates the scored fixture
 blood run --frozen -- --verify-large reopen-large
 ```
 
-For the live experiment use the [trial host](https://github.com/VampiricHQ/vampiric.dev/tree/17afab408f7e2fe868fda5cc140011740fa05929/benchmarks/database/host) and the matching benchmark builds. The driver used logical CPU 8 on a separate physical core. `scored` selects the large fixture only. A single run at 100 actions per minute cannot establish sustained capacity or a comparison between databases.
+For the live experiment use the [trial host](https://github.com/VampiricHQ/vampiric.dev/tree/17afab408f7e2fe868fda5cc140011740fa05929/benchmarks/database/host). Build the benchmark app and its bundled `demo_db` in each of [Nightwire](https://github.com/VampiricHQ/nightwire/tree/df40a3a77ac3363772fce9509fae560ace95cfe4/benchmark), [Coven](https://github.com/VampiricHQ/coven/tree/4de5e1f557db204a906fd860269b2b488734e866/benchmark) and [Fangmates](https://github.com/VampiricHQ/fangmates/tree/bfac810d4562e8ac644e438947260aa62c7d14d4/benchmark). The [earlier Nightwire build](https://github.com/VampiricHQ/nightwire/tree/8550a6d7558ded30cb0a2a1783c7098f2150d924/benchmark) reproduces the failed export. Each report records the actual executable digests.
+
+Set `app` to the lowercase application name and `root` to its absolute checkout path. Set `TMPDIR` to a private directory on the storage volume. The driver used logical CPU 8 on a separate physical core. `scored` selects the large fixture only. A single run at 100 actions per minute cannot establish sustained capacity or a comparison between databases.
 
 ```sh
 taskset -c 8 "$build/db_host" --trial small-vps 0 "$app" "$root" server scored 1 100
