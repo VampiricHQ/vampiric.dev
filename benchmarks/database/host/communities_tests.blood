@@ -1,0 +1,30 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "B04 replay both local community apps at one CPU and 512 MiB from their shared preflight" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/communities-v1"
+        let checks = scan_profiles("$dir/preflight")?
+        assert checks.fingerprint == "09dbdfcc8be6b472de532d4be33e328e8489136686a14cd5a6117d9393a3063e"
+        assert checks.failures.is_empty() && checks.verified.len() == 18
+        for (app, pin, count) in [
+            ("coven", "60b10b8852fd1802ceea4b49590ce358a863de0a8c4612f13c0239c585ea6284", 260_120u64),
+            ("fangmates", "9fd97e8552edf2162c7e47614b7f95552e61977cbb120f293704b6cc12bdac30", 260_186u64),
+        ] {
+            let input = LoadInput { dir: dir.clone(), app: app.clone(), profile: "micro", pin: pin.clone() }
+            let report = audit_load(input)?
+            assert report.exploratory && !report.scored && report.rows.len() == 6
+            assert report.excluded == (if app == "coven" { 2 } else { 1 })
+            assert report.rows[4].provider == "mysql" && report.rows[4].failure == "oom"
+            for row in report.rows {
+                if !row.failure.is_empty() { continue }
+                let w = row.window ?? fail std.sys.io(.Invalid, "missing complete evidence")
+                assert w.history_verified && w.reopened_rows == .Some(count)
+                assert w.metrics.successes == 600 && w.metrics.errors == 0 && w.metrics.retries == 0
+                assert w.metrics.actions.len() == (if app == "coven" { 4 } else { 3 })
+            }
+            assert "${std.json.encode(report)}\n" == exact_text("$dir/$app-results.json")?
+            assert load_chart(report)? == exact_text("$dir/$app-latency.svg")?
+        }
+    }
+}

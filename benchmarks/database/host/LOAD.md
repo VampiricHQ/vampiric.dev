@@ -1,5 +1,7 @@
 # Compare one application at a fixed request rate
 
+The [Coven and Fangmates archive](../results/communities-v1/) uses the same limits and a separate set of preflight checks. To capture either app, set `app=coven` or `app=fangmates` below. The log and report names include the app so runs can share one sealed environment.
+
 See [the Nightwire results](../results/writer-v1/) for the six configurations, both memory exclusions and an optional glibc experiment. The experiment sets `MALLOC_ARENA_MAX=1` on **both** embedded services. Use a separate output directory and keep the original reports.
 
 Use this check to answer a narrow question. Can the same app handle 600 scheduled actions in a minute, including its HTTP workers and its database, on one CPU with 512 MiB and no swap? It uses the large fixture and a fresh store for each attempt. Each provider gets one turn. The [capacity study](CAMPAIGN.md) uses independent pilots and six balanced rounds and cannot accept these files as scores.
@@ -25,7 +27,7 @@ do
   esac
   status=0
   taskset -c 8 "$driver" --trial micro 0 "$app" "$apps/$app" "$mode" scored 1 600 "${extra[@]}" \
-    > "$run/$folder/$provider.json" 2> "$run/$provider.log" || status=$?
+    > "$run/$folder/$provider.json" 2> "$run/$app-$provider.log" || status=$?
   printf '%s exited %s\n' "$provider" "$status"
 done
 ```
@@ -40,8 +42,8 @@ Inspect every failure before sealing. Keep the original output whenever a sample
 )
 digest=$(sha256sum "$run/$folder.sha256" | cut -c1-64)
 printf '%s\n' "$digest"
-"$driver" --audit-load "$run" "$app" micro "$digest" > "$run/results.json"
-"$driver" --load-chart "$run" "$app" micro "$digest" > "$run/latency.svg"
+"$driver" --audit-load "$run" "$app" micro "$digest" > "$run/$app-results.json"
+"$driver" --load-chart "$run" "$app" micro "$digest" > "$run/$app-latency.svg"
 ```
 
 Publish the digest independently of the raw files. For offline review use the published digest rather than calculating a new one from the files under review. Both commands verify the six files, sealed environment, executable hashes, database settings, recovery evidence and generated input hashes. For measured windows they check timing, page history and recovered rows where available. A failure code alone is an operator report. A checksum can detect changed files but cannot independently establish the cause of a missing measurement.
@@ -52,4 +54,4 @@ Publish the digest independently of the raw files. For offline review use the pu
 - **Each group has its own Hemocortex baseline.** Divide the other database's p95 by the Hemocortex p95 in that group, using the original nanoseconds. At 2.00× the other database took twice as long. At 0.50× the other database took half as long. No ratio appears if the baseline was excluded.
 - **Lower peak memory is better.** The limit covers the entire service. The chart uses the cgroup peak during the measurement window, after warmup. It includes charged file cache. Setup and restart have separate checks.
 - **More on-time successes are better.** These are successful HTTP actions inside the two-second deadline. A full 600/600 means the app kept up at this rate. The offered load places a ceiling on the count. It cannot reveal how much higher the maximum rate might be.
-- **A missing bar is an exclusion.** Check the raw report and the failure reason in `results.json`. Failed requests can make an apparent response time shorter. The chart withholds durations for failed windows.
+- **A missing bar is an exclusion.** Check the raw report and the failure reason in `$app-results.json`. Failed requests can make an apparent response time shorter. The chart withholds durations for failed windows.
