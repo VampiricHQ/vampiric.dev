@@ -40,6 +40,8 @@ Use the same filesystem for the run directory and `raw/`. Publishing a raw sampl
 
 ## Pin inputs before measurement
 
+Keep Blood 0.0.24 on `PATH` for live captures. Before the first ticket, `--run-windows` checks all three clean application revisions. Both capture commands check the selected app before each new ticket. The driver asks `blood pkg info --frozen --json` for the Git source and commit of the engine, client, server, `vamp_live` and `vamp_hemocortex`. Match them to the candidate, framework and connector revisions. A Git commit cannot establish a binary digest. Keep build evidence for connector SHA-256 pins and externally built providers. Offline replay uses the saved evidence and needs no application checkout.
+
 Fill `draft.json` using the [revision fields](../README.md#record-pilots-and-reproduce-the-run-order). Use the first field printed by `--verify-profiles` for `preflight_sha256` and the executable digest for `driver_sha256`. Both Hemocortex database revisions must identify the same candidate. Leave the environment, builds and artifact hashes blank. Review the generated environment and record actual build flags before sealing.
 
 ```sh

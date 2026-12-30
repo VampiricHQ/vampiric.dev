@@ -1,0 +1,50 @@
+namespace db_host
+
+// Ask the pinned Blood toolchain to resolve its own lock format. Restrict
+// these checks to live capture so archived campaigns remain portable.
+@derive(std.Json)
+priv struct LockedSource { kind: str, url: str, commit: str, path: str = "" }
+
+@derive(std.Json)
+priv struct LockedPackage { ok: bool, name: str, source: LockedSource }
+
+priv fn locked_commit(root: str, name: str) -> str
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    let (repo, path) = match name {
+        "hemocortex" => ("hemocortex", "engine"),
+        "hc_client" => ("hemocortex", "client"),
+        "hc_server" => ("hemocortex", "server"),
+        "vamp_live" => ("web", "framework/live"),
+        "vamp_hemocortex" => ("vamp_hemocortex", ""),
+        _ => fail std.sys.io(.Invalid, "unknown campaign dependency $name"),
+    }
+    let cmd = std.sys.command("blood")
+    cmd.cwd = root.clone()
+    cmd.args = ["pkg", "info", "--frozen", "--json", name.clone()]
+    cmd.timeout_ns = 10_000_000_000
+    let result = std.sys.Process.run_status(cmd)?
+    require(result.status == .Code(0), "cannot read $name from $root/package.lock")?
+    let pkg = std.json.decode<LockedPackage>(result.stdout) ?? fail std.sys.io(.Invalid, "invalid package info for $name")
+    require(pkg.ok && pkg.name == name && pkg.source.kind == "git" && pkg.source.path == path &&
+            pkg.source.url == "https://github.com/VampiricHQ/$repo.git" && hex_value(pkg.source.commit, 40),
+            "unexpected source for $name in $root/package.lock")?
+    pkg.source.commit.clone()
+}
+
+priv fn check_app_lock(root: str, pins: database_benchmark.RunPins)
+    needs { std.sys.Process } fails { std.sys.IoError } {
+    for name in ["hemocortex", "hc_client", "hc_server"] {
+        require(locked_commit(root, name)? == pins.candidate_revision,
+                "$name in $root/package.lock differs from candidate_revision")?
+    }
+    require(locked_commit(root, "vamp_live")? == pins.framework_revision,
+            "vamp_live in $root/package.lock differs from framework_revision")?
+    let adapter = locked_commit(root, "vamp_hemocortex")?
+    for row in pins.provider_revisions {
+        // A connector artifact SHA-256 is a separate build-record check.
+        if row.provider == "hemocortex-embedded" || row.provider == "hemocortex-server" {
+            require(hex_value(row.connector_revision) || row.connector_revision == adapter,
+                    "vamp_hemocortex in $root/package.lock differs from ${row.provider} connector_revision")?
+        }
+    }
+}

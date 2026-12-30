@@ -1,0 +1,55 @@
+namespace db_host
+
+test "B04 lock pins reject a wrong source, path or malformed lock" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let root = temp.join("demo")?
+        std.sys.Fs.create_dir_mode(root, 448)?
+        let commit = std.text.repeat("1", 40)
+        let hash = std.text.repeat("2", 64)
+        let url = "https://github.com/VampiricHQ/hemocortex.git"
+        let source = ".Git { url: \"$url\", rev: \"$commit\", path: \"engine\" }"
+        let dep = "Dep { name: \"hemocortex\", source: $source }"
+        private_text("$root/package.blood", "Package { name: \"demo\", version: \"0.0.1\", deps: [$dep] }")?
+        let dep_pin = "name: \"hemocortex\", url: \"$url\", version: \"0.0.1\", commit: \"$commit\""
+        let fields = "$dep_pin, hash: \"blake3:$hash\", path: \"engine\""
+        let lock = "Lock { deps: [LockedDep { $fields }] }"
+        private_text("$root/package.lock", lock)?
+        assert locked_commit(root, "hemocortex")? == commit
+        for bad in [lock.replace("hemocortex.git", "web.git"), lock.replace("engine", "server"), "Lock { deps: ["] {
+            std.sys.Fs.remove("$root/package.lock")?
+            private_text("$root/package.lock", bad)?
+            assert (try locked_commit(root, "hemocortex")) is .Err(_)
+        }
+    }
+}
+
+test "B04 lock pins bind all three checkouts to one engine, framework and both connector revisions" {
+    provide { std.sys.SystemEnv, std.sys.SystemProcess } {
+        let apps = std.sys.Env.var("DB_HOST_TEST_APPS") ?? ""
+        if apps.is_empty() { std.r#test.skip("set DB_HOST_TEST_APPS to the parent of the three demo checkouts") }
+        let first = "$apps/nightwire"
+        let pins = quick_campaign_pins()
+        pins.candidate_revision = locked_commit(first, "hemocortex")?
+        pins.framework_revision = locked_commit(first, "vamp_live")?
+        let adapter = locked_commit(first, "vamp_hemocortex")?
+        pins.provider_revisions[0].connector_revision = adapter.clone()
+        pins.provider_revisions[1].connector_revision = adapter.clone()
+        for a in pins.app_revisions { check_app_lock("$apps/${a.app}", pins)? }
+        let wrong = std.text.repeat("0", 40)
+        let changed = pins.clone()
+        changed.candidate_revision = wrong.clone()
+        assert (try check_app_lock(first, changed)) is .Err(_)
+        changed = pins.clone()
+        changed.framework_revision = wrong.clone()
+        assert (try check_app_lock(first, changed)) is .Err(_)
+        for i in 0..2 {
+            changed = pins.clone()
+            changed.provider_revisions[i].connector_revision = wrong.clone()
+            assert (try check_app_lock(first, changed)) is .Err(_)
+            changed.provider_revisions[i].connector_revision = std.text.repeat("a", 64)
+            check_app_lock(first, changed)?
+        }
+    }
+}

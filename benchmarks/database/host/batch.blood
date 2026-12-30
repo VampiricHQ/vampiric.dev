@@ -72,6 +72,16 @@ priv fn run_windows(dir: str, apps: str, native: str, count: u64)
         let base = "$dir/raw/${t.sequence}"
         if !(std.sys.Fs.exists("$base.json")?) {
             require(!std.sys.Fs.exists("$base.ticket")?, "interrupted attempt, record the failure before resuming")?
+            // Catch a mismatched later app before spending hours on the
+            // first one. capture checks the current checkout on every ticket.
+            if run.state.receipts.is_empty() {
+                for a in run.state.pins.app_revisions {
+                    if a.app == t.app { continue }
+                    let root = "$apps/${a.app}"
+                    require(revision(root)? == a.revision, "changed ${a.app} checkout")?
+                    check_app_lock(root, run.state.pins)?
+                }
+            }
             let args: Vec<str> = ["--capture-window", dir.clone(), "$apps/${t.app}"]
             if docker_preflight(t.provider) { args.push("$native/${t.provider}/bin") }
             capture(args, run, t)?

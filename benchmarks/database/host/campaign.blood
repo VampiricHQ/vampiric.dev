@@ -163,6 +163,7 @@ priv fn capture(args: [str], run: Campaign, t: database_benchmark.WindowTicket)
     if args.len() == 4 { c.native_bin = args[3].clone() }
     let build = campaign_build(run, t)?
     check_binaries(c, build, run.state.pins)?
+    check_app_lock(c.root, run.state.pins)?
     require(std.json.encode(environment(c.first)?.host) == std.json.encode(run.environment.host), "host changed")?
     require((try std.sys.Fs.lstat("$base.json")) is .Err(_), "existing sample")?
     save_evidence("$base.ticket", ticket_source(t))?
