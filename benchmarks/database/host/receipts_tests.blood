@@ -1,0 +1,157 @@
+namespace db_host
+
+priv fn mock_environment() -> CampaignEnvironment {
+    CampaignEnvironment { started_utc: "2026-12-30T00:00:00Z", first_cpu: 0, swap_bytes: 0,
+        build_flags: "--release --frozen", host: Host { cpu_model: "example", online_cpus: "0-8",
+            core_ids: ["0/12", "0/0", "0/1"], driver_cpu: "8", total_ram: "32 GB",
+            kernel: "Linux", filesystem: "btrfs" } }
+}
+
+// No performance claims here. Exercise the whole resume and export path
+// with 54 explicitly interrupted attempts and no eligible measurements.
+@timeout(ms: 120_000)
+test "B05 failure-only run retains every slot, binds the journal and verifies every raw file again" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("campaign")?
+        for path in [dir.clone(), "$dir/raw", "$dir/preflight"] { std.sys.Fs.create_dir_mode(path, 448)? }
+        let inputs = checked_inputs(true)?
+        let pins = quick_campaign_pins()
+        pins.inputs_sha256 = hash_bytes(inputs)
+        pins.candidate_revision = std.text.repeat("1", 40)
+        pins.framework_revision = std.text.repeat("2", 40)
+        pins.driver_revision = std.text.repeat("3", 40)
+        for i in 0..pins.provider_revisions.len() {
+            pins.provider_revisions[i].database_revision = pins.candidate_revision.clone()
+            pins.provider_revisions[i].connector_revision = pins.framework_revision.clone()
+        }
+        let builds = copy_quick_profiles(dir, pins)?
+        let env = mock_environment()
+        private_text("$dir/draft.json", "${std.json.encode(pins)}\n")?
+        private_text("$dir/environment.json", "${std.json.encode(env)}\n")?
+        private_text("$dir/builds.json", "${std.json.encode(builds)}\n")?
+        let template = std.json.decode<Vec<CampaignBuild>>(seal_pins(dir, true)?)?
+        assert template[3].db_sha256.is_empty() && template[3].version == builds[3].version
+        let source = "${seal_pins(dir, false)?}\n"
+        private_text("$dir/pins.json", source)?
+        let ledger = ""
+        private_text("$dir/journal.jsonl", ledger)?
+        let run = open_campaign(dir)?
+        assert (try verify_receipts(dir, run)) is .Err(_)
+        let file = lock_journal(dir)?
+        defer std.sys.Fs.close_quiet(move file)
+        if (try lock_journal(dir)) is .Ok(other) {
+            std.sys.Fs.close_quiet(move other)
+            fail std.sys.io(.Invalid, "two simultaneous writers")
+        }
+        for n in 1..55 {
+            let t = run.state.next ?? fail std.sys.io(.Invalid, "missing ticket")
+            assert t.sequence == n && t.kind == "pilot" && t.offered == 600
+            if n == 1 {
+                assert (try record_failure(dir, t, "slow")) is .Err(_)
+                private_text("$dir/raw/1.ticket", ticket_source(t))?
+            }
+            record_failure(dir, t, "interrupted")?
+            assert (try record_failure(dir, t, "oom")) is .Err(_)
+            let r = raw_receipt(dir, run, t)?
+            assert r.failure == "interrupted" && r.metrics.is_none()
+            append_receipt(dir, file, run, r)?
+            if n == 1 { assert (try append_receipt(dir, file, run, r)) is .Err(_) }
+            ledger.push("${std.json.encode(r)}\n")
+            run.journal_sha256 = hash_bytes(ledger)
+            run.state = database_benchmark.run_state(source, inputs, ledger)?
+        }
+        assert run.state.finished && run.state.next.is_none()
+        assert exact_text("$dir/journal.jsonl")? == ledger
+        assert (try open_campaign(dir, hash_bytes("$ledger\n"))) is .Err(_)
+        run = open_campaign(dir, hash_bytes(ledger))?
+        assert (try verify_receipts(dir, run)) is .Err(_)
+        private_text("$dir/frozen.json", run.state.schedule)?
+        verify_receipts(dir, run)?
+        let m = std.json.decode<RunManifest>(manifest(run)?)?
+        assert m.failures.len() == 54 && m.sample_digests.len() == 54 && m.pins_sha256 == hash_bytes(source)
+        assert m.case_failures.len() == 54 && !m.gate_failure.is_empty()
+        assert m.schedule_sha256 == hash_bytes(run.state.schedule) && m.journal_sha256 == hash_bytes(ledger)
+        assert m.sample_digests[53].path == "raw/54.json"
+        assert database_benchmark.campaign_summary(run.state)?.contains("\"comparisons\":[]")
+        assert database_benchmark.campaign_csv(run.state)?.lines().len() == 55
+        export_run("$dir/report", run)?
+        assert (try export_run("$dir/report", run)) is .Err(_)
+        assert exact_text("$dir/report/results.json")? == "${database_benchmark.campaign_summary(run.state)?}\n"
+        assert exact_text("$dir/report/summary.csv")? == database_benchmark.campaign_csv(run.state)?
+        assert exact_text("$dir/report/manifest.json")? == "${manifest(run)?}\n"
+        let last = exact_text("$dir/raw/54.json")?
+        std.sys.write_text("$dir/raw/54.json", last.replace("interrupted", "oom"))?
+        assert (try verify_receipts(dir, run)) is .Err(e) && e.path == "changed receipt 54"
+        std.sys.write_text("$dir/raw/54.json", exact_text("$dir/raw/53.json")?)?
+        assert (try verify_receipts(dir, run)) is .Err(_)
+        std.sys.write_text("$dir/raw/54.json", last)?
+        private_text("$dir/raw/unlisted", "extra")?
+        assert (try verify_receipts(dir, run)) is .Err(_)
+        std.sys.write_text("$dir/frozen.json", "${run.state.schedule}\n")?
+        assert (try check_freeze(dir, run.state.schedule)) is .Err(_)
+        assert (try check_freeze(dir, "")) is .Err(_)
+        env.swap_bytes = 1
+        let changed = "${std.json.encode(env)}\n"
+        std.sys.write_text("$dir/environment.json", changed)?
+        assert (try load_environment(dir, hash_bytes(changed))) is .Err(_)
+        assert (try open_campaign(dir)) is .Err(_)
+    }
+}
+
+// Reuse a minute of public data in memory to check binding and replay.
+// This synthetic ticket and its metrics are never written to an archive.
+@timeout(ms: 90_000)
+test "B04 only a matching campaign ticket can bind a minute to the registered app, host and phase" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let text = exact_text(archive_fixture("pinned-readers/repeat.json")?)?
+        let s = std.json.decode<Sample>(text)?
+        let d = s.driver ?? fail std.sys.io(.Invalid, "report")
+        let env = mock_environment()
+        env.host = s.host.clone()
+        env.host.core_ids.push("0/1")
+        let t = database_benchmark.WindowTicket { sequence: 2, pins_sha256: hash_bytes("test"),
+            previous_sha256: hash_bytes("previous"), schedule_sha256: "", profile: "micro", app: "nightwire",
+            provider: "hemocortex-server", round: 1, seed: 1729, position: 0, kind: "pilot", offered: 600 }
+        let build = CampaignBuild { app: t.app.clone(), provider: t.provider.clone(),
+            configuration: database_benchmark.configuration(t.provider, t.app),
+            app_sha256: d.app_sha256.clone(), db_sha256: d.db_sha256.clone(), version: "0.0.1", settings: "" }
+        assert (try check_identity(s, t, build, env, d.host_sha256)) is .Err(_)
+        s.exploratory = false
+        let pin = hash_bytes(ticket_source(t))
+        s.ticket_sha256 = pin.clone()
+        check_identity(s, t, build, env, d.host_sha256)?
+        assert capture_failure(s, build).is_empty()
+        let failed = s.clone()
+        failed.before.max = 1
+        assert capture_failure(failed, build) == "memory-limit"
+        failed.before.oom_kill = 1
+        assert capture_failure(failed, build) == "oom"
+        failed = s.clone()
+        let missed = d.clone()
+        missed.monitor_checks = 0
+        failed.driver = .Some(move missed)
+        assert capture_failure(failed, build) == "missing-evidence"
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let c = assigned(t, env.first_cpu)?
+        let work = database_benchmark.prepare(t.app, "scored", t.round, t.offered, temp.join("fixture.csv")?)?
+        let result = audit_measurement(s, c, work, hash_bytes(text), pin)?
+        assert result.failure.is_empty() && result.history_verified && result.metrics.successes == 600
+        assert !result.exploratory && result.metrics.p95_ns == d.p95_ns
+        assert (try confirm_control(s, c, work)) is .Err(_)
+        let other = t.clone()
+        other.kind = "lower"
+        other.position = 2
+        other.schedule_sha256 = hash_bytes("frozen")
+        assert (try check_identity(s, other, build, env, d.host_sha256)) is .Err(_)
+        assert (try confirm_control(s, c, work, true, hash_bytes(ticket_source(other)))) is .Err(_)
+        assert (try check_identity(s, t, build, env, hash_bytes("different driver"))) is .Err(_)
+        env.host.filesystem = "tmpfs"
+        assert (try check_identity(s, t, build, env, d.host_sha256)) is .Err(_)
+        env.host.filesystem = s.host.filesystem.clone()
+        build.db_sha256 = hash_bytes("different binary")
+        assert (try check_identity(s, t, build, env, d.host_sha256)) is .Err(_)
+    }
+}

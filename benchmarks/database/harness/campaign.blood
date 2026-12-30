@@ -1,0 +1,131 @@
+namespace database_benchmark
+
+// The same offer and seed may occur in a pilot and in a scored round.
+// Bind the phase, position and prior receipt before starting either one.
+@derive(std.Json)
+pub struct WindowTicket {
+    pub sequence: u64, pub pins_sha256: str, pub previous_sha256: str,
+    pub schedule_sha256: str, pub app: str, pub profile: str, pub provider: str,
+    pub round: u64, pub seed: u64, pub position: u64, pub kind: str, pub offered: u64,
+}
+
+@derive(std.Json)
+pub struct WindowReceipt {
+    pub ticket: WindowTicket, pub evidence_sha256: str,
+    pub failure: str = "", pub metrics: Option<WindowStats> = .None,
+}
+
+pub struct RunState {
+    pub pins: RunPins, pub receipts: Vec<WindowReceipt>,
+    pub next: Option<WindowTicket> = .None,
+    pub schedule: str = "",
+    pub pilot_count: u64 = 0,
+    pub finished: bool = false,
+}
+
+pub fn campaign_pins(source: str, inputs: str) -> RunPins fails { std.sys.IoError } {
+    let pins = std.json.decode<RunPins>(source) ?? fail std.sys.io(.Invalid, "invalid pins")
+    if !valid_pins(pins, inputs) { fail std.sys.io(.Invalid, "inconsistent campaign pins") }
+    move pins
+}
+
+priv fn pilot_ticket(row: PilotRecord, n: u64, previous: str) -> WindowTicket {
+    WindowTicket { sequence: n, pins_sha256: row.pins_sha256.clone(), previous_sha256: previous.clone(),
+        schedule_sha256: "", app: row.app.clone(), profile: row.profile.clone(), provider: row.provider.clone(),
+        round: 1, seed: SEED, position: 0, kind: "pilot", offered: row.offered }
+}
+
+priv fn round_ticket(row: ScheduledTrial, n: u64, previous: str, pins: str, frozen: str) -> WindowTicket {
+    WindowTicket { sequence: n, pins_sha256: pins.clone(), previous_sha256: previous.clone(),
+        schedule_sha256: frozen.clone(), app: row.app.clone(), profile: row.profile.clone(), provider: row.provider.clone(),
+        round: row.round, seed: row.seed, position: row.position, kind: row.kind.clone(), offered: row.offered }
+}
+
+// Budget, durability and reconciliation come from the host evidence
+// checker. A missing, failed or unverified attempt cannot supply a bound.
+pub fn failure_code(code: str) -> bool {
+    match code {
+        "unsupported" | "oom" | "memory-limit" | "missing-process" | "correctness" |
+        "generator-overload" | "interrupted" | "missing-evidence" | "durability" |
+        "budget" | "invalid-trial" => true,
+        _ => false,
+    }
+}
+
+priv fn window_trial(row: WindowReceipt) -> Option<Trial> fails { std.sys.IoError } {
+    if !row.failure.is_empty() {
+        if !failure_code(row.failure) { fail std.sys.io(.Invalid, "unknown window failure") }
+        return .None
+    }
+    let m = row.metrics ?? fail std.sys.io(.Invalid, "missing raw window metrics")
+    if m.offered != row.ticket.offered || m.offered == 0 || m.offered > MAX_OFFER ||
+       m.successes > m.offered || m.errors != m.offered - m.successes || m.timeouts > m.errors ||
+       m.retries > m.offered || m.p50_ns == 0 || m.p50_ns > m.p95_ns || m.p95_ns > m.p99_ns ||
+       m.cpu_us == 0 || m.peak_bytes == 0 || m.disk_live_bytes == 0 || m.disk_final_bytes == 0 ||
+       m.disk_allocated_bytes == 0 || m.missing_timings != 0 || m.actions.is_empty() {
+        fail std.sys.io(.Invalid, "window metrics disagree with ticket")
+    }
+    .Some(Trial { offered: m.offered, successes: m.successes, p95_ns: m.p95_ns, peak_bytes: m.peak_bytes,
+                  max_lag_ns: m.max_lag_ns, budget_enforced: true, durable: true, reconciled: true })
+}
+
+priv fn window_pilot(row: WindowReceipt) -> PilotRecord fails { std.sys.IoError } {
+    let t = row.ticket
+    PilotRecord { pins_sha256: t.pins_sha256.clone(), app: t.app.clone(), profile: t.profile.clone(),
+        provider: t.provider.clone(), offered: t.offered, evidence_sha256: row.evidence_sha256.clone(),
+        trial: window_trial(row)?, failure: row.failure.clone() }
+}
+
+// Reconstruct requests from the pinned inputs and the ordered journal.
+// Receipts alone can schedule work, never produce a published comparison.
+// For the latter the host must replay each file and match every receipt.
+pub fn run_state(source: str, inputs: str, ledger: str) -> RunState fails { std.sys.IoError } {
+    let pins = campaign_pins(source, inputs)?
+    let key = digest(source)
+    let result = RunState { pins, receipts: [] }
+    if !ledger.is_empty() && !ledger.ends_with("\n") { fail std.sys.io(.Invalid, "partial receipt") }
+    let previous = key.clone()
+    let seen = Set.new<str>()
+    let pilot_lines = ""
+    let pilots = Vec.new<PilotRecord>()
+    for line in ledger.lines() {
+        let r = std.json.decode<WindowReceipt>(line) ?? fail std.sys.io(.Invalid, "invalid receipt")
+        let n = result.receipts.len() + 1
+        if std.json.encode(r) != line || r.ticket.sequence != n || r.ticket.pins_sha256 != key ||
+           r.ticket.previous_sha256 != previous || !sha256_id(r.evidence_sha256) || !seen.insert(r.evidence_sha256.clone()) {
+            fail std.sys.io(.Invalid, "misplaced or duplicate receipt $n")
+        }
+        if r.ticket.kind == "pilot" {
+            let p = window_pilot(r)?
+            if n != pilots.len() + 1 || std.json.encode(r.ticket) != std.json.encode(pilot_ticket(p, n, previous)) {
+                fail std.sys.io(.Invalid, "misplaced pilot $n")
+            }
+            pilot_lines.push("${std.json.encode(p)}\n")
+            pilots.push(move p)
+        }
+        previous = digest("$line\n")
+        result.receipts.push(move r)
+    }
+    result.pilot_count = pilots.len()
+    let book = replay_pilots(key, pilots)?
+    if book.next is .Some(next) {
+        if result.receipts.len() != pilots.len() { fail std.sys.io(.Invalid, "round before pilot freeze") }
+        result.next = .Some(pilot_ticket(next, pilots.len() + 1, previous))
+        return move result
+    }
+    let schedule = freeze_schedule(result.pins.clone(), key, pilot_lines, pilots, move book)?
+    result.schedule = "${std.json.encode(schedule)}\n"
+    let frozen = digest(result.schedule)
+    let done = result.receipts.len() - pilots.len()
+    if done > schedule.trials.len() { fail std.sys.io(.Invalid, "extra trial") }
+    for i in 0..done {
+        let r = result.receipts[pilots.len() + i]
+        let expected = round_ticket(schedule.trials[i], pilots.len() + i + 1, r.ticket.previous_sha256, key, frozen)
+        if std.json.encode(expected) != std.json.encode(r.ticket) { fail std.sys.io(.Invalid, "wrong trial order") }
+        let _ = window_trial(r)?
+    }
+    if done < schedule.trials.len() {
+        result.next = .Some(round_ticket(schedule.trials[done], result.receipts.len() + 1, previous, key, frozen))
+    } else { result.finished = true }
+    move result
+}

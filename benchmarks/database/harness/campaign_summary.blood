@@ -1,0 +1,201 @@
+namespace database_benchmark
+
+// Keep every observation in journal order, including pilots and partial
+// metrics from failed attempts. A valid overload is required at the upper
+// bound. An invalid measurement cannot establish either bound.
+@derive(std.Json)
+priv struct CampaignWindow {
+    receipt: WindowReceipt,
+    workload: str,
+    gate_failure: str,
+    successes_per_second: Option<ExactValue> = .None,
+    cpu_ns_per_success: Option<ExactValue> = .None,
+}
+
+@derive(std.Json)
+priv struct CampaignCell {
+    cell: Cell, gate_failure: str, ranges: Option<WindowRanges>,
+}
+
+@derive(std.Json)
+priv struct CampaignResult {
+    run_id: str, protocol_sha256: str, schedule_sha256: str, dataset: str,
+    window_ns: u64, pilot_count: u64, finished: bool, gate_failure: str,
+    cases: Vec<CampaignCell>, comparisons: Vec<Comparison>, windows: Vec<CampaignWindow>,
+}
+
+priv fn ticket_in_cell(ticket: WindowTicket, cell: Cell) -> bool {
+    ticket.app == cell.app && ticket.profile == cell.profile && ticket.provider == cell.provider
+}
+
+priv fn campaign_window(row: WindowReceipt, cells: [Cell]) -> CampaignWindow fails { std.sys.IoError } {
+    let t = row.ticket
+    let checked = window_trial(row)?
+    for cell in cells {
+        if !ticket_in_cell(t, cell) { continue }
+        let result = CampaignWindow { receipt: row.clone(), workload: "invalid", gate_failure: row.failure.clone() }
+        let trial = checked ?? return move result
+        if !valid_trial(trial, cell, t.seed) {
+            result.gate_failure = if trial.peak_bytes > cell.memory_bytes { "memory-limit" }
+                else if trial.max_lag_ns > MAX_LAG_NS { "generator-overload" }
+                else { "invalid-trial" }
+            return move result
+        }
+        let ok = passes(trial)
+        result.workload = if ok { "pass" } else { "overload" }
+        match t.kind {
+            "pilot" => {},
+            "common" | "lower" => {
+                if !ok { result.gate_failure = "${t.kind}-overload" }
+            },
+            "upper" => {
+                if ok { result.gate_failure = "upper-passed" }
+            },
+            _ => fail std.sys.io(.Invalid, "unknown window kind"),
+        }
+        let m = row.metrics ?? fail std.sys.io(.Invalid, "missing window metrics")
+        result.successes_per_second = .Some(exact_rate(m.successes, WINDOW_NS / 1_000_000_000))
+        if m.successes > 0 {
+            if m.cpu_us > std.u64.MAX / 1000 { fail std.sys.io(.Invalid, "window CPU time overflow") }
+            result.cpu_ns_per_success = .Some(exact_rate(m.cpu_us * 1000, m.successes))
+        }
+        return move result
+    }
+    fail std.sys.io(.Invalid, "unknown campaign cell")
+}
+
+// The verified schedule fixes the order within each cell, even when
+// other providers are absent. Never include a pilot in a measured round.
+priv fn measured_case(cell: Cell, provider: u64, failure: str, windows: [CampaignWindow])
+    -> (Case, Option<WindowRanges>) fails { std.sys.IoError } {
+    let item = Case { cell: cell.clone(), failure: failure.clone(), rounds: [] }
+    let indices = Vec.new<u64>()
+    for i in 0..windows.len() {
+        let w = windows[i]
+        if !ticket_in_cell(w.receipt.ticket, cell) { continue }
+        if item.failure.is_empty() && !w.gate_failure.is_empty() { item.failure = w.gate_failure.clone() }
+        if w.receipt.ticket.kind != "pilot" { indices.push(i) }
+    }
+    if item.failure.is_empty() && indices.len() != 3 * ROUNDS { item.failure = "missing or extra trial" }
+    if !item.failure.is_empty() { return (move item, .None) }
+    let common = Vec.new<WindowStats>()
+    let lower = Vec.new<WindowStats>()
+    for i in 0..ROUNDS {
+        let c = windows[indices[3 * i]].receipt
+        let l = windows[indices[3 * i + 1]].receipt
+        let u = windows[indices[3 * i + 2]].receipt
+        if c.ticket.kind != "common" || l.ticket.kind != "lower" || u.ticket.kind != "upper" ||
+           l.ticket.round != c.ticket.round || u.ticket.round != c.ticket.round ||
+           l.ticket.position != c.ticket.position || u.ticket.position != c.ticket.position ||
+           l.ticket.seed != c.ticket.seed || u.ticket.seed != c.ticket.seed {
+            fail std.sys.io(.Invalid, "misaligned campaign windows")
+        }
+        item.rounds.push(Round {
+            round: c.ticket.round, position: c.ticket.position, seed: c.ticket.seed,
+            common: window_trial(c)? ?? fail std.sys.io(.Invalid, "missing common trial"),
+            lower: window_trial(l)? ?? fail std.sys.io(.Invalid, "missing lower trial"),
+            upper: window_trial(u)? ?? fail std.sys.io(.Invalid, "missing upper trial"),
+        })
+        let cm = c.metrics ?? fail std.sys.io(.Invalid, "missing common observations")
+        let lm = l.metrics ?? fail std.sys.io(.Invalid, "missing lower observations")
+        common.push(cm.clone())
+        lower.push(lm.clone())
+    }
+    item.failure = case_error(item, provider)
+    if !item.failure.is_empty() {
+        item.rounds.clear()
+        return (move item, .None)
+    }
+    (move item, .Some(aggregate_windows(common, lower)?))
+}
+
+// Called after the host replays raw evidence and matches the complete
+// receipt prefix. Completion of a ledger alone never authorizes a score.
+priv fn campaign_result(state: RunState) -> CampaignResult fails { std.sys.IoError } {
+    let cells = matrix()
+    let result = CampaignResult {
+        run_id: state.pins.run_id.clone(), protocol_sha256: state.pins.protocol_sha256.clone(),
+        schedule_sha256: "", dataset: "scored", window_ns: WINDOW_NS, pilot_count: state.pilot_count,
+        finished: state.finished, gate_failure: "", cases: [], comparisons: [], windows: [],
+    }
+    let offers = Vec.new<Offers>()
+    if !state.schedule.is_empty() {
+        let schedule = std.json.decode<FrozenSchedule>(state.schedule) ?? fail std.sys.io(.Invalid, "invalid schedule")
+        if schedule.cases.len() != cells.len() || schedule.pilot_count != state.pilot_count {
+            fail std.sys.io(.Invalid, "invalid frozen matrix")
+        }
+        result.schedule_sha256 = digest(state.schedule)
+        offers = move schedule.cases
+    }
+    for r in state.receipts { result.windows.push(campaign_window(r, cells)?) }
+    let evidence = Evidence { protocol_sha256: result.protocol_sha256.clone(), dataset: result.dataset.clone(), cases: [] }
+    let width = providers().len()
+    for i in 0..cells.len() {
+        let failure = if offers.is_empty() { "" } else { offers[i].failure.clone() }
+        let (item, ranges) = measured_case(cells[i], i % width, failure, result.windows)?
+        result.cases.push(.{ cell: cells[i].clone(), gate_failure: item.failure.clone(), ranges })
+        evidence.cases.push(move item)
+    }
+    result.gate_failure = if !state.finished || offers.is_empty() { "campaign incomplete" }
+                          else { evidence_error(evidence) }
+    if result.gate_failure.is_empty() { result.comparisons = comparisons(evidence.cases) }
+    move result
+}
+
+pub fn campaign_summary(state: RunState) -> str fails { std.sys.IoError } {
+    std.json.encode(campaign_result(state)?)
+}
+
+@derive(std.Json)
+pub struct CampaignIssue {
+    pub app: str, pub profile: str, pub provider: str, pub reason: str,
+}
+
+// A valid sample can still invalidate its case, e.g. an upper load
+// passes in a measured round. Preserve these outcomes in the manifest.
+pub fn campaign_issues(state: RunState) -> (str, Vec<CampaignIssue>) fails { std.sys.IoError } {
+    let result = campaign_result(state)?
+    let issues = Vec.new<CampaignIssue>()
+    for c in result.cases {
+        if !c.gate_failure.is_empty() {
+            issues.push(.{ app: c.cell.app.clone(), profile: c.cell.profile.clone(),
+                provider: c.cell.provider.clone(), reason: c.gate_failure.clone() })
+        }
+    }
+    (move result.gate_failure, move issues)
+}
+
+// The exact mixed fractions are in the JSON. Round CSV rates to nine
+// decimal places for plotting. The original integer columns remain exact.
+priv fn csv_rate(value: Option<ExactValue>) -> str {
+    let r = value ?? return ""
+    let digits = (r.numerator * 1_000_000_000 + r.denominator / 2) / r.denominator
+    let text = "${r.whole + digits / 1_000_000_000}."
+    std.text.push_u64_pad_start(mut text, digits % 1_000_000_000, 9, std.text.Char('0'))
+    move text
+}
+
+// All text fields are fixed protocol labels or verified hash strings.
+// Each receipt gets one row. Absent metrics and undefined costs are blank.
+pub fn campaign_csv(state: RunState) -> str fails { std.sys.IoError } {
+    let cells = matrix()
+    let out = "sequence,app,profile,provider,round,seed,position,kind,offered,workload,gate_failure,"
+    out.push("successes,errors,timeouts,retries,p50_ns,p95_ns,p99_ns,max_lag_ns,cpu_us,peak_bytes,")
+    out.push("disk_live_bytes,disk_final_bytes,disk_allocated_bytes,db_calls,db_ns,missing_timings,")
+    out.push("successes_per_second,cpu_ns_per_success,evidence_sha256\n")
+    for row in state.receipts {
+        let t = row.ticket
+        let w = campaign_window(row, cells)?
+        out.push("${t.sequence},${t.app},${t.profile},${t.provider},${t.round},${t.seed},${t.position},")
+        out.push("${t.kind},${t.offered},${w.workload},${w.gate_failure},")
+        if row.metrics is .Some(m) {
+            out.push("${m.successes},${m.errors},${m.timeouts},${m.retries},${m.p50_ns},${m.p95_ns},${m.p99_ns},")
+            out.push("${m.max_lag_ns},${m.cpu_us},${m.peak_bytes},${m.disk_live_bytes},${m.disk_final_bytes},")
+            out.push("${m.disk_allocated_bytes},${m.db_calls},${m.db_ns},${m.missing_timings},")
+        } else {
+            for _ in 0..16 { out.push(",") }
+        }
+        out.push("${csv_rate(w.successes_per_second)},${csv_rate(w.cpu_ns_per_success)},${row.evidence_sha256}\n")
+    }
+    move out
+}

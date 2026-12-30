@@ -12,7 +12,7 @@ priv fn usage() -> u8 needs { std.sys.Stdio } {
     return 2
 }
 
-priv fn input_digests() -> str {
+pub fn input_digests() -> str {
     let cells = digest("${std.json.encode(matrix())}\n")
     let output = "$PROTOCOL_SHA256  protocol.json\n$cells  matrix.json\n"
     for size in ["quick", "scored"] {

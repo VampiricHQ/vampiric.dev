@@ -64,10 +64,12 @@ priv fn overlapping_writes(a: Observation, b: Observation, tracked: bool) -> boo
         a.post_started_ns < b.post_finished_ns && b.post_started_ns < a.post_finished_ns
 }
 
-priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: u64, move rows: Vec<Observation>) -> Report
-    fails { std.sys.IoError } {
+priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: u64,
+                    move rows: Vec<Observation>, campaign: bool = false) -> Report fails { std.sys.IoError } {
     let n = c.offered
     require(n > 0 && rows.len() == n && n == work.actions.len(), "missing actions")?
+    require(!campaign || (c.size == "scored" && !c.exercise && span == 60_000_000_000),
+            "expected one measured campaign minute")?
     let tracked = false
     for row in rows {
         require(row.finished_ns > row.dispatched_ns, "nonpositive request duration")?
@@ -106,9 +108,14 @@ priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: 
             }
             if action.kind == "decision" && row.matched == other.matched { out.valid = false }
         }
+        // A verified HTTP response can still miss its deadline. Preserve
+        // that evidence for replay, but charge the error and timeout once.
+        // Historical controls rejected every error and keep that behavior.
         let ok = row.successful && !timeout && row.status == 200
+        let late = campaign && timeout && completed_read(row, action.method == "POST")
         if ok { out.successes += 1 } else { out.errors += 1 }
-        rows[i].successful = ok
+        if !ok && !late { out.valid = false }
+        rows[i].successful = ok || late
     }
     times.sort()
     out.p50_ns = times[(n * 50 - 1) / 100]
@@ -118,7 +125,7 @@ priv fn live_report(c: Config, work: database_benchmark.Plan, span: u64, polls: 
     // A failed monitor returns zero. Preserve completed actions and mark
     // the report ineligible even when every HTTP request succeeded.
     if polls < span / 200_000_000 { out.valid = false }
-    if out.generator_overloaded || out.missing_timings > 0 || out.errors > 0 { out.valid = false }
+    if out.generator_overloaded || out.missing_timings > 0 { out.valid = false }
     out.observations = move rows
     move out
 }

@@ -1,0 +1,140 @@
+namespace db_host
+
+// The public B03 archive is a fixture for verification only. No timed
+// binaries or measurement claims are associated with these test pins.
+priv fn quick_campaign_pins() -> database_benchmark.RunPins {
+    let pins = database_benchmark.RunPins {
+        run_id: "fixture", protocol_sha256: database_benchmark.PROTOCOL_SHA256,
+        inputs_sha256: "", toolchain: "Blood 0.0.24", candidate_revision: "",
+        framework_revision: "", driver_revision: "", environment_sha256: "",
+        driver_sha256: "9683b4f2dfe5cf6ce707a5ab42952b3eaa0482a49fa6894dd3c3b35ca59c1897",
+        preflight_sha256: "1a1a85347f8857a99146e4b546a3c8054a93db18932d09c211d92e30a917346d",
+        app_revisions: [
+            .{ app: "nightwire", revision: "8550a6d7558ded30cb0a2a1783c7098f2150d924" },
+            .{ app: "coven", revision: "b0590ea6008681783c612fbabb21754d7782eb8b" },
+            .{ app: "fangmates", revision: "bfac810d4562e8ac644e438947260aa62c7d14d4" },
+        ],
+        provider_revisions: [],
+    }
+    for provider in database_benchmark.preflight_providers() {
+        pins.provider_revisions.push(.{ provider: provider.clone() })
+    }
+    move pins
+}
+
+@timeout(ms: 90_000)
+test "B04 requires all 18 preflights, pinned driver and sources and one image and version per external provider" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let scan = scan_profiles("../profiles/quick")?
+        let pins = quick_campaign_pins()
+        let rows = checked_builds(scan, pins)?
+        assert rows.len() == 18 && rows[0].app == "nightwire" && rows[17].provider == "mongodb"
+        assert rows[0].app_sha256 == "2475708c7ebbdebe410f7a54f5e2e38de6cb2a77a8cee68c32f66698a4aa6b05"
+        assert rows[1].db_sha256 == "5cd345077cecf9011129e6774ec23d945bf4ed951c333cc793189230e95e3fb2"
+        assert rows[0].db_sha256.is_empty() && rows[2].db_sha256.is_empty() && rows[3].db_sha256.is_empty()
+        let wrong = pins.clone()
+        wrong.driver_sha256 = std.text.repeat("0", 64)
+        assert (try checked_builds(scan, wrong)) is .Err(_)
+        wrong = pins.clone()
+        wrong.app_revisions[2].revision = std.text.repeat("0", 40)
+        assert (try checked_builds(scan, wrong)) is .Err(_)
+        wrong = pins.clone()
+        wrong.preflight_sha256 = std.text.repeat("0", 64)
+        assert (try checked_builds(scan, wrong)) is .Err(_)
+        let original = (scan.verified[10].result ?? fail std.sys.io(.Invalid, "Coven MySQL")).clone()
+        let mixed = original.clone()
+        mixed.backend.version = "8.4.99"
+        scan.verified[10].result = .Some(move mixed)
+        assert (try checked_builds(scan, pins)) is .Err(_)
+        mixed = original.clone()
+        mixed.backend.image = "sha256:${std.text.repeat("0", 64)}"
+        scan.verified[10].result = .Some(move mixed)
+        assert (try checked_builds(scan, pins)) is .Err(_)
+        scan.verified[10].result = .Some(move original)
+        scan.verified.truncate(17)
+        assert (try checked_builds(scan, pins)) is .Err(_)
+    }
+}
+
+@timeout(ms: 90_000)
+test "B04 links app and provider hashes to the checked executable matrix and exact build bytes" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("campaign")?
+        std.sys.Fs.create_dir_mode(dir, 448)?
+        std.sys.Fs.create_dir_mode("$dir/preflight", 448)?
+        let pins = quick_campaign_pins()
+        let rows = copy_quick_profiles(dir, pins)?
+        pin_builds(mut pins, rows)?
+        verify_builds(pins, rows)?
+        let first = rows.clone()
+        first.truncate(6)
+        assert pins.app_revisions[0].builds_sha256 == std.enc.hex_32(std.crypto.sha256("${std.json.encode(first)}\n"))
+        for i in [0u64, 2u64, 4u64] {
+            let linked = i != 4
+            let column = Vec.new<str>()
+            for j in [i, i + 6, i + 12] {
+                column.push(if linked { rows[j].app_sha256.clone() } else { rows[j].db_sha256.clone() })
+            }
+            assert pins.provider_revisions[i].artifact_sha256 ==
+                std.enc.hex_32(std.crypto.sha256("${std.json.encode(column)}\n"))
+        }
+        let wrong = pins.clone()
+        wrong.provider_revisions[3].artifact_sha256 = std.text.repeat("0", 64)
+        assert (try verify_builds(wrong, rows)) is .Err(_)
+        let changed = rows.clone()
+        changed.swap(2, 3)
+        assert (try verify_builds(pins, changed)) is .Err(_)
+        changed = rows.clone()
+        changed[2].db_sha256 = rows[2].app_sha256.clone()
+        assert (try pin_builds(mut wrong, changed)) is .Err(_)
+        changed = rows.clone()
+        changed[3].db_sha256 = std.text.repeat("a", 64)
+        assert (try verify_builds(pins, changed)) is .Err(_)
+        let file = "$dir/builds.json"
+        let canonical = std.json.encode(rows)
+        std.sys.write_text(file, canonical)?
+        assert (try campaign_builds(dir, pins)) is .Err(_)
+        std.sys.write_text(file, "$canonical\n")?
+        assert std.json.encode(campaign_builds(dir, pins)?) == canonical
+        for index in [0u64, 1u64] {
+            changed = rows.clone()
+            if index == 0 { changed[0].app_sha256 = std.text.repeat("b", 64) }
+            else { changed[1].db_sha256 = std.text.repeat("c", 64) }
+            pin_builds(mut wrong, changed)?
+            std.sys.write_text(file, "${std.json.encode(changed)}\n")?
+            assert (try campaign_builds(dir, wrong)) is .Err(e) && e.path == "campaign executable differs from preflight"
+        }
+        std.sys.write_text(file, "$canonical\n")?
+        std.sys.write_text("$dir/preflight/500c6f3c91323e615ab6bdfa4f4d7120a67ab87a7c70412da9f8c3a44ff1b9bc.jsonl", "{}\n")?
+        assert (try campaign_builds(dir, pins)) is .Err(_)
+    }
+}
+
+priv fn copy_quick_profiles(dir: str, original: database_benchmark.RunPins) -> Vec<CampaignBuild>
+    needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError } {
+    let pins = original.clone()
+    let rows = preflight_builds("../profiles/quick", pins)?
+    assert (try pin_builds(mut pins, rows)) is .Err(_)
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let name = "${row.app}-${row.provider}.json"
+        let bytes = std.sys.Fs.read_text("../profiles/quick/$name") ?? fail std.sys.io(.Invalid, name)
+        private_text("$dir/preflight/$name", bytes)?
+        if docker_preflight(row.provider) {
+            rows[i].db_sha256 = std.enc.hex_32(std.crypto.sha256("test native ${row.provider}"))
+        }
+    }
+    let snapshots = [
+        "500c6f3c91323e615ab6bdfa4f4d7120a67ab87a7c70412da9f8c3a44ff1b9bc",
+        "83baf54327110ed0825174254b198aaea3fb841c37c7e7ced986ba616b0b5925",
+        "a7284a436f512d67b7d33b55d31c40d4f44a4813344ab24514a5d9f77f520be2",
+    ]
+    for hash in snapshots {
+        let path = "$hash.jsonl"
+        let bytes = std.sys.Fs.read_text("../profiles/quick/$path") ?? fail std.sys.io(.Invalid, path)
+        private_text("$dir/preflight/$path", bytes)?
+    }
+    move rows
+}

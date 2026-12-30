@@ -131,11 +131,18 @@ priv fn collect_profiles(args: Vec<str>) -> u8
     if failures == 0 { 0 } else { 1 }
 }
 
-priv fn inspect_profiles(dir: str, pinned: str) -> u8
-    needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+priv struct ProfileScan {
+    fingerprint: str, failures: Vec<str>, verified: Vec<Attempt>,
+}
+
+// Campaign admission and the standalone verifier must inspect the very same
+// bytes, including each independently reconciled recovery snapshot.
+priv fn scan_profiles(dir: str) -> ProfileScan
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
     let temp = std.r#test.TempDir.new()?
     defer temp.close_quiet()
-    let failures = 0u64
+    let failures = Vec.new<str>()
+    let verified = Vec.new<Attempt>()
     let sha = std.crypto.Sha256.new()
     let host = ""
     for app in database_benchmark.preflight_apps() {
@@ -150,8 +157,7 @@ priv fn inspect_profiles(dir: str, pinned: str) -> u8
             let row = std.json.decode<Attempt>(bytes) ?? fail std.sys.io(.Invalid, name)
             require(row.app == app && row.provider == provider, "incorrect case identity")?
             if !row.error.is_empty() {
-                failures += 1
-                std.sys.Stdio.eprintln("$name failed: ${row.error}")
+                failures.push("$name failed: ${row.error}")
                 continue
             }
             require(hex_value(row.revision, 40) && (source.is_empty() || row.revision == source), "changed app revision")?
@@ -174,9 +180,18 @@ priv fn inspect_profiles(dir: str, pinned: str) -> u8
             require(independent.reason.is_empty(), "$name ${independent.reason}")?
             require(normalized == snapshot &&
                     std.json.encode(independent) == std.json.encode(e.records), "record mismatch in $name")?
+            verified.push(move row)
         }
     }
-    let fingerprint = std.enc.hex_str(sha.finish())
+    ProfileScan { fingerprint: std.enc.hex_str(sha.finish()), failures: move failures, verified: move verified }
+}
+
+priv fn inspect_profiles(dir: str, pinned: str) -> u8
+    needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let scan = scan_profiles(dir)?
+    for reason in scan.failures { std.sys.Stdio.eprintln(reason) }
+    let failures = scan.failures.len()
+    let fingerprint = scan.fingerprint
     std.sys.Stdio.write_out("$fingerprint  18 cases, $failures failed\n")?
     require(pinned.is_empty() || fingerprint == pinned, "changed trial archive")?
     if failures == 0 { 0 } else { 1 }

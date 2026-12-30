@@ -1,0 +1,165 @@
+namespace db_host
+
+// Collect host identity once with the widest affinity. Smaller budgets
+// use the same driver and the first target core from this list.
+@derive(std.Json)
+priv struct CampaignEnvironment {
+    started_utc: str, build_flags: str, first_cpu: u64, swap_bytes: u64, host: Host,
+}
+
+priv fn environment(first: u64) -> CampaignEnvironment
+    needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let parent = std.path.parent(temp.join("trial")?) ?? fail std.sys.io(.Invalid, "trial storage")
+    let host = metadata(first, budget("standard-vps", first)?, parent)?
+    let utc = tool("/usr/bin/date", ["--utc", "+%Y-%m-%dT%H:%M:%SZ"])?
+    CampaignEnvironment { started_utc: utc, build_flags: "--release --frozen", first_cpu: first, swap_bytes: 0, host }
+}
+
+priv fn exact_text(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.read_text(path) ?? fail std.sys.io(.Invalid, "missing or invalid UTF-8 file $path")
+}
+
+priv fn load_environment(dir: str, sha: str) -> CampaignEnvironment
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let source = exact_text("$dir/environment.json")?
+    let env = std.json.decode<CampaignEnvironment>(source) ?? fail std.sys.io(.Invalid, "environment")
+    let host = env.host
+    let _ = budget("standard-vps", env.first_cpu)?
+    let driver = number(host.driver_cpu)?
+    require(hash_bytes(source) == sha && source == "${std.json.encode(env)}\n" &&
+            env.started_utc.len() == 20 && env.started_utc.ends_with("Z") &&
+            !env.build_flags.is_empty() && env.swap_bytes == 0 &&
+            !host.total_ram.is_empty() && !host.cpu_model.is_empty() && !host.online_cpus.is_empty() &&
+            !host.kernel.is_empty() && !host.filesystem.is_empty() &&
+            driver != env.first_cpu && driver != env.first_cpu + 1 && host.core_ids.len() == 3 &&
+            host.core_ids[0] != host.core_ids[1] && host.core_ids[0] != host.core_ids[2] &&
+            host.core_ids[1] != host.core_ids[2], "unverified environment")?
+    move env
+}
+
+priv fn checked_inputs(regenerate: bool) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let inputs = exact_text("../inputs.sha256")?
+    require(hash_bytes(exact_text("../protocol.json")?) == database_benchmark.PROTOCOL_SHA256 &&
+            (!regenerate || inputs == database_benchmark.input_digests()), "changed protocol or inputs")?
+    move inputs
+}
+
+priv fn seal_pins(dir: str, template: bool) -> str needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let pins = std.json.decode<database_benchmark.RunPins>(exact_text("$dir/draft.json")?) ??
+        fail std.sys.io(.Invalid, "draft.json")
+    if template { return std.json.encode(preflight_builds("$dir/preflight", pins)?) }
+    let builds = std.json.decode<Vec<CampaignBuild>>(exact_text("$dir/builds.json")?) ??
+        fail std.sys.io(.Invalid, "builds.json")
+    pin_builds(mut pins, builds)?
+    pins.environment_sha256 = hash_bytes(exact_text("$dir/environment.json")?)
+    let _ = load_environment(dir, pins.environment_sha256)?
+    let _ = campaign_builds(dir, pins)?
+    let source = std.json.encode(pins)
+    let _ = database_benchmark.campaign_pins(source, checked_inputs(true)?)?
+    source
+}
+
+priv struct Campaign {
+    state: database_benchmark.RunState, environment: CampaignEnvironment, builds: Vec<CampaignBuild>,
+    journal_sha256: str,
+}
+
+priv fn open_campaign(dir: str, final_hash: str = "") -> Campaign
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let source = exact_text("$dir/pins.json")?
+    let ledger = exact_text("$dir/journal.jsonl")?
+    let journal_sha256 = hash_bytes(ledger)
+    require(final_hash.is_empty() || final_hash == journal_sha256, "changed journal")?
+    let state = database_benchmark.run_state(source, checked_inputs(!final_hash.is_empty())?, ledger)?
+    require(source == "${std.json.encode(state.pins)}\n", "noncanonical pins")?
+    let env = load_environment(dir, state.pins.environment_sha256)?
+    let builds = campaign_builds(dir, state.pins)?
+    Campaign { state, environment: env, builds, journal_sha256 }
+}
+
+priv fn check_freeze(dir: str, schedule: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if schedule.is_empty() {
+        require((try std.sys.Fs.lstat("$dir/frozen.json")) is .Err(_), "premature freeze")?
+    } else {
+        require(exact_text("$dir/frozen.json")? == schedule, "changed or missing frozen schedule")?
+    }
+}
+
+priv fn assigned(t: database_benchmark.WindowTicket, first: u64) -> Config fails { std.sys.IoError } {
+    Config { app: t.app.clone(), root: "", dir: "", unit: "", mode: window_mode(t.provider)?,
+        first, profile: t.profile.clone(), size: "scored", round: t.round, offered: t.offered }
+}
+
+priv fn campaign_build(run: Campaign, t: database_benchmark.WindowTicket) -> CampaignBuild fails { std.sys.IoError } {
+    for b in run.builds {
+        if t.app == b.app && t.provider == b.provider { return b.clone() }
+    }
+    fail std.sys.io(.Invalid, "unregistered executable")
+}
+
+priv fn expected_host(env: CampaignEnvironment, profile: str) -> Host fails { std.sys.IoError } {
+    let host = env.host.clone()
+    host.core_ids.truncate(budget(profile, env.first_cpu)?.cores + 1)
+    move host
+}
+
+priv fn check_binaries(c: Config, build: CampaignBuild, pins: database_benchmark.RunPins)
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    check_config(c)?
+    require(executable_digest(std.sys.Process.pid().to_u64())? == pins.driver_sha256 &&
+            binary_digest("${c.root}/tmp/${trial_executable(c)}")? == build.app_sha256, "changed driver or app")?
+    let server = match c.mode {
+        "server" => "${c.root}/tmp/demo_db",
+        "postgres" => "${c.native_bin}/postgres",
+        "mysql" => "${c.native_bin}/mysqld",
+        "mongodb" => "${c.native_bin}/mongod",
+        _ => "",
+    }
+    if !server.is_empty() { require(binary_digest(server)? == build.db_sha256, "changed database")? }
+    let git = revision(c.root)?
+    for a in pins.app_revisions {
+        if a.app == c.app {
+            require(a.revision == git, "changed app checkout")?
+            return
+        }
+    }
+    fail std.sys.io(.Invalid, "missing app revision")
+}
+
+@derive(std.Json)
+priv struct Captured {
+    ticket: database_benchmark.WindowTicket,
+    sample: Option<Sample> = .None,
+    failure: str = "",
+}
+
+priv fn ticket_source(t: database_benchmark.WindowTicket) -> str { "${std.json.encode(t)}\n" }
+
+// Reserve the slot before starting the isolated workload. A crash leaves
+// the .ticket behind. An explicit failure can finish that slot exactly once.
+priv fn capture(args: [str], run: Campaign, t: database_benchmark.WindowTicket)
+    needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock,
+            std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
+    let base = "${args[1]}/raw/${t.sequence}"
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let c = assigned(t, run.environment.first_cpu)?
+    c.root = args[2].clone()
+    c.dir = temp.join("trial")?
+    c.unit = "db-host-${std.sys.Process.pid()}-${std.sys.Clock.now()}.service"
+    if args.len() == 4 { c.native_bin = args[3].clone() }
+    let build = campaign_build(run, t)?
+    check_binaries(c, build, run.state.pins)?
+    require(std.json.encode(environment(c.first)?.host) == std.json.encode(run.environment.host), "host changed")?
+    require((try std.sys.Fs.lstat("$base.json")) is .Err(_), "existing sample")?
+    save_evidence("$base.ticket", ticket_source(t))?
+    let sample = probe(c, false, "", hash_bytes(ticket_source(t)))?
+    let reason = capture_failure(sample, build)
+    let result = Captured { ticket: t.clone(), sample: .Some(move sample), failure: reason }
+    if result.failure.is_empty() && (try check_binaries(c, build, run.state.pins)) is .Err(_) {
+        result.failure = "missing-evidence"
+    }
+    save_evidence("$base.json", "${std.json.encode(result)}\n")?
+}

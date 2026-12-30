@@ -1,0 +1,94 @@
+namespace db_host
+
+priv fn record_failure(dir: str, t: database_benchmark.WindowTicket, reason: str)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(database_benchmark.failure_code(reason), "unknown failure code")?
+    let base = "$dir/raw/${t.sequence}"
+    let ticket = ticket_source(t)
+    if (try std.sys.Fs.lstat("$base.ticket")) is .Ok(_) {
+        require(exact_text("$base.ticket")? == ticket, "wrong reservation")?
+    } else { save_evidence("$base.ticket", ticket)? }
+    let result = Captured { ticket: t.clone(), failure: reason.clone() }
+    save_evidence("$base.json", "${std.json.encode(result)}\n")?
+}
+
+// A dead monitor, startup pressure or a server that disagrees with the
+// preflight leaves a real report but cannot establish a capacity bound.
+// Persist its exclusion with the sample so later cases can still run.
+priv fn capture_failure(s: Sample, b: CampaignBuild) -> str {
+    for counters in [s.before.clone(), s.after.clone()] {
+        if counters.oom > 0 || counters.oom_kill > 0 || counters.oom_group_kill > 0 { return "oom" }
+    }
+    if !no_pressure(s.before) || !no_pressure(s.after) || s.peak_bytes > s.budget.memory_bytes ||
+       !s.memory_events_clear { return "memory-limit" }
+    if docker_preflight(b.provider) &&
+       (s.processes.db_version != b.version || s.processes.db_settings != b.settings) { return "durability" }
+    let d = s.driver ?? return "missing-evidence"
+    if d.monitor_checks < 300 || d.warm_views.len() != 100 || s.cpu_us == 0 ||
+       d.app_sha256 != b.app_sha256 || d.db_sha256 != b.db_sha256 { return "missing-evidence" }
+    ""
+}
+
+priv fn check_identity(s: Sample, t: database_benchmark.WindowTicket, build: CampaignBuild,
+                       env: CampaignEnvironment, driver: str) fails { std.sys.IoError } {
+    let d = s.driver ?? fail std.sys.io(.Invalid, "missing campaign observations")
+    require(!s.exploratory && s.ticket_sha256 == hash_bytes(ticket_source(t)) &&
+            s.app == t.app && s.mode == window_mode(t.provider)? && s.budget.profile == t.profile &&
+            d.round == t.round && d.offered == t.offered && d.fixture == "scored" &&
+            d.window_ns == 60_000_000_000 && d.host_sha256 == driver && d.app_sha256 == build.app_sha256 &&
+            d.db_sha256 == build.db_sha256 && build.app == t.app && build.provider == t.provider,
+            "campaign sample identity")?
+    require(std.json.encode(s.host) == std.json.encode(expected_host(env, t.profile)?), "environment differs")?
+    if docker_preflight(t.provider) {
+        require(s.processes.db_version == build.version && s.processes.db_settings == build.settings,
+                "native version or settings differ from recovered preflight")?
+    }
+}
+
+priv fn raw_receipt(dir: str, run: Campaign, t: database_benchmark.WindowTicket)
+    -> database_benchmark.WindowReceipt needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let base = "$dir/raw/${t.sequence}"
+    require(std.sys.Fs.lstat("$base.ticket")?.kind == .File && std.sys.Fs.lstat("$base.json")?.kind == .File &&
+            exact_text("$base.ticket")? == ticket_source(t), "missing or incorrect reservation")?
+    let source = exact_text("$base.json")?
+    let captured = std.json.decode<Captured>(source) ?? fail std.sys.io(.Invalid, "invalid raw window")
+    require(source == "${std.json.encode(captured)}\n" && ticket_source(captured.ticket) == ticket_source(t),
+            "raw window in wrong slot or noncanonical encoding")?
+    let r = database_benchmark.WindowReceipt { ticket: t.clone(), evidence_sha256: hash_bytes(source) }
+    if !captured.failure.is_empty() {
+        require(database_benchmark.failure_code(captured.failure), "inconsistent failed capture")?
+        if captured.sample is .Some(s) {
+            let issue = capture_failure(s, campaign_build(run, t)?)
+            require(!s.exploratory && s.ticket_sha256 == hash_bytes(ticket_source(t)) &&
+                s.app == t.app && s.mode == window_mode(t.provider)? && s.budget.profile == t.profile &&
+                (issue == captured.failure || (issue.is_empty() && captured.failure == "missing-evidence")),
+                "incorrect capture failure")?
+        }
+        r.failure = captured.failure.clone()
+        return move r
+    }
+    let sample = captured.sample ?? fail std.sys.io(.Invalid, "missing capture or failure")
+    check_identity(sample, t, campaign_build(run, t)?, run.environment, run.state.pins.driver_sha256)?
+    let c = assigned(t, run.environment.first_cpu)?
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let work = database_benchmark.prepare(c.app, c.size, c.round, c.offered, temp.join("fixture.csv")?)?
+    let audit = audit_measurement(sample, c, work, r.evidence_sha256, hash_bytes(ticket_source(t)))?
+    r.metrics = .Some(move audit.metrics)
+    r.failure = audit.failure.clone()
+    move r
+}
+
+// The scheduler uses receipts to determine the next slot. Publication
+// independently rebuilds every receipt from the archived workload evidence.
+priv fn verify_receipts(dir: str, run: Campaign) needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    require(run.state.finished, "unfinished campaign")?
+    check_freeze(dir, run.state.schedule)?
+    let files = std.sys.Fs.list_lossless("$dir/raw")?
+    require(files.invalid.is_empty() && files.entries.len() == run.state.receipts.len() * 2,
+            "unexpected or missing raw files")?
+    for r in run.state.receipts {
+        let recomputed = raw_receipt(dir, run, r.ticket)?
+        require(std.json.encode(r) == std.json.encode(recomputed), "changed receipt ${r.ticket.sequence}")?
+    }
+}

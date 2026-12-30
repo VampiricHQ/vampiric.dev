@@ -1,0 +1,71 @@
+namespace db_host
+
+priv struct ActionSamples {
+    stats: database_benchmark.ActionStats,
+    times: Vec<u64> = [],
+}
+
+// Only public trace labels leave the host. Preserve the first scheduled
+// occurrence of each label, regardless of dispatch or completion order.
+priv fn action_bucket(mut groups: Vec<ActionSamples>, kind: str) -> u64 fails { std.sys.IoError } {
+    for i in 0..groups.len() {
+        if groups[i].stats.kind == kind { return i }
+    }
+    match kind {
+        "feed" | "post" | "publish" | "friendship" | "ranked" | "vote" | "reply" |
+        "decision" | "match" | "discover" => {},
+        _ => fail std.sys.io(.Invalid, "unknown action kind"),
+    }
+    groups.push(ActionSamples { stats: .{ kind: kind.clone() } })
+    groups.len() - 1
+}
+
+priv fn sample_action(mut group: ActionSamples, row: Observation, elapsed: u64) fails { std.sys.IoError } {
+    require(row.db_calls <= std.u64.MAX - group.stats.db_calls &&
+            row.db_ns <= std.u64.MAX - group.stats.db_ns, "action counter overflow")?
+    group.times.push(elapsed)
+    group.stats.offered += 1
+    let timeout = elapsed >= 2_000_000_000
+    if timeout { group.stats.timeouts += 1 }
+    if row.successful && !timeout && row.status == 200 { group.stats.successes += 1 }
+    else { group.stats.errors += 1 }
+    group.stats.retries += row.retries
+    group.stats.db_calls += row.db_calls
+    group.stats.db_ns += row.db_ns
+    if !row.timing_complete || row.db_calls == 0 { group.stats.missing_timings += 1 }
+}
+
+priv fn action_stats(move group: ActionSamples) -> database_benchmark.ActionStats {
+    let n = group.times.len()
+    group.times.sort()
+    group.stats.p50_ns = group.times[(n * 50 - 1) / 100]
+    group.stats.p95_ns = group.times[(n * 95 - 1) / 100]
+    group.stats.p99_ns = group.times[(n * 99 - 1) / 100]
+    move group.stats
+}
+
+// live_report has already validated the trace and arranged rows by action ID.
+// Include failures and the whole wait from scheduled arrival through retries.
+priv fn breakdown(report: Report) -> Vec<database_benchmark.ActionStats> fails { std.sys.IoError } {
+    require(report.offered > 0 && report.observations.len() == report.offered, "missing action samples")?
+    let groups = Vec.new<ActionSamples>()
+    let all = ActionSamples { stats: .{ kind: "" } }
+    for i in 0..report.observations.len() {
+        let row = report.observations[i]
+        require(row.id == i + 1 && row.retries <= 1 && row.dispatched_ns >= row.due_ns &&
+            row.finished_ns > row.dispatched_ns, "inconsistent action sample")?
+        let k = action_bucket(mut groups, row.kind)?
+        let elapsed = row.finished_ns - row.due_ns
+        sample_action(mut groups[k], row, elapsed)?
+        sample_action(mut all, row, elapsed)?
+    }
+    let total = action_stats(move all)
+    require(total.offered == report.offered && total.successes == report.successes &&
+        total.errors == report.errors && total.timeouts == report.timeouts && total.retries == report.retries &&
+        total.db_calls == report.db_calls && total.db_ns == report.db_ns &&
+        total.missing_timings == report.missing_timings && total.p50_ns == report.p50_ns &&
+        total.p95_ns == report.p95_ns && total.p99_ns == report.p99_ns, "inconsistent action totals")?
+    let stats = Vec.new<database_benchmark.ActionStats>()
+    for group in move groups { stats.push(action_stats(move group)) }
+    move stats
+}

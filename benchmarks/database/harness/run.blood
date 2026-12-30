@@ -155,34 +155,34 @@ priv fn freeze_offers(mut book: PilotBook) -> Vec<ScheduledTrial> fails { std.sy
 }
 
 @derive(std.Json)
-priv struct AppPin {
-    app: str,
-    revision: str = "",
-    builds_sha256: str = "",
+pub struct AppPin {
+    pub app: str,
+    pub revision: str = "",
+    pub builds_sha256: str = "",
 }
 
 @derive(std.Json)
-priv struct BackendPin {
-    provider: str,
-    database_revision: str = "",
-    connector_revision: str = "",
-    artifact_sha256: str = "",
+pub struct BackendPin {
+    pub provider: str,
+    pub database_revision: str = "",
+    pub connector_revision: str = "",
+    pub artifact_sha256: str = "",
 }
 
 @derive(std.Json)
-priv struct RunPins {
-    run_id: str,
-    protocol_sha256: str,
-    inputs_sha256: str,
-    toolchain: str,
-    candidate_revision: str,
-    framework_revision: str,
-    driver_revision: str,
-    driver_sha256: str,
-    environment_sha256: str,
-    preflight_sha256: str,
-    app_revisions: Vec<AppPin>,
-    provider_revisions: Vec<BackendPin>,
+pub struct RunPins {
+    pub run_id: str,
+    pub protocol_sha256: str,
+    pub inputs_sha256: str,
+    pub toolchain: str,
+    pub candidate_revision: str,
+    pub framework_revision: str,
+    pub driver_revision: str,
+    pub driver_sha256: str,
+    pub environment_sha256: str,
+    pub preflight_sha256: str,
+    pub app_revisions: Vec<AppPin>,
+    pub provider_revisions: Vec<BackendPin>,
 }
 
 priv fn pin_template(inputs: str) -> RunPins {

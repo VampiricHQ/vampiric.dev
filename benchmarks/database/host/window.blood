@@ -1,0 +1,66 @@
+namespace db_host
+
+priv fn hash_bytes(source: str) -> str { std.enc.hex_32(std.crypto.sha256(source)) }
+
+priv fn window_mode(provider: str) -> str fails { std.sys.IoError } {
+    match provider {
+        "hemocortex-embedded" => "embedded", "hemocortex-server" => "server", "postgresql" => "postgres",
+        "sqlite" | "mysql" | "mongodb" => provider.clone(),
+        _ => fail std.sys.io(.Invalid, "unknown timed provider"),
+    }
+}
+
+@derive(std.Json)
+priv struct WindowAudit {
+    exploratory: bool,
+    app: str, profile: str, mode: str, round: u64, window_ns: u64, evidence_sha256: str,
+    failure: str, history_verified: bool, reopened_rows: Option<u64>,
+    metrics: database_benchmark.WindowStats,
+}
+
+// This is the only path from a raw report to a measured campaign window.
+// A verified but slow window may establish an upper bound. Missing HTTP
+// evidence, broken isolation, unresolved writes and lag cannot.
+priv fn audit_measurement(sample: Sample, c: Config, work: database_benchmark.Plan, sha: str, ticket: str)
+    -> WindowAudit fails { std.sys.IoError } {
+    let valid = confirm_control(sample, c, work, true, ticket)?
+    let report = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+    require(report.warmup_reads == 100 && report.warm_views.len() == 100, "incomplete warmup evidence")?
+    database_benchmark.check_warmup(c.app, c.size, work.warm, report.warm_views)?
+    let recovered = if report.state_checked {
+        Option<u64>.Some(verify_witness(sample, c, work)?.rows)
+    } else { Option<u64>.None }
+    let failure = if !sample.memory_events_clear { "memory-limit" }
+        else if report.generator_overloaded { "generator-overload" }
+        else if report.missed_races > 0 || report.missing_timings > 0 { "missing-evidence" }
+        else if !report.state_checked { "correctness" }
+        else if !valid { "invalid-trial" }
+        else { "" }
+    let metrics = database_benchmark.WindowStats {
+        offered: report.offered, successes: report.successes, errors: report.errors,
+        retries: report.retries, timeouts: report.timeouts, p50_ns: report.p50_ns,
+        p95_ns: report.p95_ns, p99_ns: report.p99_ns, max_lag_ns: report.max_lag_ns,
+        cpu_us: sample.cpu_us, peak_bytes: sample.peak_bytes,
+        disk_live_bytes: sample.disk_live_bytes, disk_final_bytes: sample.disk_final_bytes,
+        disk_allocated_bytes: sample.disk_allocated_bytes, db_calls: report.db_calls, db_ns: report.db_ns,
+        missing_timings: report.missing_timings, actions: breakdown(report)?,
+    }
+    WindowAudit { exploratory: sample.exploratory, app: c.app.clone(), profile: c.profile.clone(),
+        mode: c.mode.clone(), round: c.round, window_ns: report.window_ns, evidence_sha256: sha.clone(),
+        failure: failure.clone(), history_verified: report.state_checked, reopened_rows: recovered, metrics }
+}
+
+priv fn audit_control(source: str, pin: str) -> WindowAudit
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    require(hash_bytes(source) == pin, "changed raw report")?
+    let sample = std.json.decode<Sample>(source) ?? fail std.sys.io(.Invalid, "malformed report")
+    let d = sample.driver ?? fail std.sys.io(.Invalid, "missing report")
+    let first = number(sample.budget.cpus.split("-")[0])?
+    let c = Config { app: sample.app.clone(), mode: sample.mode.clone(), size: d.fixture.clone(),
+        profile: sample.budget.profile.clone(), first, offered: d.offered, round: d.round,
+        root: "", dir: "", unit: "", exercise: d.window_ns == 5_000_000_000 }
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let work = database_benchmark.prepare(c.app, c.size, c.round, c.offered, temp.join("fixture.csv")?)?
+    audit_measurement(sample, c, work, pin, "")?
+}

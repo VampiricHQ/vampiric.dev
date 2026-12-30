@@ -1,0 +1,94 @@
+namespace db_host
+
+// Use the final GET from an existing trace to keep an independently
+// verifiable page history. Modify the timing only in memory.
+@timeout(ms: 90_000)
+test "B05 campaign timeout keeps a verified late page for replay and charges it once" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let text = read(archive_fixture("pinned-readers/repeat.json")?)?
+        let sample = std.json.decode<Sample>(text) ?? fail std.sys.io(.Invalid, "missing archive")
+        let c = Config { app: "nightwire", mode: "server", first: 0, profile: "micro",
+                         size: "scored", offered: 600, root: "", dir: "", unit: "" }
+        let work = database_benchmark.prepare(c.app, c.size, 1, c.offered, temp.join("nightwire.csv")?)?
+        let saved = sample.driver ?? fail std.sys.io(.Invalid, "missing observations")
+        let rows = saved.observations.clone()
+        let last = rows.len() - 1
+        assert rows[last].kind == "ranked" && rows[last].successful
+        rows[last].finished_ns = rows[last].due_ns + 2_000_000_000
+        rows[last].read_finished_ns = rows[last].finished_ns
+        let legacy = live_report(c, work, saved.window_ns, saved.monitor_checks, rows.clone())?
+        assert !legacy.valid && !legacy.observations[last].successful
+        let report = live_report(c, work, saved.window_ns, saved.monitor_checks, move rows, true)?
+        assert report.valid && report.observations[last].successful && !report.state_checked
+        assert report.successes == 599 && report.errors == 1 && report.timeouts == 1
+        let stats = breakdown(report)?
+        assert stats[0].kind == "ranked" && stats[0].successes == 419
+        assert stats[0].errors == 1 && stats[0].timeouts == 1
+        let replay = live_report(c, work, saved.window_ns, saved.monitor_checks, report.observations.clone(), true)?
+        assert std.json.encode(replay) == std.json.encode(report)
+        report.warm_views = saved.warm_views.clone()
+        bind_views(c, work, sample.records, mut report)
+        assert report.valid && report.state_checked
+        sample.driver = .Some(report.clone())
+        let _ = verify_witness(sample, c, work)?
+        let page = report.observations[last].page.clone() ?? fail std.sys.io(.Invalid, "missing page")
+        page.subject += 1
+        report.observations[last].page = .Some(move page)
+        assert (try verify_views(c, work, sample.records, report)) is .Err(_)
+    }
+}
+
+test "B05 campaign timeout cannot excuse failed reads or unacknowledged writes" {
+    let c = Config { app: "nightwire", mode: "server", first: 0, profile: "micro",
+                     size: "scored", offered: 1, root: "", dir: "", unit: "" }
+    let get = database_benchmark.Action { id: 1, slot: 0, kind: "ranked", actor: 11, target: 1, path: "/page/1" }
+    let work = database_benchmark.Plan { members: 100, fixture_sha256: "", trace_sha256: "",
+                                         warmup_sha256: "", warm: [], actions: [get] }
+    let row = Observation { id: 1, kind: "ranked", status: 200, due_ns: 0, dispatched_ns: 10, retries: 0,
+        read_started_ns: 20, finished_ns: 2_000_000_001, read_finished_ns: 2_000_000_001,
+        db_calls: 1, db_ns: 5, timing_complete: true, successful: true, page: .Some(.{ subject: 1 }) }
+    let span = 60_000_000_000u64
+    let good = live_report(c, work, span, 500, [row.clone()], true)?
+    assert good.valid && good.p95_ns == 2_000_000_001 && good.successes == 0
+    assert good.timeouts == 1 && good.errors == 1
+    assert (try live_report(c, work, 5_000_000_000, 500, [row.clone()], true)) is .Err(_)
+    for fault in ["no response", "busy", "parse", "page", "read clock", "timings", "calls", "dispatch"] {
+        let changed = row.clone()
+        match fault {
+            "no response" => changed.status = 0,
+            "busy" => changed.status = 503,
+            "parse" => changed.successful = false,
+            "page" => changed.page = .None,
+            "read clock" => changed.read_finished_ns -= 1,
+            "timings" => changed.timing_complete = false,
+            "calls" => changed.db_calls = 0,
+            _ => changed.dispatched_ns = 21,
+        }
+        let bad = live_report(c, work, span, 500, [changed], true)?
+        assert !bad.valid && bad.errors == 1 && bad.timeouts == 1
+    }
+    work.actions[0].method = "POST"
+    work.actions[0].kind = "vote"
+    row.kind = "vote"
+    assert !live_report(c, work, span, 500, [row.clone()], true)?.valid
+    row.post_started_ns = 11
+    row.post_finished_ns = 12
+    row.post_disposition = "acknowledged"
+    row.post_status = 303
+    row.redirected = true
+    row.follow_started_ns = 13
+    row.follow_status = 200
+    let late = live_report(c, work, span, 500, [row.clone()], true)?
+    assert late.valid && late.successes == 0 && late.timeouts == 1
+    row.post_disposition = "unknown"
+    row.post_status = 0
+    row.redirected = false
+    row.status = 0
+    row.follow_started_ns = 0
+    row.follow_status = 0
+    row.successful = false
+    row.page = .None
+    assert !live_report(c, work, span, 500, [row], true)?.valid
+}

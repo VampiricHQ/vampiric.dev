@@ -1,0 +1,77 @@
+namespace db_host
+
+@timeout(ms: 240_000)
+test "B05 thirty exploratory windows retain separate cohorts, failures and action counts without scores" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Stdio.Capture } {
+        audit_controls("json")?
+        let output = std.sys.Stdio.CaptureControl.stdout_text()?
+        assert output.ends_with("\n") && !output.contains("observations") && !output.contains("warm_views")
+        let summary = std.json.decode<ControlSummary>(output)?
+        assert summary.exploratory && !summary.scored && summary.protocol_sha256 == database_benchmark.PROTOCOL_SHA256
+        let labels: Vec<str> = ["views", "traffic", "coven-seek", "micro-traffic", "pinned-readers"]
+        let sizes = [18u64, 3, 4, 3, 2]
+        let exclusions = [0u64, 1, 2, 1, 1]
+        let evidence = Set.new<str>()
+        assert summary.cohorts.len() == labels.len()
+        for i in 0..labels.len() {
+            let group = summary.cohorts[i]
+            assert group.cohort == labels[i] && group.windows.len() == sizes[i] && group.excluded == exclusions[i]
+            assert group.fixture == (if i == 0 { "quick" } else { "scored" }) && hex_value(group.archive_sha256)
+            for r in group.windows {
+                let a = r.audit
+                assert a.exploratory && evidence.insert(a.evidence_sha256.clone())
+                assert hash_bytes(exact_text(r.file)?) == a.evidence_sha256
+                assert a.metrics.offered == (if i == 0 { 100u64 } else { 600u64 })
+                assert a.reopened_rows.is_some() == a.history_verified
+                if a.failure.is_empty() { assert a.history_verified && a.metrics.errors == 0 }
+            }
+        }
+        let traffic = summary.cohorts[1].windows[1].audit
+        assert traffic.app == "coven" && traffic.failure == "missing-evidence" && traffic.metrics.errors == 171
+        assert !traffic.history_verified && traffic.reopened_rows.is_none()
+        let pair = summary.cohorts[2].windows
+        assert pair[0].file == "coven-seek/before-1.json" && pair[3].file == "coven-seek/before-2.json"
+        assert pair[0].audit.metrics.errors == 161 && pair[3].audit.metrics.errors == 167
+        assert pair[1].audit.metrics.successes == 600 && pair[2].audit.metrics.successes == 600
+        let pressure = summary.cohorts[3].windows[0].audit
+        assert pressure.failure == "memory-limit" && pressure.metrics.errors == 2 && pressure.metrics.retries == 1
+        let readers = summary.cohorts[4].windows
+        assert readers[0].audit.failure == "generator-overload" && readers[0].audit.history_verified
+        assert readers[1].audit.failure.is_empty() && readers[1].audit.reopened_rows == .Some(260_174)
+
+        let csv = control_csv(summary)
+        let lines = csv.trim().split("\n")
+        assert lines[0].starts_with("exploratory,scored,cohort,fixture,file,")
+        assert lines[0].split(",").len() == 34
+        let windows = 0u64
+        let actions = 0u64
+        let failed = 0u64
+        for i in 1..lines.len() {
+            let fields = lines[i].split(",")
+            assert fields.len() == 34 && fields[0] == "true" && fields[1] == "false"
+            assert labels.contains(fields[2]) && evidence.contains(fields[6])
+            if fields[15] == "window" {
+                windows += 1
+                if !fields[12].is_empty() { failed += 1 }
+                assert fields[16].is_empty() && !fields[29].is_empty() && !fields[33].is_empty()
+            } else {
+                actions += 1
+                assert fields[15] == "action" && !fields[16].is_empty() && fields[14].is_empty()
+                for k in 28..34 { assert fields[k].is_empty() }
+            }
+        }
+        assert windows == 30 && failed == 5 && actions == 102
+    }
+}
+
+test "B05 reject unpinned bytes, changed LF, missing controls and invalid formats before output" {
+    provide { std.sys.MemFs, std.sys.SystemEnv, std.sys.Stdio.Capture } {
+        std.sys.write_text("report.json", "{}\n")?
+        let wrong = hash_bytes("report.json\n{}")
+        assert (try control_cohort(".", wrong, ["report.json"])) is .Err(e) && e.path == "archive SHA-256 mismatch"
+        assert (try audit_control("{}\n", hash_bytes("{}"))) is .Err(e) && e.path == "changed raw report"
+        assert (try audit_controls("text")) is .Err(e) && e.path == "expected json or csv"
+        assert (try audit_controls("csv")) is .Err(_)
+        assert std.sys.Stdio.CaptureControl.stdout_text()?.is_empty()
+    }
+}

@@ -3,6 +3,8 @@ namespace db_host
 priv fn check_server_settings(mode: str, proc: Started) fails { std.sys.IoError } {
     if mode == "mysql" || mode == "mongodb" {
         require(native_settings(mode, proc.db_version, proc.db_settings), "unverified commit settings")?
+    } else if mode == "postgres" && (!proc.db_version.is_empty() || !proc.db_settings.is_empty()) {
+        require(pg_settings(proc.db_version, proc.db_settings), "unverified PostgreSQL settings")?
     } else {
         require(proc.db_version.is_empty() && proc.db_settings.is_empty(), "unexpected native settings")?
     }
@@ -22,11 +24,13 @@ priv fn check_processes(mode: str, proc: Started) fails { std.sys.IoError } {
 
 // Check our published controls independently of any local database, systemd
 // or network. Agreement here says nothing about stored data after reopening.
-priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan, retain_pressure: bool = false)
+priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan, retain_pressure: bool = false,
+    ticket_sha256: str = "")
     -> bool fails { std.sys.IoError } {
     let limits = budget(c.profile, c.first)?
     let proc = sample.processes
-    require(sample.exploratory && sample.app == c.app && sample.mode == c.mode &&
+    require(sample.exploratory == ticket_sha256.is_empty() && sample.ticket_sha256 == ticket_sha256 &&
+        (ticket_sha256.is_empty() || hex_value(ticket_sha256)) && sample.app == c.app && sample.mode == c.mode &&
         std.json.encode(sample.budget) == std.json.encode(limits), "control identity")?
     check_limits(limits, "${sample.budget.memory_bytes}", "${sample.budget.swap_bytes}", sample.cpu_max)?
     require(proc.app_pid != 0 && proc.supervisor != 0 && proc.port != 0 &&
@@ -34,6 +38,9 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
         sample.host.core_ids.len() == limits.cores + 1 && !sample.host.filesystem.is_empty(),
         "missing environment or preparation")?
     check_processes(c.mode, proc)?
+    if c.mode == "postgres" && !ticket_sha256.is_empty() {
+        require(pg_settings(proc.db_version, proc.db_settings), "missing timed PostgreSQL settings")?
+    }
     let external = proc.db_pid != 0
     if external {
         require(proc.with_database_peak_bytes > proc.before_database_bytes && proc.database_start_ns > 0,
@@ -61,7 +68,8 @@ priv fn confirm_control(sample: Sample, c: Config, work: database_benchmark.Plan
     for hash in [actual.host_sha256.clone(), actual.app_sha256.clone(), move db] {
         require(hash.len() == 64 && std.enc.is_lower_hex(hash), "missing executable digest")?
     }
-    let expected = live_report(c, work, span, actual.monitor_checks, actual.observations.clone())?
+    let expected = live_report(c, work, span, actual.monitor_checks, actual.observations.clone(),
+                               !ticket_sha256.is_empty())?
     expected.protocol_sha256 = actual.protocol_sha256.clone()
     expected.host_sha256 = actual.host_sha256.clone()
     expected.app_sha256 = actual.app_sha256.clone()

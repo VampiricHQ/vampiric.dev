@@ -1,0 +1,190 @@
+namespace database_benchmark
+
+// Exact mixed number: whole + numerator / denominator. The fractional
+// part is reduced, with 0/1 for integers. Even u64 counters above 2^53
+// keep their low bits when the median is halfway between two integers.
+@derive(Copy, Eq, std.Json)
+pub struct ExactValue {
+    pub whole: u64,
+    pub numerator: u64 = 0,
+    pub denominator: u64 = 1,
+}
+
+@derive(Copy, Eq, std.Json)
+pub struct CountRange { pub min: u64, pub median: ExactValue, pub max: u64 }
+
+@derive(Eq, std.Json)
+pub struct RateRange { pub min: ExactValue, pub median: ExactValue, pub max: ExactValue }
+
+// Column names and units match WindowStats. CPU is the whole cgroup's
+// measured microseconds. Convert to ns and divide by that round's
+// successes before sorting. Latencies are per-window percentiles.
+@derive(std.Json)
+pub struct CommonRanges {
+    pub offered: CountRange, pub successes: CountRange, pub errors: CountRange,
+    pub timeouts: CountRange, pub retries: CountRange,
+    pub p50_ns: CountRange, pub p95_ns: CountRange, pub p99_ns: CountRange,
+    pub max_lag_ns: CountRange, pub cpu_us: CountRange, pub cpu_ns_per_success: RateRange,
+    pub peak_bytes: CountRange, pub disk_live_bytes: CountRange,
+    pub disk_final_bytes: CountRange, pub disk_allocated_bytes: CountRange,
+    pub db_calls: CountRange, pub db_ns: CountRange, pub missing_timings: CountRange,
+}
+
+@derive(std.Json)
+pub struct ActionRanges {
+    pub kind: str,
+    pub offered: CountRange, pub successes: CountRange, pub errors: CountRange,
+    pub timeouts: CountRange, pub retries: CountRange,
+    pub p50_ns: CountRange, pub p95_ns: CountRange, pub p99_ns: CountRange,
+    pub db_calls: CountRange, pub db_ns: CountRange, pub missing_timings: CountRange,
+}
+
+@derive(std.Json)
+pub struct OmittedAction { pub kind: str, pub missing_rounds: Vec<u64> }
+
+// lower_successes is the successful action count in 60 seconds.
+// lower_successes_per_second is confirmed capacity. All other columns
+// use common load. missing_rounds lists one-based common round numbers.
+@derive(std.Json)
+pub struct WindowRanges {
+    pub lower_successes: CountRange,
+    pub lower_successes_per_second: RateRange,
+    pub common: CommonRanges,
+    pub actions: Vec<ActionRanges>,
+    pub omitted_actions: Vec<OmittedAction>,
+}
+
+priv fn exact_rate(total: u64, divisor: u64) -> ExactValue {
+    let a = total % divisor
+    let b = divisor
+    while a != 0 {
+        let next = b % a
+        b = a
+        a = next
+    }
+    ExactValue { whole: total / divisor, numerator: (total % divisor) / b, denominator: divisor / b }
+}
+
+// Inputs are sorted. Only proper fractions need cross multiplication.
+// Their denominators are at most MAX_OFFER (10^7) or 60, so even three
+// products fit u64. Splitting the whole parts avoids adding two counters.
+priv fn middle_mean(lo: ExactValue, hi: ExactValue) -> ExactValue {
+    let gap = hi.whole - lo.whole
+    let product = lo.denominator * hi.denominator
+    let parts = (gap % 2) * product + lo.numerator * hi.denominator + hi.numerator * lo.denominator
+    let result = exact_rate(parts, 2 * product)
+    result.whole += lo.whole + gap / 2
+    result
+}
+
+priv fn counts<T>(rows: [T], field: |T| -> u64) -> CountRange {
+    let values = Vec.new<u64>()
+    for row in rows { values.push(field(row)) }
+    values.sort()
+    CountRange { min: values[0], max: values[5],
+                 median: middle_mean(ExactValue { whole: values[2] }, ExactValue { whole: values[3] }) }
+}
+
+priv fn rates(mut values: Vec<ExactValue>) -> RateRange {
+    values.sort_by(|x: ExactValue, y: ExactValue| -> std.Ordering {
+        if x.whole < y.whole { return .Less }
+        if x.whole > y.whole { return .Greater }
+        let left = x.numerator * y.denominator
+        let right = y.numerator * x.denominator
+        if left == right { .Equal } else if left < right { .Less } else { .Greater }
+    })
+    RateRange { min: values[0], median: middle_mean(values[2], values[3]), max: values[5] }
+}
+
+priv fn common_ranges(rows: [WindowStats], mut cpu: Vec<ExactValue>) -> CommonRanges {
+    CommonRanges {
+        offered: counts(rows, |r| r.offered),
+        successes: counts(rows, |r| r.successes),
+        errors: counts(rows, |r| r.errors),
+        timeouts: counts(rows, |r| r.timeouts),
+        retries: counts(rows, |r| r.retries),
+        p50_ns: counts(rows, |r| r.p50_ns),
+        p95_ns: counts(rows, |r| r.p95_ns),
+        p99_ns: counts(rows, |r| r.p99_ns),
+        max_lag_ns: counts(rows, |r| r.max_lag_ns),
+        cpu_us: counts(rows, |r| r.cpu_us),
+        cpu_ns_per_success: rates(mut cpu),
+        peak_bytes: counts(rows, |r| r.peak_bytes),
+        disk_live_bytes: counts(rows, |r| r.disk_live_bytes),
+        disk_final_bytes: counts(rows, |r| r.disk_final_bytes),
+        disk_allocated_bytes: counts(rows, |r| r.disk_allocated_bytes),
+        db_calls: counts(rows, |r| r.db_calls),
+        db_ns: counts(rows, |r| r.db_ns),
+        missing_timings: counts(rows, |r| r.missing_timings),
+    }
+}
+
+priv fn action_ranges(kind: str, rows: [ActionStats]) -> ActionRanges {
+    ActionRanges {
+        kind: kind.clone(),
+        offered: counts(rows, |r| r.offered),
+        successes: counts(rows, |r| r.successes),
+        errors: counts(rows, |r| r.errors),
+        timeouts: counts(rows, |r| r.timeouts),
+        retries: counts(rows, |r| r.retries),
+        p50_ns: counts(rows, |r| r.p50_ns),
+        p95_ns: counts(rows, |r| r.p95_ns),
+        p99_ns: counts(rows, |r| r.p99_ns),
+        db_calls: counts(rows, |r| r.db_calls),
+        db_ns: counts(rows, |r| r.db_ns),
+        missing_timings: counts(rows, |r| r.missing_timings),
+    }
+}
+
+// Descriptive aggregates only. The paired decision still uses each
+// measured round. Missing actions never contribute invented zeros.
+pub fn aggregate_windows(common: [WindowStats], lower: [WindowStats]) -> WindowRanges fails { std.sys.IoError } {
+    if common.len() != ROUNDS || lower.len() != ROUNDS {
+        fail std.sys.io(.Invalid, "expected six common and six lower windows")
+    }
+    let capacity = Vec.new<ExactValue>()
+    let cpu = Vec.new<ExactValue>()
+    let kinds = Vec.new<str>()
+    for i in 0..ROUNDS {
+        let c = common[i]
+        let l = lower[i]
+        if c.successes == 0 || l.successes == 0 || c.successes > c.offered || l.successes > l.offered ||
+           c.offered > MAX_OFFER || l.offered > MAX_OFFER || c.cpu_us > std.u64.MAX / 1000 {
+            fail std.sys.io(.Invalid, "invalid count or CPU time for measured round ${i + 1}")
+        }
+        capacity.push(exact_rate(l.successes, WINDOW_NS / 1_000_000_000))
+        cpu.push(exact_rate(c.cpu_us * 1000, c.successes))
+        for row in c.actions {
+            if !kinds.contains(row.kind) { kinds.push(row.kind.clone()) }
+        }
+        for row in l.actions {
+            if !kinds.contains(row.kind) { kinds.push(row.kind.clone()) }
+        }
+    }
+    kinds.sort()
+    let actions = Vec.new<ActionRanges>()
+    let omitted_actions = Vec.new<OmittedAction>()
+    for kind in kinds {
+        let rows = Vec.new<ActionStats>()
+        let missing_rounds = Vec.new<u64>()
+        for i in 0..ROUNDS {
+            let before = rows.len()
+            for row in common[i].actions {
+                if row.kind != kind { continue }
+                if rows.len() != before || kind.is_empty() || row.offered == 0 {
+                    fail std.sys.io(.Invalid, "duplicate or empty common action group")
+                }
+                rows.push(row.clone())
+            }
+            if rows.len() == before { missing_rounds.push(i + 1) }
+        }
+        if missing_rounds.is_empty() { actions.push(action_ranges(kind, rows)) }
+        else { omitted_actions.push(OmittedAction { kind: kind.clone(), missing_rounds }) }
+    }
+    WindowRanges {
+        lower_successes: counts(lower, |r| r.successes),
+        lower_successes_per_second: rates(mut capacity),
+        common: common_ranges(common, mut cpu),
+        actions, omitted_actions,
+    }
+}

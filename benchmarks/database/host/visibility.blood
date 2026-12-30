@@ -1,5 +1,16 @@
 namespace db_host
 
+// Campaigns may retain a verified final response after the timeout.
+// This checks its evidence before accounting. The full read order, POST
+// receipt and reopened database must still agree in verify_views.
+priv fn completed_read(row: Observation, post: bool) -> bool {
+    if !row.successful || row.status != 200 || row.page is .None || !row.timing_complete || row.db_calls == 0 ||
+       row.read_finished_ns != row.finished_ns || row.read_started_ns >= row.read_finished_ns { return false }
+    if !post { return row.read_started_ns >= row.dispatched_ns }
+    row.post_disposition == "acknowledged" && row.post_status == 303 && row.redirected &&
+    row.follow_status == 200 && row.follow_started_ns <= row.read_started_ns
+}
+
 // State verification is stricter than a successful request or a matching
 // final database. Require all three, including the last actual GET interval
 // on a retry, and the POST receipt independently of the redirected page.

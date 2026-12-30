@@ -1,0 +1,209 @@
+namespace database_benchmark
+
+// Synthetic receipts only. Count complete trace blocks and the actual
+// prefix of the last block, including both members of a scheduled race.
+priv fn mock_window_stats(t: WindowTicket, overload: bool) -> WindowStats {
+    let ms = match t.kind {
+        "common" => 70u64 + t.round,
+        "lower" => 210u64 + t.round,
+        "upper" => 270u64 + t.round,
+        _ => if overload { 290u64 } else { 150u64 },
+    }
+    let n = t.offered
+    let m = WindowStats {
+        offered: n, successes: n, p50_ns: ms * 500_000, p95_ns: ms * 1_000_000,
+        p99_ns: (ms + 45) * 1_000_000, max_lag_ns: 150_000 + t.round,
+        cpu_us: n * (1_000 + t.round), peak_bytes: (128 + t.round) * 1_048_576,
+        disk_live_bytes: 32_000_000 + n * 64, disk_final_bytes: 32_000_000 + n * 64,
+        disk_allocated_bytes: 33_554_432,
+    }
+    let s = scale("scored")
+    let first = trace_block(t.app, s, t.seed, 0)
+    let tail = if n % 100 > 0 { trace_block(t.app, s, t.seed, n / 100) } else { Vec.new<Action>() }
+    tail.truncate(n % 100)
+    for action in first {
+        if m.actions.any(|a: ActionStats| a.kind == action.kind) { continue }
+        let count = count_kind(first, action.kind) * (n / 100) + count_kind(tail, action.kind)
+        if count == 0 { continue }
+        let calls = count * (if action.method == "GET" { 11u64 } else { 24u64 })
+        let ns = count * ms * 250_000
+        m.db_calls += calls
+        m.db_ns += ns
+        m.actions.push(.{ kind: action.kind.clone(), offered: count, successes: count,
+            p50_ns: m.p50_ns, p95_ns: m.p95_ns, p99_ns: m.p99_ns, db_calls: calls, db_ns: ns })
+    }
+    move m
+}
+
+// Reuse the pilot search fixture. A missing SQLite baseline leaves its
+// six positions vacant in every group and raises the common offer to 600.
+priv fn mock_windows(incomplete: bool) -> (str, str) fails { std.sys.IoError } {
+    let source = std.json.encode(test_run_pins())
+    let pins = digest(source)
+    let pilots = read_receipts(test_journal(pins, incomplete))?
+    let previous = pins.clone()
+    let ledger = ""
+    for i in 0..pilots.len() {
+        let p = pilots[i]
+        let ticket = pilot_ticket(p, i + 1, previous)
+        let receipt = WindowReceipt { ticket, evidence_sha256: p.evidence_sha256.clone(), failure: p.failure.clone() }
+        if p.trial is .Some(t) { receipt.metrics = .Some(mock_window_stats(receipt.ticket, !passes(t))) }
+        let line = "${std.json.encode(receipt)}\n"
+        ledger.push(line)
+        previous = digest(line)
+    }
+    let state = run_state(source, "inputs", ledger)?
+    let plan = std.json.decode<FrozenSchedule>(state.schedule) ?? fail std.sys.io(.Invalid, "missing schedule")
+    let frozen = digest(state.schedule)
+    for i in 0..plan.trials.len() {
+        let ticket = round_ticket(plan.trials[i], pilots.len() + i + 1, previous, pins, frozen)
+        let metrics = mock_window_stats(ticket, false)
+        let receipt = WindowReceipt { ticket, evidence_sha256: digest("round-$i"), metrics: .Some(move metrics) }
+        let line = "${std.json.encode(receipt)}\n"
+        ledger.push(line)
+        previous = digest(line)
+    }
+    (move source, move ledger)
+}
+
+test "B04 the first ticket and resumed pilot bind the exact source, inputs and last complete line" {
+    let source = std.json.encode(test_run_pins())
+    let empty = run_state(source, "inputs", "")?
+    assert !empty.finished && empty.receipts.is_empty() && empty.schedule.is_empty() && empty.pilot_count == 0
+    let ticket = empty.next ?? fail std.sys.io(.Invalid, "missing initial ticket")
+    assert ticket.sequence == 1 && ticket.kind == "pilot" && ticket.seed == SEED && ticket.offered == 600
+    assert ticket.app == "nightwire" && ticket.profile == "micro" && ticket.provider == "hemocortex-embedded"
+    assert ticket.pins_sha256 == digest(source) && ticket.previous_sha256 == ticket.pins_sha256
+    assert ticket.position == 0 && ticket.schedule_sha256.is_empty()
+    let metrics = mock_window_stats(ticket, false)
+    let receipt = WindowReceipt { ticket, evidence_sha256: digest("initial"), metrics: .Some(move metrics) }
+    let line = "${std.json.encode(receipt)}\n"
+    let partial = run_state(source, "inputs", line)?
+    assert partial.pilot_count == 1 && !partial.finished && partial.schedule.is_empty()
+    let next = partial.next ?? fail std.sys.io(.Invalid, "missing follow-up")
+    assert next.previous_sha256 == digest(line) && next.sequence == 2 && next.offered == 1200
+    assert next.kind == "pilot" && next.provider == receipt.ticket.provider
+    let second = WindowReceipt { ticket: next, evidence_sha256: digest("failure"), failure: "interrupted" }
+    let skipped = run_state(source, "inputs", "$line${std.json.encode(second)}\n")?
+    assert skipped.receipts[1].failure == "interrupted" && skipped.schedule.is_empty()
+    assert (skipped.next ?? fail std.sys.io(.Invalid, "missing next provider")).provider == "hemocortex-server"
+    second.ticket.kind = "common"
+    assert (try run_state(source, "inputs", "$line${std.json.encode(second)}\n")) is .Err(e) &&
+        e.path == "round before pilot freeze"
+    assert (try run_state(source, "inputs", line.trim())) is .Err(e) && e.path == "partial receipt"
+    assert (try run_state(source, "inputs", " $line")) is .Err(_)
+    assert (try run_state(source, "inputs", "$line{\n")) is .Err(_)
+    assert (try run_state("$source\n", "inputs", line)) is .Err(_)
+    assert (try run_state(source, "changed", line)) is .Err(_)
+    assert (try run_state("{}", "inputs", "")) is .Err(_)
+}
+
+test "B04 malformed pilots cannot establish a capacity bound" {
+    let source = std.json.encode(test_run_pins())
+    let start = run_state(source, "inputs", "")?
+    let first = start.next ?? fail std.sys.io(.Invalid, "missing pilot")
+    let good = mock_window_stats(first, false)
+    for fault in ["sequence", "pins", "chain", "phase", "seed", "provider", "offer", "digest", "failure",
+                  "missing", "timing", "errors", "latency", "empty"] {
+        let m = good.clone()
+        let r = WindowReceipt { ticket: first.clone(), evidence_sha256: digest("initial") }
+        match fault {
+            "sequence" => r.ticket.sequence += 1,
+            "pins" => r.ticket.pins_sha256 = digest("changed"),
+            "chain" => r.ticket.previous_sha256 = digest("changed"),
+            "phase" => r.ticket.schedule_sha256 = digest("premature"),
+            "seed" => r.ticket.seed += 1,
+            "provider" => r.ticket.provider = "mysql",
+            "offer" => r.ticket.offered += 1,
+            "digest" => r.evidence_sha256 = "bad",
+            "failure" => r.failure = "unknown",
+            "timing" => m.missing_timings = 1,
+            "errors" => m.errors = 1,
+            "latency" => m.p99_ns = m.p50_ns,
+            "empty" => m.actions.clear(),
+            _ => {},
+        }
+        if fault != "missing" { r.metrics = .Some(move m) }
+        assert (try run_state(source, "inputs", "${std.json.encode(r)}\n")) is .Err(_)
+    }
+}
+
+@timeout(ms: 180_000)
+test "B04 all 972 trial windows follow the frozen rotation and reject reused or misplaced evidence" {
+    let (source, ledger) = mock_windows(false)?
+    let run = run_state(source, "inputs", ledger)?
+    let plan = std.json.decode<FrozenSchedule>(run.schedule) ?? fail std.sys.io(.Invalid, "missing schedule")
+    assert run.finished && run.next.is_none() && run.receipts.len() == run.pilot_count + 972
+    assert plan.complete && plan.pilot_count == run.pilot_count && plan.trials.len() == 972
+    let cells = matrix()
+    let kinds = ["common", "lower", "upper"]
+    let frozen = digest(run.schedule)
+    for i in 0..972 {
+        let r = run.receipts[run.pilot_count + i]
+        let t = r.ticket
+        let round = (i / 18) % 6
+        let place = (i / 3) % 6
+        let cell = cells[(i / 108) * 6 + (place + round) % 6]
+        assert t.sequence == run.pilot_count + i + 1 && t.schedule_sha256 == frozen
+        assert t.kind == kinds[i % 3] && t.seed == SEED + round && t.round == round + 1 && t.position == place + 1
+        assert t.app == cell.app && t.provider == cell.provider && t.profile == cell.profile
+        let m = r.metrics ?? fail std.sys.io(.Invalid, "missing mock window")
+        assert t.offered == m.offered && (m.p95_ns > MAX_P95_NS) == (t.kind == "upper")
+        if t.kind == "common" { assert t.offered == 300 && m.successes == 300 }
+        let n = 0u64
+        for action in m.actions { n += action.offered }
+        assert n == t.offered
+    }
+
+    let prefix = ""
+    for i in 0..run.pilot_count + 1 { prefix.push("${std.json.encode(run.receipts[i])}\n") }
+    let midway = run_state(source, "inputs", prefix)?
+    assert !midway.finished && midway.schedule == run.schedule
+    let next = midway.next ?? fail std.sys.io(.Invalid, "missing lower ticket")
+    let lower = run.receipts[run.pilot_count + 1]
+    assert next.kind == "lower" && std.json.encode(next) == std.json.encode(lower.ticket)
+    let pilot = run.receipts[1]
+    assert pilot.ticket.kind == "pilot" && pilot.ticket.seed == next.seed && pilot.ticket.offered == next.offered
+    assert pilot.ticket.app == next.app && pilot.ticket.provider == next.provider && pilot.ticket.profile == next.profile
+    // Keep the expected round ticket intact but try to reuse pilot evidence.
+    let promoted = pilot.clone()
+    promoted.ticket = next.clone()
+    assert (try run_state(source, "inputs", "$prefix${std.json.encode(promoted)}\n")) is .Err(_)
+    let altered = lower.clone()
+    altered.ticket.schedule_sha256 = digest(run.schedule.trim())
+    assert (try run_state(source, "inputs", "$prefix${std.json.encode(altered)}\n")) is .Err(e) &&
+        e.path == "wrong trial order"
+    // Give the next upper run a plausible link and sequence at the lower position.
+    let upper = run.receipts[run.pilot_count + 2].clone()
+    upper.ticket.previous_sha256 = next.previous_sha256.clone()
+    upper.ticket.sequence = next.sequence
+    assert (try run_state(source, "inputs", "$prefix${std.json.encode(upper)}\n")) is .Err(e) &&
+        e.path == "wrong trial order"
+}
+
+@timeout(ms: 180_000)
+test "B05 failed pilot positions remain vacant and a failed final trial completes only the ledger" {
+    let (source, ledger) = mock_windows(true)?
+    let run = run_state(source, "inputs", ledger)?
+    let plan = std.json.decode<FrozenSchedule>(run.schedule) ?? fail std.sys.io(.Invalid, "missing schedule")
+    assert run.finished && !plan.complete && plan.trials.len() == 810 && run.receipts.len() == run.pilot_count + 810
+    assert plan.cases[2].failure == "oom" && plan.cases[2].common == 0 && plan.cases[1].common == 600
+    assert plan.trials[6].position == 4 && plan.trials[6].provider == "postgresql"
+    for t in plan.trials { assert t.provider != "sqlite" }
+    assert (try run_state(source, "inputs", ledger.trim())) is .Err(e) && e.path == "partial receipt"
+    let last = run.receipts[run.receipts.len() - 1].clone()
+    let last_line = "${std.json.encode(last)}\n"
+    let prefix = ledger[0..ledger.len() - last_line.len()]
+    let extra = last.clone()
+    extra.ticket.sequence += 1
+    extra.ticket.previous_sha256 = digest(last_line)
+    extra.evidence_sha256 = digest("extra trial")
+    assert (try run_state(source, "inputs", "$ledger${std.json.encode(extra)}\n")) is .Err(e) &&
+        e.path == "extra trial"
+    last.metrics = .None
+    last.failure = "interrupted"
+    last.evidence_sha256 = digest("lost final trial")
+    let failed = run_state(source, "inputs", "$prefix${std.json.encode(last)}\n")?
+    assert failed.finished && failed.next.is_none() && failed.schedule == run.schedule
+    assert failed.receipts[failed.receipts.len() - 1].failure == "interrupted"
+}

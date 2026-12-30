@@ -1,0 +1,45 @@
+namespace db_host
+
+test "B04 evidence publication preserves existing files and links and leaves no partial raw entries" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let dir = temp.join("run")?
+        let raw = "$dir/raw"
+        std.sys.Fs.create_dir_mode(dir, 448)?
+        std.sys.Fs.create_dir_mode(raw, 448)?
+        // An interruption during staging can leave a partial private file
+        // outside the archive. A subsequent writer must leave it alone.
+        let stale = "$dir/.db-host-stage-42-100"
+        private_text(stale, "partial")?
+        let ticket = "$raw/1.ticket"
+        let sample = "$raw/1.json"
+        save_evidence(ticket, "ticket\n")?
+        let bytes = std.text.repeat("sample\n", 100_000)
+        save_evidence(sample, bytes)?
+        assert exact_text(ticket)? == "ticket\n" && exact_text(sample)? == bytes
+        let saved = std.sys.Fs.lstat(sample)?
+        assert saved.kind == .File && saved.nlink == 1 && (saved.mode & 511) == 384
+        assert (try save_evidence(sample, "different")) is .Err(e) && e.kind == .Exists
+        assert std.sys.Fs.lstat(sample)?.file_id() == saved.file_id() && exact_text(sample)? == bytes
+        let link = "$raw/2.json"
+        std.sys.Fs.symlink(stale, link)?
+        assert (try save_evidence(link, "replacement")) is .Err(e) && e.kind == .Exists
+        assert std.sys.Fs.lstat(link)?.kind == .Symlink && exact_text(stale)? == "partial"
+        assert std.sys.Fs.list_lossless(raw)?.entries.len() == 3
+        assert std.sys.Fs.list_lossless(dir)?.entries.len() == 2
+    }
+}
+
+test "B04 evidence publication never writes through a substituted raw directory" {
+    provide { std.sys.SystemEnv, std.sys.SystemFs } {
+        let temp = std.r#test.TempDir.new()?
+        defer temp.close_quiet()
+        let elsewhere = temp.join("unrelated")?
+        let raw = temp.join("raw")?
+        std.sys.Fs.create_dir_mode(elsewhere, 448)?
+        std.sys.Fs.symlink(elsewhere, raw)?
+        assert (try save_evidence("$raw/1.json", "sample")) is .Err(_)
+        assert std.sys.Fs.list_lossless(elsewhere)?.entries.is_empty()
+    }
+}

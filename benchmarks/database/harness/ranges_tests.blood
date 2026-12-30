@@ -1,0 +1,112 @@
+namespace database_benchmark
+
+// Small synthetic observations test the six-round reduction in isolation.
+priv fn range_samples() -> Vec<WindowStats> {
+    let rows = Vec.new<WindowStats>()
+    for i in 0..ROUNDS {
+        rows.push(WindowStats { offered: 2000, successes: 2000 - i % 3, errors: i % 3,
+            timeouts: i % 2 * (i % 3), retries: i, p50_ns: 10 + i, p95_ns: 30 - i,
+            p99_ns: 40 + i, cpu_us: 1, max_lag_ns: 300 + i, peak_bytes: 40_000 + i,
+            disk_live_bytes: 1000 + i, disk_final_bytes: 500 + i, disk_allocated_bytes: 4096,
+            db_calls: 9000 + i, db_ns: 20_000 + i, missing_timings: i % 3 })
+    }
+    move rows
+}
+
+test "B05 ranges sort each column and compute capacity and CPU cost per round" {
+    let common = range_samples()
+    let lower = Vec.new<WindowStats>()
+    for n in [6658u64, 6661, 6662, 6656, 6661, 6657] {
+        lower.push(WindowStats { offered: 6662, successes: n, errors: 6662 - n })
+    }
+    let cpu: Vec<u64> = [11, 7, 6, 9, 8, 12]
+    for i in 0..ROUNDS { common[i].cpu_us = cpu[i] }
+    let report = aggregate_windows(common, lower)?
+    assert report.lower_successes == CountRange {
+        min: 6656, median: ExactValue { whole: 6659, numerator: 1, denominator: 2 }, max: 6662,
+    }
+    assert report.lower_successes_per_second == RateRange {
+        min: ExactValue { whole: 110, numerator: 14, denominator: 15 },
+        median: ExactValue { whole: 110, numerator: 119, denominator: 120 },
+        max: ExactValue { whole: 111, numerator: 1, denominator: 30 },
+    }
+    // Middle observations are 8000/1999 and 9000/2000. Averaging the
+    // numerators and denominators separately would give a different answer.
+    let r = report.common
+    assert r.cpu_ns_per_success == RateRange {
+        min: ExactValue { whole: 3, numerator: 1, denominator: 333 },
+        median: ExactValue { whole: 4, numerator: 2007, denominator: 7996 },
+        max: ExactValue { whole: 6, numerator: 2, denominator: 333 },
+    }
+    assert r.successes.median.whole == 1999 && r.offered.min == 2000
+    assert r.p50_ns.min == 10 && r.p95_ns.median == ExactValue { whole: 27, numerator: 1, denominator: 2 }
+    assert r.p99_ns.max == 45 && r.max_lag_ns.max == 305 && r.peak_bytes.min == 40_000
+    assert r.disk_live_bytes.max == 1005 && r.disk_final_bytes.min == 500 && r.disk_allocated_bytes.max == 4096
+    assert r.errors.max == 2 && r.timeouts.max == 2 && r.retries.max == 5
+    assert r.db_calls.min == 9000 && r.db_ns.max == 20_005 && r.missing_timings.max == 2
+    assert common[0].cpu_us == 11 && lower[0].successes == 6658
+    let json = std.json.encode(report)
+    let back = std.json.decode<WindowRanges>(json) ?? fail std.sys.io(.Invalid, "ranges JSON")
+    assert std.json.encode(back) == json
+}
+
+test "B05 ranges retain sub-unit ratios and medians above the exact float range" {
+    let rows = range_samples()
+    for i in 0..ROUNDS {
+        rows[i].successes = 1001 + i
+        rows[i].errors = rows[i].offered - rows[i].successes
+        rows[i].disk_live_bytes = std.u64.MAX - i
+    }
+    let result = aggregate_windows(rows, rows)?
+    assert result.common.cpu_ns_per_success.median == ExactValue {
+        whole: 0, numerator: 250875, denominator: 251753,
+    }
+    assert result.common.disk_live_bytes.median == ExactValue {
+        whole: std.u64.MAX - 3, numerator: 1, denominator: 2,
+    }
+    assert middle_mean(exact_rate(7, 2), exact_rate(14, 3)) == ExactValue {
+        whole: 4, numerator: 1, denominator: 12,
+    }
+}
+
+test "B05 ranges match kinds by name and report absent common rounds without zero filling" {
+    let rows = range_samples()
+    let lower = range_samples()
+    lower[2].actions.push(ActionStats { kind: "publish", offered: 1, successes: 1 })
+    for i in 0..ROUNDS {
+        rows[i].actions.push(ActionStats { kind: "post", offered: 100, successes: 100, p95_ns: 10 + i })
+        rows[i].actions.push(ActionStats { kind: "feed", offered: 200, successes: 200 - i % 3,
+            errors: i % 3, db_ns: 300 + i, db_calls: 400 + i, missing_timings: i % 2 })
+        if i % 2 == 1 {
+            rows[i].actions.swap(0, 1)
+            rows[i].actions.push(ActionStats { kind: "friendship", offered: 1, successes: 1 })
+        }
+    }
+    let ranges = aggregate_windows(rows, lower)?
+    assert ranges.actions.len() == 2 && ranges.omitted_actions.len() == 2
+    let feed = ranges.actions[0]
+    assert feed.kind == "feed" && feed.errors.max == 2 && feed.successes.min == 198
+    assert feed.db_ns.min == 300 && feed.db_calls.max == 405 && feed.missing_timings.max == 1
+    assert ranges.actions[1].kind == "post" && ranges.actions[1].p95_ns.median.whole == 12
+    assert ranges.omitted_actions[0].kind == "friendship"
+    assert ranges.omitted_actions[0].missing_rounds == [1u64, 3, 5]
+    assert ranges.omitted_actions[1].kind == "publish"
+    assert ranges.omitted_actions[1].missing_rounds == [1u64, 2, 3, 4, 5, 6]
+    rows[2].actions.push(ActionStats { kind: "feed", offered: 1, successes: 1 })
+    assert (try aggregate_windows(rows, lower)) is .Err(_)
+}
+
+test "B05 ranges reject partial or extra windows, zero successes and unsafe CPU conversion" {
+    let rows = range_samples()
+    let lower = range_samples()
+    assert (try aggregate_windows(rows[0..5], lower)) is .Err(_)
+    assert (try aggregate_windows(rows, lower[1..6])) is .Err(_)
+    rows[4].successes = 0
+    assert (try aggregate_windows(rows, lower)) is .Err(_)
+    assert (try aggregate_windows(lower, rows)) is .Err(_)
+    rows[4].successes = rows[4].offered
+    rows[1].cpu_us = std.u64.MAX / 1000 + 1
+    assert (try aggregate_windows(rows, lower)) is .Err(_)
+    lower.push(WindowStats { offered: 1, successes: 1 })
+    assert (try aggregate_windows(lower, lower)) is .Err(_)
+}

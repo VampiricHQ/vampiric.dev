@@ -1,0 +1,23 @@
+namespace database_benchmark
+
+// Latency runs from the scheduled arrival to the final response. Include
+// failed and late actions in every percentile as required by protocol v3.
+@derive(std.Json)
+pub struct ActionStats {
+    pub kind: str,
+    pub offered: u64 = 0, pub successes: u64 = 0, pub errors: u64 = 0,
+    pub timeouts: u64 = 0, pub retries: u64 = 0,
+    pub p50_ns: u64 = 0, pub p95_ns: u64 = 0, pub p99_ns: u64 = 0,
+    pub db_calls: u64 = 0, pub db_ns: u64 = 0, pub missing_timings: u64 = 0,
+}
+
+@derive(std.Json)
+pub struct WindowStats {
+    pub offered: u64 = 0, pub successes: u64 = 0, pub errors: u64 = 0,
+    pub timeouts: u64 = 0, pub retries: u64 = 0,
+    pub p50_ns: u64 = 0, pub p95_ns: u64 = 0, pub p99_ns: u64 = 0,
+    pub max_lag_ns: u64 = 0, pub cpu_us: u64 = 0, pub peak_bytes: u64 = 0,
+    pub disk_live_bytes: u64 = 0, pub disk_final_bytes: u64 = 0, pub disk_allocated_bytes: u64 = 0,
+    pub db_calls: u64 = 0, pub db_ns: u64 = 0, pub missing_timings: u64 = 0,
+    pub actions: Vec<ActionStats> = [],
+}

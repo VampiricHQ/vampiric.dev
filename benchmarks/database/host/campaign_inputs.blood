@@ -1,0 +1,116 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct CampaignBuild {
+    app: str, provider: str, app_sha256: str, db_sha256: str,
+    version: str, settings: str,
+    configuration: database_benchmark.Configuration,
+}
+
+// The quick preflight starts the SQL and document comparison servers in
+// Docker. Its image fingerprint cannot stand in for a native executable.
+priv fn docker_preflight(provider: str) -> bool {
+    provider == "postgresql" || provider == "mysql" || provider == "mongodb"
+}
+
+priv fn checked_builds(scan: ProfileScan, pins: database_benchmark.RunPins)
+    -> Vec<CampaignBuild> fails { std.sys.IoError } {
+    require(scan.fingerprint == pins.preflight_sha256, "changed preflight archive")?
+    let apps = database_benchmark.preflight_apps()
+    let providers = database_benchmark.preflight_providers()
+    require(scan.failures.is_empty() && scan.verified.len() == apps.len() * providers.len() &&
+            pins.app_revisions.len() == apps.len(), "incomplete campaign preflight")?
+    let builds = Vec.new<CampaignBuild>()
+    for i in 0..scan.verified.len() {
+        let row = scan.verified[i]
+        let app = pins.app_revisions[i / providers.len()]
+        require(app.app == row.app && app.revision == row.revision, "preflight app revision")?
+        let e = row.result ?? fail std.sys.io(.Invalid, "missing preflight result")
+        require(e.host_sha256 == pins.driver_sha256, "preflight driver digest")?
+        if docker_preflight(row.provider) && i >= providers.len() {
+            let first = scan.verified[i % providers.len()].result ?? fail std.sys.io(.Invalid, "missing provider")
+            require(first.backend.image == e.backend.image && first.backend.version == e.backend.version,
+                    "changed Docker image or version")?
+        }
+        builds.push(CampaignBuild {
+            app: row.app.clone(), provider: row.provider.clone(),
+            app_sha256: e.backend.app_sha256.clone(), db_sha256: e.backend.db_sha256.clone(),
+            version: e.backend.version.clone(), settings: e.backend.settings.clone(),
+            configuration: e.configuration.clone(),
+        })
+    }
+    move builds
+}
+
+priv fn preflight_builds(dir: str, pins: database_benchmark.RunPins) -> Vec<CampaignBuild>
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    checked_builds(scan_profiles(dir)?, pins)?
+}
+
+// Pin both projections of the app-by-provider matrix. Embedded databases
+// have no separate process, so identify them by their linked app binary.
+priv fn pin_builds(mut pins: database_benchmark.RunPins, builds: [CampaignBuild]) fails { std.sys.IoError } {
+    let apps = database_benchmark.preflight_apps()
+    let providers = database_benchmark.preflight_providers()
+    require(pins.app_revisions.len() == apps.len() && pins.provider_revisions.len() == providers.len() &&
+            builds.len() == apps.len() * providers.len(), "incomplete campaign builds")?
+    for i in 0..apps.len() {
+        require(pins.app_revisions[i].app == apps[i], "wrong app order")?
+        let row = Vec.new<CampaignBuild>()
+        for j in 0..providers.len() {
+            let build = builds[i * providers.len() + j]
+            require(build.app == apps[i] && build.provider == providers[j], "wrong campaign build order")?
+            let linked = build.provider == "hemocortex-embedded" || build.provider == "sqlite"
+            if docker_preflight(build.provider) {
+                require(build.db_sha256 == builds[j].db_sha256, "native server changed between apps")?
+            }
+            require(hex_value(build.app_sha256) &&
+                    (if linked { build.db_sha256.is_empty() } else { hex_value(build.db_sha256) }),
+                    "invalid campaign executable digest")?
+            row.push(build.clone())
+        }
+        pins.app_revisions[i].builds_sha256 = std.enc.hex_32(std.crypto.sha256("${std.json.encode(row)}\n"))
+    }
+    for j in 0..providers.len() {
+        require(pins.provider_revisions[j].provider == providers[j], "wrong provider order")?
+        let column = Vec.new<str>()
+        for i in 0..apps.len() {
+            let build = builds[i * providers.len() + j]
+            column.push(if build.db_sha256.is_empty() { build.app_sha256.clone() } else { build.db_sha256.clone() })
+        }
+        pins.provider_revisions[j].artifact_sha256 = std.enc.hex_32(std.crypto.sha256("${std.json.encode(column)}\n"))
+    }
+}
+
+priv fn verify_builds(pins: database_benchmark.RunPins, builds: [CampaignBuild]) fails { std.sys.IoError } {
+    let actual = pins.clone()
+    pin_builds(mut actual, builds)?
+    for i in 0..pins.app_revisions.len() {
+        require(actual.app_revisions[i].builds_sha256 == pins.app_revisions[i].builds_sha256,
+                "campaign app builds digest")?
+    }
+    for i in 0..pins.provider_revisions.len() {
+        require(actual.provider_revisions[i].artifact_sha256 == pins.provider_revisions[i].artifact_sha256,
+                "campaign provider artifact digest")?
+    }
+}
+
+priv fn campaign_builds(dir: str, pins: database_benchmark.RunPins) -> Vec<CampaignBuild>
+    needs { std.sys.Fs, std.sys.Env } fails { std.sys.IoError } {
+    let bytes = std.sys.Fs.read_text("$dir/builds.json") ?? fail std.sys.io(.Invalid, "missing builds.json")
+    let builds = std.json.decode<Vec<CampaignBuild>>(bytes) ?? fail std.sys.io(.Invalid, "invalid builds.json")
+    require(bytes == "${std.json.encode(builds)}\n", "noncanonical builds.json")?
+    verify_builds(pins, builds)?
+    let expected = preflight_builds("$dir/preflight", pins)?
+    for i in 0..expected.len() {
+        let first = expected[i]
+        let actual = builds[i]
+        require(first.app == actual.app && first.provider == actual.provider &&
+                first.app_sha256 == actual.app_sha256 &&
+                first.version == actual.version && first.settings == actual.settings &&
+                first.configuration == actual.configuration &&
+                (docker_preflight(first.provider) || first.db_sha256 == actual.db_sha256),
+                "campaign executable differs from preflight")?
+    }
+    move builds
+}

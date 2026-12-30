@@ -1,0 +1,114 @@
+namespace db_host
+
+priv fn archived_actions(file: str) -> Vec<database_benchmark.ActionStats>
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let sample = std.json.decode<Sample>(read(file)?) ?? fail std.sys.io(.Invalid, "missing action sample")
+    let report = sample.driver ?? fail std.sys.io(.Invalid, "missing driver report")
+    breakdown(report)?
+}
+
+test "B04 split 600 Nightwire observations including both failures and the ranked retry" {
+    provide { std.sys.SystemFs } {
+        let stats = archived_actions("micro-traffic/nightwire-server.json")?
+        assert stats.len() == 3
+        let ranked = stats[0]
+        assert ranked.kind == "ranked" && ranked.offered == 420 && ranked.successes == 419
+        assert ranked.errors == 1 && ranked.timeouts == 0 && ranked.retries == 1
+        assert ranked.db_calls == 4_609 && ranked.db_ns == 20_270_919_437 && ranked.missing_timings == 1
+        assert ranked.p50_ns == 47_919_847 && ranked.p95_ns == 54_073_498 && ranked.p99_ns == 98_526_570
+        let vote = stats[1]
+        assert vote.kind == "vote" && vote.offered == 120 && vote.successes == 119
+        assert vote.errors == 1 && vote.retries == 0 && vote.missing_timings == 1
+        assert vote.db_calls == 2_969 && vote.db_ns == 12_446_607_604
+        assert vote.p50_ns == 91_759_058 && vote.p95_ns == 201_601_824 && vote.p99_ns == 506_013_056
+        let reply = stats[2]
+        assert reply.kind == "reply" && reply.offered == 60 && reply.successes == 60
+        assert reply.errors == 0 && reply.retries == 0 && reply.missing_timings == 0
+        assert reply.db_calls == 1_740 && reply.db_ns == 5_469_621_334
+        assert reply.p50_ns == 85_477_806 && reply.p95_ns == 103_740_714 && reply.p99_ns == 394_013_925
+    }
+}
+
+test "B04 Coven keeps 171 failed actions under their scheduled labels" {
+    provide { std.sys.SystemFs } {
+        let stats = archived_actions("traffic/coven-server.json")?
+        assert stats.len() == 4
+        assert stats[0].kind == "feed" && stats[0].errors == 128 && stats[0].retries == 128
+        assert stats[1].kind == "publish" && stats[1].errors == 20 && stats[1].retries == 0
+        assert stats[2].kind == "post" && stats[2].errors == 15 && stats[2].retries == 15
+        assert stats[3].kind == "friendship" && stats[3].errors == 8 && stats[3].retries == 0
+        assert stats[0].p95_ns == 515_085_093 && stats[1].p99_ns == 980_101_922
+    }
+}
+
+priv fn action_fixture() -> Report fails { std.sys.IoError } {
+    let c = Config { app: "coven", root: "", dir: "", mode: "server", unit: "", first: 0,
+                     profile: "micro", size: "quick", offered: 5 }
+    let work = database_benchmark.Plan { members: 100, fixture_sha256: "", trace_sha256: "",
+                                        warmup_sha256: "", warm: [], actions: [] }
+    for i in 0u64..5 {
+        let kind = if i % 2 == 0 { "post" } else { "feed" }
+        work.actions.push(.{ id: i + 1, slot: i, kind, actor: 11, target: 42, path: "/" })
+    }
+    // The first scheduled read dispatches last. It spends 1.5 seconds
+    // queued, so its half-second request reaches the exact timeout.
+    live_report(c, work, 500, 1, [
+        .{ id: 2, kind: "feed", due_ns: 100, dispatched_ns: 110, finished_ns: 131, status: 200,
+           successful: true, retries: 0, timing_complete: true, db_calls: 2, db_ns: 15 },
+        .{ id: 3, kind: "post", due_ns: 200, dispatched_ns: 200, finished_ns: 224, status: 503,
+           successful: true, retries: 0, timing_complete: true },
+        .{ id: 4, kind: "feed", due_ns: 300, dispatched_ns: 300, finished_ns: 310, status: 200,
+           successful: false, retries: 0, timing_complete: true, db_calls: 1, db_ns: 5 },
+        .{ id: 5, kind: "post", due_ns: 400, dispatched_ns: 430, finished_ns: 444, status: 200,
+           successful: true, retries: 0, timing_complete: true, db_calls: 2, db_ns: 12 },
+        .{ id: 1, kind: "post", due_ns: 0, dispatched_ns: 1_500_000_000, finished_ns: 2_000_000_000,
+           status: 200, successful: true, retries: 1, timing_complete: false, db_calls: 2, db_ns: 8 },
+    ])?
+}
+
+test "B05 nearest ranks include queueing, an exact timeout, HTTP failure and an incorrect 200" {
+    let report = action_fixture()?
+    // Even the original positive flags cannot override a deadline or HTTP status.
+    report.observations[0].successful = true
+    report.observations[2].successful = true
+    let stats = breakdown(report)?
+    assert stats.len() == 2
+    let post = stats[0]
+    assert post.kind == "post" && post.offered == 3 && post.successes == 1 && post.errors == 2
+    assert post.timeouts == 1 && post.retries == 1 && post.missing_timings == 2
+    assert post.db_calls == 4 && post.db_ns == 20
+    assert post.p50_ns == 44 && post.p95_ns == 2_000_000_000 && post.p99_ns == 2_000_000_000
+    let feed = stats[1]
+    assert feed.kind == "feed" && feed.successes == 1 && feed.errors == 1 && feed.timeouts == 0
+    assert feed.p50_ns == 10 && feed.p95_ns == 31 && feed.p99_ns == 31
+}
+
+test "B05 refuse missing samples, unsafe labels, impossible times and totals inconsistent with the rows" {
+    let report = action_fixture()?
+    for fault in ["id", "kind", "dispatch", "finish", "overflow", "offered", "successes", "errors",
+                  "timeouts", "retries", "db_calls", "db_ns", "missing_timings", "p50", "p95", "p99"] {
+        let changed = report.clone()
+        match fault {
+            "id" => changed.observations[0].id = 2,
+            "kind" => changed.observations[0].kind = "unapproved label",
+            "dispatch" => changed.observations[1].dispatched_ns = 99,
+            "finish" => changed.observations[1].finished_ns = 110,
+            "overflow" => changed.observations[1].db_ns = std.u64.MAX,
+            "offered" => changed.offered += 1,
+            "successes" => changed.successes += 1,
+            "errors" => changed.errors += 1,
+            "timeouts" => changed.timeouts += 1,
+            "retries" => changed.retries += 1,
+            "db_calls" => changed.db_calls += 1,
+            "db_ns" => changed.db_ns += 1,
+            "missing_timings" => changed.missing_timings += 1,
+            "p50" => changed.p50_ns += 1,
+            "p95" => changed.p95_ns += 1,
+            _ => changed.p99_ns += 1,
+        }
+        assert (try breakdown(changed)) is .Err(_)
+    }
+    report.observations.truncate(0)
+    report.offered = 0
+    assert (try breakdown(report)) is .Err(_)
+}

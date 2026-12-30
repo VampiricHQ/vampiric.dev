@@ -1,0 +1,85 @@
+namespace db_host
+
+priv fn campaign_option(name: str) -> bool {
+    match name {
+        "--audit-window" | "--environment" | "--build-template" | "--seal-pins" |
+        "--campaign-next" | "--freeze-campaign" | "--capture-window" | "--record-failure" |
+        "--window-receipt" | "--verify-run" | "--export-run" | "--audit-controls" | "--run-windows" => true,
+        _ => false,
+    }
+}
+
+priv fn campaign_cli(args: Vec<str>) -> u8
+    needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock,
+            std.sys.Poll, std.sys.Random, std.tasks.Tasks } fails { std.sys.IoError } {
+    let op = args[0]
+    if op == "--run-windows" {
+        if args.len() != 5 { return 2 }
+        run_windows(args[1], args[2], args[3], number(args[4])?)?
+        return 0
+    }
+    if op == "--audit-window" {
+        if args.len() != 3 { return 2 }
+        let audited = audit_control(exact_text(args[1])?, args[2])?
+        std.sys.Stdio.write_out("${std.json.encode(audited)}\n")?
+        return if audited.failure.is_empty() { 0 } else { 1 }
+    }
+    if op == "--verify-run" || op == "--export-run" {
+        if args.len() != 4 || !hex_value(args[2]) { return 2 }
+        let run = open_campaign(args[1], args[2])?
+        verify_receipts(args[1], run)?
+        if op == "--export-run" {
+            export_run(args[3], run)?
+            return 0
+        }
+        let output = match args[3] {
+            "results" => "${database_benchmark.campaign_summary(run.state)?}\n",
+            "csv" => database_benchmark.campaign_csv(run.state)?,
+            "manifest" => "${manifest(run)?}\n",
+            _ => return 2,
+        }
+        std.sys.Stdio.write_out(output)?
+        return 0
+    }
+    if op == "--record-failure" {
+        if args.len() != 3 { return 2 }
+    } else if op == "--capture-window" {
+        if args.len() != 3 && args.len() != 4 { return 2 }
+    } else if args.len() != 2 { return 2 }
+    let dir = args[1]
+    if op == "--audit-controls" {
+        audit_controls(dir)?
+        return 0
+    }
+    if op == "--environment" {
+        std.sys.Stdio.write_out("${std.json.encode(environment(number(dir)?)?)}\n")?
+        return 0
+    }
+    if op == "--build-template" || op == "--seal-pins" {
+        std.sys.Stdio.write_out("${seal_pins(dir, op == "--build-template")?}\n")?
+        return 0
+    }
+    if op == "--campaign-next" {
+        let run = open_campaign(dir)?
+        std.sys.Stdio.write_out("${std.json.encode(run.state.next)}\n")?
+        return 0
+    }
+    if op == "--freeze-campaign" {
+        let run = open_campaign(dir)?
+        require(!run.state.schedule.is_empty(), "unfinished pilots")?
+        std.sys.Stdio.write_out(run.state.schedule)?
+        return 0
+    }
+    let file = lock_journal(dir)?
+    defer std.sys.Fs.close_quiet(move file)
+    let run = open_campaign(dir)?
+    check_freeze(dir, run.state.schedule)?
+    let t = run.state.next ?? fail std.sys.io(.Invalid, "no pending window")
+    if op == "--window-receipt" {
+        let row = raw_receipt(dir, run, t)?
+        std.sys.Stdio.write_out("${std.json.encode(row)}\n")?
+    } else if op == "--record-failure" {
+        record_failure(dir, t, args[2])?
+    } else { capture(args, run, t)? }
+    0
+}

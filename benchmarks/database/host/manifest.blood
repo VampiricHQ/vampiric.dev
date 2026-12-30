@@ -1,0 +1,62 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct SampleLink {
+    sequence: u64, ticket_sha256: str, path: str, sha256: str,
+}
+
+@derive(std.Json)
+priv struct FailureLink { sequence: u64, reason: str }
+
+@derive(std.Json)
+priv struct RunManifest {
+    run_id: str, started_utc: str, protocol_sha256: str, input_digests: str,
+    app_revisions: Vec<database_benchmark.AppPin>, framework_revision: str, driver_revision: str,
+    driver_sha256: str, database_revisions: Vec<database_benchmark.BackendPin>, connector_revisions: Vec<str>,
+    candidate_revision: str, toolchain: str, build_flags: str, host: Host, filesystem: str,
+    cpu_affinity: Vec<Budget>, swap: u64, provider_settings: Vec<CampaignBuild>,
+    pins_sha256: str, environment_sha256: str, preflight_sha256: str, journal_sha256: str,
+    schedule: str, schedule_sha256: str, sample_digests: Vec<SampleLink>, failures: Vec<FailureLink>,
+    gate_failure: str, case_failures: Vec<database_benchmark.CampaignIssue>,
+}
+
+priv fn manifest(run: Campaign) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let p = run.state.pins
+    let e = run.environment
+    let (gate_failure, case_failures) = database_benchmark.campaign_issues(run.state)?
+    let result = RunManifest {
+        run_id: p.run_id.clone(), started_utc: e.started_utc.clone(), protocol_sha256: p.protocol_sha256.clone(),
+        input_digests: checked_inputs(false)?, app_revisions: p.app_revisions.clone(),
+        framework_revision: p.framework_revision.clone(), driver_revision: p.driver_revision.clone(),
+        driver_sha256: p.driver_sha256.clone(), database_revisions: p.provider_revisions.clone(), connector_revisions: [],
+        candidate_revision: p.candidate_revision.clone(), toolchain: p.toolchain.clone(), build_flags: e.build_flags.clone(),
+        host: e.host.clone(), filesystem: e.host.filesystem.clone(), cpu_affinity: [], swap: e.swap_bytes,
+        provider_settings: run.builds.clone(), pins_sha256: hash_bytes("${std.json.encode(p)}\n"),
+        environment_sha256: p.environment_sha256.clone(), preflight_sha256: p.preflight_sha256.clone(),
+        journal_sha256: run.journal_sha256.clone(), schedule: "frozen.json",
+        schedule_sha256: hash_bytes(run.state.schedule), sample_digests: [], failures: [],
+        gate_failure, case_failures,
+    }
+    require(hash_bytes(result.input_digests) == p.inputs_sha256, "changed inputs during verification")?
+    for profile in ["micro", "small-vps", "standard-vps"] {
+        result.cpu_affinity.push(budget(profile, e.first_cpu)?)
+    }
+    for provider in p.provider_revisions { result.connector_revisions.push(provider.connector_revision.clone()) }
+    for r in run.state.receipts {
+        let n = r.ticket.sequence
+        result.sample_digests.push(.{ sequence: n, ticket_sha256: hash_bytes(ticket_source(r.ticket)),
+            path: "raw/$n.json", sha256: r.evidence_sha256.clone() })
+        if !r.failure.is_empty() { result.failures.push(.{ sequence: n, reason: r.failure.clone() }) }
+    }
+    std.json.encode(result)
+}
+
+priv fn export_run(dir: str, run: Campaign) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let json = database_benchmark.campaign_summary(run.state)?
+    let csv = database_benchmark.campaign_csv(run.state)?
+    let index = manifest(run)?
+    std.sys.Fs.create_dir_mode(dir, 448)?
+    private_text("$dir/results.json", "$json\n")?
+    private_text("$dir/summary.csv", csv)?
+    private_text("$dir/manifest.json", "$index\n")?
+}

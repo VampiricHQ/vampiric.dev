@@ -35,6 +35,38 @@ test "B04 PostgreSQL reopens on a dedicated loopback port with read-only transac
     assert !pg_command(c, 45123, false).args.contains("default_transaction_read_only=on")
 }
 
+test "B04 PostgreSQL readback binds settings to the private primary and a numeric 18 release" {
+    let policy = "180007|on|on|on|read committed"
+    let dir = "/private/trial/data"
+    let identity = "on|off|f|127.0.0.1|45123|$dir"
+    let (version, settings) = pg_readback("$policy\n$identity\n", dir, 45123, false)?
+    assert version == "180007" && settings == policy
+    // Old exploratory archives omitted both fields. A partially populated
+    // one is never a legacy record. New formal windows require pg_settings.
+    let proc = Started { supervisor: 1, app_pid: 2, port: 45125 }
+    check_server_settings("postgres", proc)?
+    proc.db_version = version.clone()
+    assert (try check_server_settings("postgres", proc)) is .Err(_)
+    proc.db_settings = settings.clone()
+    check_server_settings("postgres", proc)?
+    proc.db_settings = "180007|on|off|on|read committed"
+    assert (try check_server_settings("postgres", proc)) is .Err(_)
+    assert !pg_settings("", "") && !pg_settings("180006", settings)
+    for bad in ["17", "170012", "18007", "18000x", "1800071", "18.7"] {
+        assert !pg_settings(bad, "$bad|on|on|on|read committed")
+    }
+    for bad in ["off|on|on|read committed", "on|off|on|read committed", "on|local|on|read committed",
+                "on|on|off|read committed", "on|on|on|serializable", "on|on|on|read committed|extra"] {
+        assert (try pg_readback("180007|$bad\n$identity", dir, 45123, false)) is .Err(_)
+    }
+    for wrong in ["off|off|f|127.0.0.1|45123|$dir", "on|on|f|127.0.0.1|45123|$dir",
+                  "on|off|t|127.0.0.1|45123|$dir", "on|off|f|127.0.0.1|45124|$dir",
+                  "on|off|f|127.0.0.1|45123|/other", "$identity\nextra"] {
+        assert (try pg_readback("$policy\n$wrong", dir, 45123, false)) is .Err(_)
+    }
+    assert (try pg_readback("$policy\n$identity", dir, 45123, true)) is .Err(_)
+}
+
 @timeout(ms: 180_000)
 test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and successful exports" {
     provide { std.sys.SystemEnv, std.sys.SystemFs, std.sys.SystemProcess, std.sys.Random.Live,
@@ -60,6 +92,10 @@ test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and
         let db = std.sys.spawn_io(pg_command(c, port, true), std.sys.SpawnOptions.piped())?
         defer db.abort()
         pg_wait(c, mut db, port)?
+        let (version, settings) = pg_inspect(c, port, key, true)?
+        assert pg_settings(version, settings)
+        assert (try pg_inspect(c, port, key, false)) is .Err(_)
+        assert !std.sys.Fs.exists(temp.join("inspect.pgpass")?)?
         let pidfile = "${c.dir}/data/postmaster.pid"
         assert (try pg_closed_id(c)) is .Err(_)
         stop(mut db)?
@@ -69,6 +105,9 @@ test "B04 PostgreSQL reopens the same disposable cluster and stops on failed and
         let writer = std.sys.spawn_io(pg_command(c, port2, false), std.sys.SpawnOptions.piped())?
         defer writer.abort()
         pg_wait(c, mut writer, port2)?
+        let (writer_version, writer_settings) = pg_inspect(c, port2, key, false)?
+        assert writer_version == version && writer_settings == settings
+        assert !std.sys.Fs.exists(temp.join("inspect.pgpass")?)?
         let cfg = temp.join("db.json")?
         private_text(cfg, std.json.encode(PgConfig { user: "postgres", database: "postgres", password: key, port: port2 }))?
         let setup = app_command(c, trial_executable(c), ["db", "prepare", "--database", "pg:$cfg"])

@@ -1,0 +1,146 @@
+namespace database_benchmark
+
+priv fn summary_report(state: RunState) -> CampaignResult fails { std.sys.IoError } {
+    let json = campaign_summary(state)?
+    assert !json.ends_with("\n")
+    std.json.decode<CampaignResult>(json) ?? fail std.sys.io(.Invalid, "unreadable campaign result")
+}
+
+@timeout(ms: 180_000)
+test "B05 campaign summary retains all windows, uses paired outcomes and emits stable CSV" {
+    let (source, ledger) = mock_windows(false)?
+    let state = run_state(source, "inputs", ledger)?
+    let report = summary_report(state)?
+    assert report.finished && report.gate_failure.is_empty()
+    assert report.protocol_sha256 == PROTOCOL_SHA256 && report.schedule_sha256 == digest(state.schedule)
+    assert report.cases.len() == 54 && report.comparisons.len() == 36
+    assert report.windows.len() == state.pilot_count + 972
+    assert report.windows[0].receipt.ticket.kind == "pilot"
+    assert report.windows[0].workload == "pass" && report.windows[2].workload == "overload"
+    assert report.windows[2].gate_failure.is_empty()
+    let common = report.windows[state.pilot_count]
+    assert common.receipt.ticket.kind == "common" && common.receipt.ticket.offered == 300
+    assert common.successes_per_second == .Some(ExactValue { whole: 5 })
+    assert common.cpu_ns_per_success == .Some(ExactValue { whole: 1_001_000 })
+    let upper = report.windows[state.pilot_count + 2]
+    assert upper.receipt.ticket.kind == "upper" && upper.workload == "overload" && upper.gate_failure.is_empty()
+    for row in report.cases {
+        assert row.gate_failure.is_empty()
+        let ranges = row.ranges ?? fail std.sys.io(.Invalid, "missing cell ranges")
+        assert ranges.common.p95_ns.median.whole == 73_500_000
+        assert ranges.common.cpu_ns_per_success.median.whole == 1_003_500
+        assert ranges.actions.len() >= 3 && ranges.omitted_actions.is_empty()
+        let expected = if row.cell.provider == "sqlite" { 10u64 } else { 20u64 }
+        assert ranges.lower_successes_per_second.median == ExactValue { whole: expected }
+    }
+    for pair in report.comparisons {
+        if pair.baseline == "sqlite" { assert pair.outcome == "mixed" }
+        else { assert pair.baseline == "postgresql" && pair.outcome == "tie" }
+    }
+    let csv = campaign_csv(state)?
+    assert csv.ends_with("\n") && !csv.contains("\r") && csv == campaign_csv(state)?
+    let n = 0u64
+    for line in csv.lines() {
+        let row = line.split(",")
+        assert row.len() == 30
+        if n == 0 {
+            assert row[0] == "sequence" && row[27] == "successes_per_second" && row[28] == "cpu_ns_per_success"
+        } else {
+            assert row[0] == "$n" && row[29] == state.receipts[n - 1].evidence_sha256
+            if n <= state.pilot_count { assert row[7] == "pilot" }
+            if n == state.pilot_count + 1 {
+                assert row[7] == "common" && row[8] == "300" && row[9] == "pass" && row[10].is_empty()
+                assert row[27] == "5.000000000" && row[28] == "1001000.000000000"
+            }
+        }
+        n += 1
+    }
+    assert n == state.receipts.len() + 1
+}
+
+@timeout(ms: 180_000)
+test "B05 campaign summary preserves pilot failures and partial metrics without comparing any pair" {
+    let (source, ledger) = mock_windows(true)?
+    let state = run_state(source, "inputs", ledger)?
+    let last = state.receipts.len() - 1
+    state.receipts[last].failure = "interrupted"
+    let report = summary_report(state)?
+    assert report.finished && report.gate_failure.contains("oom") && report.comparisons.is_empty()
+    assert report.windows[last].gate_failure == "interrupted" && report.windows[last].receipt.metrics is .Some
+    assert report.windows[last].cpu_ns_per_success.is_none()
+    let missing = 0u64
+    let retired = 0u64
+    for c in report.cases {
+        if c.cell.provider == "sqlite" {
+            assert c.gate_failure == "oom" && c.ranges.is_none()
+            missing += 1
+        } else if c.gate_failure == "interrupted" {
+            assert c.ranges.is_none()
+            retired += 1
+        } else { assert c.ranges is .Some && c.gate_failure.is_empty() }
+    }
+    assert missing == 9 && retired == 1
+    let skipped = 0u64
+    for line in campaign_csv(state)?.lines() {
+        let row = line.split(",")
+        assert row.len() == 30
+        if row[10] == "oom" {
+            assert row[7] == "pilot" && row[9] == "invalid"
+            for i in 11..29 { assert row[i].is_empty() }
+            skipped += 1
+        }
+        if row[10] == "interrupted" {
+            assert !row[11].is_empty() && row[27].is_empty() && row[28].is_empty()
+        }
+    }
+    assert skipped == missing
+}
+
+@timeout(ms: 180_000)
+test "B05 campaign summary blocks valid-looking comparisons on one disputed or invalid boundary" {
+    let (source, ledger) = mock_windows(false)?
+    let state = run_state(source, "inputs", ledger)?
+    let n = state.receipts.len() - 1
+    let last = state.receipts[n]
+    let m = mock_window_stats(last.ticket, false)
+    assert last.ticket.kind == "upper"
+    m.p95_ns = MAX_P95_NS
+    state.receipts[n].metrics = .Some(m.clone())
+    let unresolved = summary_report(state)?
+    assert unresolved.gate_failure.contains("upper-passed") && unresolved.comparisons.is_empty()
+    assert unresolved.windows[n].workload == "pass"
+    m.p95_ns += 1
+    m.max_lag_ns = MAX_LAG_NS + 1
+    state.receipts[n].metrics = .Some(move m)
+    let invalid = summary_report(state)?
+    assert invalid.gate_failure.contains("generator-overload") && invalid.comparisons.is_empty()
+    assert invalid.windows[n].workload == "invalid"
+    state.receipts.truncate(n)
+    state.finished = false
+    let partial = summary_report(state)?
+    assert partial.gate_failure == "campaign incomplete" && partial.comparisons.is_empty()
+    assert partial.windows.len() == n && partial.cases[0].ranges is .Some
+}
+
+test "B05 campaign summary distinguishes zero successes from absent metrics and failed workload limits" {
+    let source = std.json.encode(test_run_pins())
+    let state = run_state(source, "inputs", "")?
+    let empty = summary_report(state)?
+    assert !empty.finished && empty.cases.len() == 54 && empty.comparisons.is_empty()
+    assert empty.gate_failure == "campaign incomplete" && empty.windows.is_empty()
+    let t = state.next ?? fail std.sys.io(.Invalid, "missing pilot")
+    let m = mock_window_stats(t, true)
+    m.successes = 0
+    m.errors = m.offered
+    let r = WindowReceipt { ticket: t.clone(), evidence_sha256: digest("zero successes"), metrics: .Some(move m) }
+    let cells = matrix()
+    let pilot = campaign_window(r, cells)?
+    assert pilot.successes_per_second == .Some(ExactValue { whole: 0 }) && pilot.cpu_ns_per_success.is_none()
+    assert pilot.workload == "overload" && pilot.gate_failure.is_empty()
+    r.ticket.kind = "lower"
+    assert campaign_window(r, cells)?.gate_failure == "lower-overload"
+    r.ticket.kind = "common"
+    assert campaign_window(r, cells)?.gate_failure == "common-overload"
+    assert csv_rate(.Some(exact_rate(2, 3))) == "0.666666667"
+    assert csv_rate(.None) == ""
+}

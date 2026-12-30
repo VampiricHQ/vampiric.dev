@@ -172,8 +172,14 @@ priv fn exercise(args: Vec<str>) -> (Evidence, str)
     let mode = args[3]
     require(database_benchmark.identity_failure(mode, mode).is_empty(), "unknown provider")?
     require(args[2].starts_with("/") && (mode == "mongodb") == (args.len() == 6), "expected checkout and optional replica helpers")?
-    let dir = std.r#test.TempDir.new_in("${args[2]}/tmp", "private-preflight")?
+    // MySQL connects through a Linux pathname socket. Keep its disposable
+    // directory short, and diagnose a long checkout before starting Docker.
+    let prefix = if mode == "mysql" { "m" } else { "private-preflight" }
+    let dir = std.r#test.TempDir.new_in("${args[2]}/tmp", prefix)?
     defer dir.close_quiet()
+    if mode == "mysql" {
+        require("${dir.path()}/sock/mysql.sock".len() < 108, "MySQL socket path too long, use a shorter checkout")?
+    }
     let c = Config { app: app.clone(), root: args[2].clone(), dir: dir.path().clone(), mode: mode.clone(),
                      unit: "", first: 0, profile: "", size: "quick" }
     let work = database_benchmark.prepare(app, "quick", 1, 100, "${c.dir}/fixture.csv")?
