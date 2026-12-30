@@ -238,10 +238,14 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.St
         }
     }
     if args.len() == 3 && (args[0] == "--verify-native" || args[0] == "--verify-rank" || args[0] == "--rank-chart" ||
+                           args[0] == "--verify-burst" || args[0] == "--burst-chart" ||
                            args[0] == "--verify-views" || args[0] == "--verify-traffic" ||
                            args[0] == "--verify-micro-traffic" || args[0] == "--verify-pinned-readers" ||
                            args[0] == "--verify-coven" || args[0] == "--coven-chart") {
         let checked = if args[0] == "--verify-native" { try verify_native(args[1], args[2]) }
+            else if args[0] == "--verify-burst" || args[0] == "--burst-chart" {
+                try verify_burst(args[1], args[2], args[0] == "--burst-chart")
+            }
             else if args[0] == "--verify-pinned-readers" { try verify_pinned_readers(args[1], args[2]) }
             else if args[0] == "--verify-views" || args[0] == "--verify-traffic" || args[0] == "--verify-micro-traffic" {
                 try verify_screens(args[1], args[2], args[0] != "--verify-views", args[0] == "--verify-micro-traffic")

@@ -1,0 +1,50 @@
+namespace db_host
+
+@timeout(ms: 120_000)
+test "recompute the two Nightwire writer pairs from 2400 HTTP actions and four cold reopens" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/burst-v1"
+        let pin = "1e0a8ac3c690ef6e095ef96cbbd1ed45151c454903f49ee2dbaea5900060cf77"
+        assert (try replay_burst(dir, hash_bytes("other"))) is .Err(_)
+        let (csv, svg) = replay_burst(dir, pin)?
+        assert csv == exact_text("$dir/summary.csv")?
+        assert svg == exact_text("$dir/latency.svg")?
+    }
+}
+
+@timeout(ms: 120_000)
+test "the old server blocked subsequent commands on 14 refusals and rejected two HTTP requests" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = "../results/burst-v1/diagnosis"
+        let raw = exact_text("$dir/traced.json")?
+        let audit = audit_control(raw, "06c0795921d3d3782f8dae62c06f11804a96e8144e27684a5006f39a8e5bb78d")?
+        assert audit.failure == "missing-evidence" && !audit.history_verified
+        assert audit.metrics.successes == 598 && audit.metrics.errors == 2
+        let sample = std.json.decode<Sample>(raw)?
+        let d = sample.driver ?? fail std.sys.io(.Invalid, "missing report")
+        for i in [433u64, 556u64] {
+            let refused = d.observations[i]
+            assert refused.active == 5 && refused.status == 503 && refused.db_calls == 0
+            for j in (i - 4)..i {
+                assert d.observations[j].finished_ns > refused.dispatched_ns
+            }
+        }
+        let times = exact_text("$dir/times.csv")?
+        assert hash_bytes(times) == "0d88e3330d7ca7989108165ecd9b51ab07a63546e139836c98407d922db72741"
+        let busy = 0u64
+        let end = 0u64
+        for line in times.lines() {
+            let fields = line.split(",")
+            assert fields.len() == 6
+            let start = number(fields[0])?
+            let duration = number(fields[5])?
+            assert start >= end
+            end = start + duration
+            if fields[4] == "busy" {
+                assert fields[3] == "writer" && duration >= 120_000_000 && duration < 122_000_000
+                busy += 1
+            }
+        }
+        assert busy == 14
+    }
+}

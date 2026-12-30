@@ -1,0 +1,37 @@
+--- vendor/server/connection.blood
++++ vendor/server/connection.blood
+@@ -38 +38 @@
+-priv fn read_frame(mut peer: Peer, mut poll: std.sys.Poller)
++priv fn read_frame(mut peer: Peer, mut poll: std.sys.Poller, mut trace: str)
+@@ -57,0 +58 @@
++    let t = std.sys.Clock.now()
+@@ -60,0 +62,9 @@
++            let name = match command {
++                .Begin(.Immediate) => "writer",
++                .Begin(_) => "reader",
++                .Commit(_) => "commit",
++                .Run { kind: .Exec, .. } => "exec",
++                .Run { .. } => "read",
++                _ => "misc"
++            }
++            trace.push("$t,${peer.token.raw},$id,$name,")
+@@ -66,0 +77,2 @@
++    let code = if response is .Error(.Busy) { "busy" } else if response is .Error(_) { "error" } else { "ok" }
++    trace.push("$code,${std.sys.Clock.now()-t}\n")
+--- vendor/server/listener.blood
++++ vendor/server/listener.blood
+@@ -38 +38 @@
+-priv fn pump(mut peer: Peer, mut poll: std.sys.Poller, event: std.sys.PollEvent)
++priv fn pump(mut peer: Peer, mut poll: std.sys.Poller, event: std.sys.PollEvent, mut trace: str)
+@@ -42 +42 @@
+-    else { read_frame(mut peer, mut poll)? }
++    else { read_frame(mut peer, mut poll, mut trace)? }
+@@ -48 +48 @@
+-    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process, std.sys.Signals, std.sys.Stdio, sql.Db }
++    needs { std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Process, std.sys.Signals, std.sys.Stdio, sql.Db, std.sys.Fs }
+@@ -63,0 +64,2 @@
++    let trace = ""
++    defer { let _ = try std.sys.write_text("TRACE_DESTINATION", trace) }
+@@ -75 +77 @@
+-                if (try pump(mut peers[i], mut poll, event)) is .Err(_) {
++                if (try pump(mut peers[i], mut poll, event, mut trace)) is .Err(_) {

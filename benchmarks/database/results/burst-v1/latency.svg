@@ -1,0 +1,55 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='1440' height='800' viewBox='0 0 1440 800' font-family='Dank Mono, DejaVu Sans Mono, monospace' role='img' aria-labelledby='title desc'>
+<title id='title'>Hemocortex server on Nightwire, p95 latency</title>
+<desc id='desc'>Each trial scheduled 600 actions in one minute. First pair 46.1 ms before and 25.2 ms after. Second pair 48.1 ms before and 23.8 ms after. Shorter is faster.</desc>
+<rect width='1440' height='800' fill='#221f27'/>
+<text x='56' y='51' font-size='25' fill='#ff6188' text-anchor='start' font-weight='700'>HEMOCORTEX  /  SERVER</text>
+<text x='1384' y='51' font-size='25' fill='#d3cdd4' text-anchor='end' font-weight='400'>10,000 members  ·  1 CPU  ·  512 MiB</text>
+<text x='54' y='115' font-size='48' fill='#fff7d9' text-anchor='start' font-weight='700'>Nightwire before and after writer changes</text>
+<text x='56' y='166' font-size='26' fill='#d3cdd4' text-anchor='start' font-weight='400'>420 reads, 120 votes and 60 replies in one minute</text>
+<text x='1384' y='166' font-size='29' fill='#ffd866' text-anchor='end' font-weight='700'>Shorter is faster</text>
+<rect x='28' y='195' width='1384' height='240' rx='16' fill='#302c36'/>
+<text x='56' y='241' font-size='30' fill='#fff7d9' text-anchor='start' font-weight='700'>Pair 1  ·  Original build first</text>
+<text x='1068' y='241' font-size='24' fill='#d3cdd4' text-anchor='end' font-weight='400'>p95 latency</text>
+<path d='M210 262v116' stroke='#574e5e' stroke-width='2'/>
+<text x='210' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>0 ms</text>
+<path d='M374 262v116' stroke='#574e5e' stroke-width='2'/>
+<text x='374' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>20 ms</text>
+<path d='M538 262v116' stroke='#574e5e' stroke-width='2'/>
+<text x='538' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>40 ms</text>
+<path d='M702 262v116' stroke='#574e5e' stroke-width='2'/>
+<text x='702' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>60 ms</text>
+<path d='M866 262v116' stroke='#574e5e' stroke-width='2'/>
+<text x='866' y='410' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>80 ms</text>
+<text x='56' y='298' font-size='28' fill='#d3cdd4' text-anchor='start' font-weight='400'>Before</text>
+<rect x='210' y='273' width='378' height='32' rx='3' fill='#d3cdd4'/>
+<text x='1068' y='298' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='400'>46.1 ms</text>
+<text x='56' y='359' font-size='28' fill='#ff6188' text-anchor='start' font-weight='400'>After</text>
+<rect x='210' y='334' width='206' height='32' rx='3' fill='#ff6188'/>
+<text x='1068' y='359' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='400'>25.2 ms</text>
+<path d='M1100 227v176' stroke='#574e5e' stroke-width='2'/>
+<text x='1254' y='311' font-size='58' fill='#ff88a5' text-anchor='middle' font-weight='700'>1.83×</text>
+<text x='1254' y='354' font-size='28' fill='#fff7d9' text-anchor='middle' font-weight='400'>faster</text>
+<rect x='28' y='451' width='1384' height='240' rx='16' fill='#302c36'/>
+<text x='56' y='497' font-size='30' fill='#fff7d9' text-anchor='start' font-weight='700'>Pair 2  ·  Updated build first</text>
+<text x='1068' y='497' font-size='24' fill='#d3cdd4' text-anchor='end' font-weight='400'>p95 latency</text>
+<path d='M210 518v116' stroke='#574e5e' stroke-width='2'/>
+<text x='210' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>0 ms</text>
+<path d='M374 518v116' stroke='#574e5e' stroke-width='2'/>
+<text x='374' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>20 ms</text>
+<path d='M538 518v116' stroke='#574e5e' stroke-width='2'/>
+<text x='538' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>40 ms</text>
+<path d='M702 518v116' stroke='#574e5e' stroke-width='2'/>
+<text x='702' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>60 ms</text>
+<path d='M866 518v116' stroke='#574e5e' stroke-width='2'/>
+<text x='866' y='666' font-size='22' fill='#d3cdd4' text-anchor='middle' font-weight='400'>80 ms</text>
+<text x='56' y='554' font-size='28' fill='#d3cdd4' text-anchor='start' font-weight='400'>Before</text>
+<rect x='210' y='529' width='394' height='32' rx='3' fill='#d3cdd4'/>
+<text x='1068' y='554' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='400'>48.1 ms</text>
+<text x='56' y='615' font-size='28' fill='#ff6188' text-anchor='start' font-weight='400'>After</text>
+<rect x='210' y='590' width='195' height='32' rx='3' fill='#ff6188'/>
+<text x='1068' y='615' font-size='28' fill='#fff7d9' text-anchor='end' font-weight='400'>23.8 ms</text>
+<path d='M1100 483v176' stroke='#574e5e' stroke-width='2'/>
+<text x='1254' y='567' font-size='58' fill='#ff88a5' text-anchor='middle' font-weight='700'>2.02×</text>
+<text x='1254' y='610' font-size='28' fill='#fff7d9' text-anchor='middle' font-weight='400'>faster</text>
+<text x='56' y='752' font-size='23' fill='#d3cdd4' text-anchor='start' font-weight='400'>P95 from scheduled arrival to final page. All 600 actions passed in every trial. Exploratory.</text>
+</svg>

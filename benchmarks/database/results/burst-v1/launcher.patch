@@ -1,0 +1,7 @@
+--- lib/standalone/main.blood
++++ lib/standalone/main.blood
+@@ -15 +15,3 @@
+-    provide { vamp_hemocortex.Open(args[0]) } { hc_server.serve(port)? }
++    let .Embedded(path) = vamp_hemocortex.target(args[0])? else { return 2 }
++    // The database loop must keep serving the writer while clients back off.
++    hc_server.serve_file(path, port)?

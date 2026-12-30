@@ -1,5 +1,7 @@
 # Nightwire with indexed ranking and smaller rollback copies
 
+**Follow-up.** [Tracing the two server errors](../burst-v1/) identified waits inside the database loop. After changing writer admission, four separate runs finished all 600 actions and passed the restart check.
+
 **Embedded Hemocortex finished 600 actions without retries and reopened all 260,174 expected records** when we set `MALLOC_ARENA_MAX=1` for the disposable Linux service. The identical app binary ran out of memory with the host's normal allocator configuration. This is one observation per setting. It merits a repeat on another machine before recommending a default.
 
 The [original comparison](../snapshots-v1/) used the public app pins. On December 30, 2026 we tested a [development engine](https://github.com/VampiricHQ/hemocortex/commit/d4f81931a12ed60da41e973cce4b57054abb9ace) with the same fixture, limits, scheduled requests and commit policy. Explicit inserts can undo appended rows and restore index and identity state. Updates keep a rollback copy of only the modified table. For the ranking read, a three-column index can locate the requested offset directly even when the two sort directions differ.
