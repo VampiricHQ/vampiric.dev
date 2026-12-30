@@ -1,0 +1,170 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct Sample {
+    exploratory: bool = true,
+    app: str, mode: str, budget: Budget, host: Host, service: str, cpu_max: str,
+    processes: Started, threads_before: u64, threads_after: u64,
+    before: Counters, after: Counters, cpu_us: u64,
+    peak_bytes: u64, disk_live_bytes: u64, disk_final_bytes: u64, disk_allocated_bytes: u64,
+    memory_events_clear: bool,
+    driver: Option<Report>,
+}
+
+// There is deliberately no remote host, port, SQL URI or cookie input.
+priv fn get(port: u16, path: str, cookie: str) -> str
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let reply = exchange(port, path, cookie, "")?
+    require(reply.status == 200, "app request failed")?
+    move reply.cookie
+}
+
+priv fn service(c: Config, b: Budget, omit_memory: bool) -> std.sys.Command
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    let cmd = std.sys.command("/usr/bin/systemd-run")
+    let quota = b.cores * 100
+    cmd.args = ["--user", "--quiet", "--pipe", "--wait", "--collect", "--service-type=exec",
+                "--expand-environment=no", "--unit=${c.unit}", "--property=KillMode=control-group",
+                "--property=RuntimeMaxSec=90", "--property=TimeoutStopSec=5", "--property=CPUAccounting=yes",
+                "--property=MemoryAccounting=yes", "--property=CPUQuota=$quota%",
+                "--property=CPUAffinity=${b.cpus}", "--property=MemorySwapMax=0"]
+    if !omit_memory { cmd.args.push("--property=MemoryMax=${b.memory_bytes}") }
+    cmd.args.push("--")
+    cmd.args.push(std.sys.Fs.read_link("/proc/self/exe")?)
+    cmd.args.push("--worker")
+    cmd.args.push(std.json.encode(c))
+    cmd
+}
+
+priv fn marker(file: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let dir = "$file.head"
+    require(std.sys.Fs.lstat(dir)?.kind == .Dir, "expected a journal marker directory")?
+    let names = std.sys.Fs.list_lossless(dir)?
+    require(names.invalid.is_empty() && names.entries.len() == 1, "expected one marker")?
+    let name = names.entries[0].name
+    require(name.len() == 64 && std.enc.is_lower_hex(name), "malformed journal marker")?
+    let entry = std.sys.Fs.lstat("$dir/$name")?
+    require(entry.kind == .File && entry.len == 0, "wrong journal marker type")?
+    let bytes = std.enc.hex_decode_vec(name) ?? fail std.sys.io(.Invalid, "marker name")
+    let data = bytes.view_of()
+    require(data[0..8] == b"HCXHEAD2" && std.hash.crc32c(data[0..28]) == std.bytes.load_u32_le(data, 28),
+        "invalid journal marker checksum")?
+    require(std.bytes.load_u64_le(data, 8) == std.sys.Fs.lstat(file)?.len &&
+        std.bytes.load_u64_le(data, 16) > 0, "incomplete journal")?
+}
+
+priv fn check_file(c: Config) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let file = journal(c)
+    let fd = std.sys.Fs.open(file, .ReadNonBlockNoFollow)?
+    defer std.sys.Fs.close_quiet(move fd)
+    let magic = if c.mode == "sqlite" { b"SQLite format 3\0" } else { b"HEMOCORTEX\0\x02WAL\n" }
+    let header = std.bytes.Bytes.new()
+    require(std.sys.Fs.read_at(fd, 0, 16, mut header)? == 16 && header.view_of() == magic, "wrong database file")?
+    if c.mode != "sqlite" { marker(file)? }
+}
+
+priv fn probe(c: Config, omit_memory: bool, driver_path: str) -> Sample
+    needs { std.sys.Fs, std.sys.Process, std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    check_config(c)?
+    let b = budget(c.profile, c.first)?
+    let parent = std.path.parent(c.dir) ?? fail std.sys.io(.Invalid, "trial directory")
+    let host = metadata(c.first, b, parent)?
+    let command = service(c, b, omit_memory)?
+    let child = std.sys.spawn_io(command, std.sys.SpawnOptions.piped())?
+    defer child.abort()
+    errdefer {
+        child.close_stdin()
+        let _ = try child.wait_within(15_000_000_000)
+    }
+    let line = startup(mut child)?
+    require(!omit_memory, "negative test unexpectedly admitted")?
+    let info = std.json.decode<Started>(line) ?? fail std.sys.io(.Invalid, "invalid service announcement")
+    let group = cgroup_for(info.supervisor)?
+    require(group.ends_with("/${c.unit}") && group != cgroup_for(std.sys.Process.pid().to_u64())?, "missing isolated cgroup")?
+    require((c.mode == "server") == (info.db_pid != 0), "untracked database")?
+    verify_budget(group, b)?
+    let cpu_max = read("$group/cpu.max")?
+    let pids = members(info)
+    let _ = get(info.port, "/ready", "")?
+    let cookie = get(info.port, "/", "")?
+    require(cookie.contains("="), "missing private session")?
+    check_file(c)?
+    let threads_before = verify_members(group, b.cpus, pids)?
+    let window = if driver_path.is_empty() {
+        let meter = begin_peak(group)?
+        defer std.sys.Fs.close_quiet(move meter)
+        let before = snapshot(group)?
+        let _ = get(info.port, "/", cookie)?
+        let fresh = get(info.port, "/", "")?
+        require(fresh.contains("=") && fresh != cookie, "missing independent session")?
+        Window { before, after: snapshot(group)?, peak_bytes: peak(meter)?, driver: .None }
+    } else {
+        let target = Target { app: c.app.clone(), port: info.port, app_pid: info.app_pid, unit: c.unit.clone() }
+        driven_window(driver_path, target, group, host.driver_cpu, b, pids)?
+    }
+    let Window { before, after, peak_bytes, driver } = move window
+    let threads_after = verify_members(group, b.cpus, pids)?
+    verify_budget(group, b)?
+    require(affinity(std.sys.Process.pid().to_u64())? == host.driver_cpu, "driver affinity changed")?
+    let disk_live_bytes = disk_bytes(c.dir, false)?
+    child.write_all(b"x")?
+    child.close_stdin()
+    require(child.wait_within(15_000_000_000)? == .Some(.Code(0)), "unclean service shutdown")?
+    let final_events = std.sys.Fs.read_text("$group/cgroup.events") ?? ""
+    if !final_events.is_empty() { require(field(final_events, "populated")? == "0", "live trial after shutdown")? }
+    check_file(c)?
+    let clear = no_pressure(before) && no_pressure(after) && peak_bytes <= b.memory_bytes
+    require(peak_bytes > 0 && after.cpu_us >= before.cpu_us, "invalid resource counters")?
+    Sample {
+        app: c.app.clone(), mode: c.mode.clone(), budget: move b, host: move host, service: c.unit.clone(), cpu_max,
+        processes: info, threads_before, threads_after, cpu_us: after.cpu_us - before.cpu_us,
+        peak_bytes, disk_live_bytes, disk_final_bytes: disk_bytes(c.dir, false)?,
+        disk_allocated_bytes: disk_bytes(c.dir, true)?, memory_events_clear: clear,
+        before: move before, after: move after, driver,
+    }
+}
+
+priv fn run(args: Vec<str>) -> u8
+    needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let driven = args.len() == 8 && args[6] == "--driver" && args[7].starts_with("/")
+    if (args.len() != 6 && !driven) || (args[0] != "--probe" && args[0] != "--missing-limit") {
+        std.sys.Stdio.eprintln("db_host --probe|--missing-limit PROFILE FIRST_CPU APP ABSOLUTE_ROOT server|embedded|sqlite [--driver ABSOLUTE_EXECUTABLE]")
+        return 2
+    }
+    let temp = std.r#test.TempDir.new()?
+    defer temp.close_quiet()
+    let config = Config {
+        app: args[3].clone(), root: args[4].clone(), dir: temp.join("trial")?, mode: args[5].clone(),
+        unit: "db-host-${std.sys.Process.pid()}-${std.sys.Clock.now()}.service",
+        first: number(args[2])?, profile: args[1].clone(),
+    }
+    let sample = probe(config, args[0] == "--missing-limit", if driven { args[7] } else { "" })?
+    std.sys.Stdio.write_out("${std.json.encode(sample)}\n")?
+    if sample.driver is .Some(report) && !report.valid { return 1 }
+    if sample.memory_events_clear { 0 } else { 1 }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Process, std.sys.Fs, std.sys.Stdio, std.sys.Net, std.sys.Clock, std.sys.Poll }
+    fails { std.sys.IoError } {
+    let args = std.os.args()
+    if args.len() == 1 && args[0] == "--control" {
+        let outcome = provide { std.tasks.PoolTasks } { try serve_driver() }
+        if outcome is .Err(err) {
+            std.sys.Stdio.write_out("REFUSED ${err.path} (${err.kind})\n")?
+            return 1
+        }
+        return 0
+    }
+    if args.len() == 2 && args[0] == "--worker" {
+        let config = std.json.decode<Config>(args[1]) ?? return 2
+        if (try supervise(config)) is .Err(err) {
+            std.sys.Stdio.write_out("REFUSED ${err.path} (${err.kind})\n")?
+            return 1
+        }
+        return 0
+    }
+    match try run(args) {
+        .Ok(status) => status,
+        .Err(err) => { std.sys.Stdio.eprintln("Probe failed at ${err.path} (${err.kind})"); 1 },
+    }
+}

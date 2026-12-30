@@ -1,0 +1,13 @@
+Package {
+    name: "replica"
+    version: "0.0.1"
+    entry: "replica.main"
+    caps: [.Clock, .Env, .Process, .Stdio]
+    ffi: Ffi {
+        symbols: [
+            "mongoc_init", "mongoc_cleanup", "mongoc_client_new", "mongoc_client_destroy",
+            "bson_new_from_json", "bson_destroy", "mongoc_client_command_simple"
+        ]
+        common: Link { libs: ["mongoc2", "bson2"] }
+    }
+}

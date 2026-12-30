@@ -13,11 +13,13 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
 MARKS = {
     'hemocortex': 'brand logo blood drop database relational sql storage transparent mark',
     'hemocortex-icon': 'brand logo blood drop database relational sql storage app icon night tile',
+    'vampiric-tech': 'brand logo voxel north star blood drop wings transparent mark',
+    'vampiric-tech-icon': 'brand logo voxel north star blood drop wings app icon night tile',
 }
 
 

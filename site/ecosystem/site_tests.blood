@@ -1,0 +1,90 @@
+namespace ecosystem
+
+test "home and benchmarks point to the database plan and preserve the HTTP section links" {
+    provide { std.sys.SystemFs } {
+        let home = fragment("home")?
+        let topics = fragment("benchmark-nav")?
+        let plan = fragment("hemocortex")?
+        let report = std.sys.Fs.read_text("../../benchmarks/http/report/sections.html")?
+        assert home.contains("href=\"/hemocortex/\"")
+        assert topics.contains("href=\"/hemocortex/\"")
+        for section in ["performance", "method", "ai", "maintenance"] {
+            assert topics.contains("href=\"#$section\"")
+            assert report.contains("id=\"$section\"")
+        }
+        for repo in ["hemocortex", "vamp_hemocortex"] {
+            assert plan.contains("href=\"https://github.com/maplepreneur/$repo\"")
+        }
+        assert plan.contains("href=\"/benchmarks/#performance\"")
+        assert !plan.contains("vamp add hemocortex")
+    }
+}
+
+test "each example has one walkthrough, a source link and a route back to the study" {
+    provide { std.sys.SystemFs } {
+        let home = fragment("home")?
+        let plan = fragment("hemocortex")?
+        let examples = example_apps()?
+        assert plan.contains("href=\"/examples/\"") && plan.contains("id=\"benchmarks\"")
+        assert examples.contains("href=\"/hemocortex/#benchmarks\"")
+        for app in ["nightwire", "coven", "fangmates"] {
+            assert home.contains("href=\"/examples/#$app\"")
+            assert plan.contains("href=\"/examples/#$app\"")
+            assert examples.count("id=\"$app\"") == 1
+            assert examples.contains("href=\"#$app\"")
+            assert examples.contains("href=\"https://github.com/maplepreneur/$app\"")
+        }
+    }
+}
+
+test "each local app has complete commands for both Hemocortex modes, SQLite, PostgreSQL and MySQL" {
+    provide { std.sys.SystemFs } {
+        let examples = example_apps()?
+        assert !examples.contains("@commands(") && !examples.contains("@port") && !examples.contains("@app")
+        assert examples.contains("Blood 0.0.24")
+        for item in [("nightwire", "3101"), ("coven", "3102"), ("fangmates", "3103")] {
+            let app = item.0
+            let port = item.1
+            let section = examples.split("id=\"$app\"")[1].split("</section>")[0]
+            assert section.contains("mkdir -p tmp\nblood build $app.main -o tmp/$app")
+            assert section.contains("http://127.0.0.1:$port/")
+            assert section.contains("blood build demo_db.main -o tmp/demo_db\ntmp/demo_db tmp/remote.hcx 4949")
+            assert section.contains("https://github.com/maplepreneur/$app/blob/main/POSTGRES.md")
+            assert section.contains("https://github.com/maplepreneur/$app/blob/main/MYSQL.md")
+            assert section.contains("tmp/compare db prepare --database mysql:tmp/mysql.json")
+            assert section.contains("tmp/compare server --database mysql:tmp/mysql.json --port $port --workers 1")
+            for target in ["tmp/demo.hcx", "tmp/demo.sqlite3", "hc://127.0.0.1:4949", "pg:tmp/pg-local.json"] {
+                assert section.contains("tmp/$app db prepare --database $target")
+                assert section.contains("tmp/$app server --database $target --port $port --workers 2")
+            }
+        }
+    }
+}
+
+test "database pages separate exploratory measurements from the future full app study" {
+    provide { std.sys.SystemFs } {
+        let plan = fragment("hemocortex")?
+        let examples = example_apps()?
+        assert !plan.contains("planned modes") && !examples.contains("Planned demos")
+        assert examples.contains("NIGHTWIRE_SHARED=1") && examples.contains("FANGMATES_SHARED=1") && examples.contains("COVEN_SHARED=1")
+        assert examples.contains("NIGHTWIRE_MODERATOR") && examples.contains("COVEN_MODERATOR") && examples.contains("FANGMATES_MODERATOR")
+        assert plan.contains("App study · No scores yet")
+        assert plan.contains("254,016 operations") && plan.contains("bench/preview")
+        assert plan.contains("Comparing Embedded Databases") && plan.contains("Comparing Server Databases")
+        assert plan.contains("Hemocortex embedded") && plan.contains("Hemocortex server")
+        assert plan.contains("0.230 µs") && plan.contains("16.291 µs")
+        assert plan.contains("0.999 ms") && plan.contains("1.108 ms")
+        assert plan.contains("1.62× faster embedded") && plan.contains("1.74× faster on the server")
+        assert plan.count("Lower is faster") == 3 && plan.contains("separate CPU core")
+        assert plan.contains("SurrealDB") && plan.contains("672 simulated recoveries")
+        assert plan.contains("https://github.com/maplepreneur/hemocortex/blob/main/spec/integration.md")
+        assert plan.contains("18 local browser and restart checks") && plan.contains("bench/journeys")
+        assert plan.contains("exactly one match") && plan.contains("keyboard and touch")
+        assert plan.contains("96.5%") && plan.contains("8 of 32 paired rounds")
+        assert !plan.contains("MongoDB HTTP integration is in progress")
+        assert plan.contains("spec/benchmark-v3/protocol.json") && plan.contains("tree/main/bench/storage")
+        for backend in ["PostgreSQL", "MySQL", "MongoDB", "SQLite"] {
+            assert plan.contains(backend)
+        }
+    }
+}

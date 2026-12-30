@@ -1,0 +1,77 @@
+# Linux trial host and HTTP controls
+
+This Blood 0.0.24 package exercises resource enforcement and admission timing for the [database study](../README.md). Every reported sample has `exploratory: true`. The one-second controls use private demo records. They cannot be scored against [protocol v3](../protocol.json).
+
+## Run a disposable case
+
+Use a quiet Linux x86-64 host with cgroup v2, a functioning systemd user manager, delegated CPU and memory controllers, a writable per-descriptor `memory.peak`, procfs and sysfs. The runner uses `/usr/bin/systemd-run`, `/usr/bin/stat` and `/usr/bin/du`. Build the [release application and database wrapper](../smoke/README.md#prepare-the-applications) first. Use trusted release binaries in their original checkout with their public assets. The CLI accepts a local checkout and local storage mode. It never accepts a remote database, URL, port or session.
+
+From this directory, build the host and run a case. Substitute the absolute Nightwire checkout path. Inspect local CPU topology first. These examples reserve physical core 2 for the driver and use logical CPU 0 for the app. Some machines number sibling threads consecutively. Choose a different pair if needed. Set `TMPDIR` to a writable directory on the filesystem under study. A RAM-backed directory can only exercise process controls.
+
+```sh
+blood check --frozen
+blood lint --frozen
+blood test --frozen
+blood test --frozen --engine native
+lscpu --extended=CPU,CORE,SOCKET,ONLINE
+build=$(mktemp -d)
+blood build db_host.main --frozen --release -o "$build/db_host"
+export TMPDIR="$PWD"
+app=/work/nightwire
+taskset -c 2 "$build/db_host" --probe micro 0 nightwire "$app" server
+taskset -c 2 "$build/db_host" --probe micro 0 nightwire "$app" server --driver "$build/db_host"
+```
+
+The first invocation checks readiness, session creation and a returning visitor. The second launches the specified executable as a separate HTTP driver. The same binary implements both ends. Change the application name and matching root together. Choose `nightwire`, `coven` or `fangmates`, and `server`, `embedded` or `sqlite`. The server mode launches the checkout's `tmp/demo_db` process on an ephemeral loopback port. The two in-process modes have no database helper. Every case prepares fresh data and launches `tmp/APP` with two workers on an ephemeral loopback port.
+
+| Profile | Target affinity beginning at N | CPU quota | Memory bytes | Swap bytes |
+| --- | --- | --- | --- | --- |
+| micro | N | 100% | 536,870,912 | 0 |
+| small-vps | N | 100% | 1,073,741,824 | 0 |
+| standard-vps | N and N+1 | 200% | 4,294,967,296 | 0 |
+
+Run this failure control separately. Expect exit 1 and `memory.max missing or incorrect`. It deliberately omits the service memory limit. The worker checks the kernel settings before creating the trial data directory or starting any app or database process.
+
+```sh
+taskset -c 2 "$build/db_host" --missing-limit micro 0 nightwire "$app" server
+```
+
+The runner returns 0 for a completed control with no admission or memory violations, 1 on refusal or failed evidence, and 2 for invalid command shape. A failed request can still produce a diagnostic JSON sample. Preserve the exit code and stderr as well. A missing sample is never zero usage.
+
+## What the host checks
+
+1. [The host](main.blood) starts a unique `systemd-run --user --pipe --wait --collect` service for one trial. The service owns a supervisor, the application, its threads and any database helper. The driver stays outside. The supervisor creates a fresh mode-0700 directory under the host's temporary directory. No existing database or service is stopped. Normal shutdown waits for the owned children. EOF, cancellation and a 90-second service lifetime bound the control. Only the transient service uses these properties.
+2. [The worker](service.blood) reads the actual CPU quota, memory maximum, swap limit and current swap charge. It rejects tighter ancestor CPU or memory ceilings. It checks service membership, the reported database PID and the file signature. Unknown processes and descendant cgroups fail the control. Kernel CPU quota and inherited scheduler affinity apply together. [Affinity checks](limits.blood) read every trial thread's CPU mask and compare package/core topology to the driver. This works without a delegated cpuset controller. Affinity is sampled at phase boundaries and does not reserve the host against other workloads.
+3. In server mode the supervisor resets a private peak counter before the database starts. Before launching the app it requires a higher group peak, positive database private dirty pages from `smaps_rollup` and both PIDs in the same cgroup. This witnesses a live auxiliary process in the group's accounting. Kernel cgroup charges, shared mappings and process private pages have different accounting rules. The change in peak cannot be attributed exclusively to the database.
+4. [The sampler](metrics.blood) opens a separate `memory.peak` descriptor at the measurement boundary, resets it and reads through that same descriptor. It retains preexisting resident and file-cache charges while excluding earlier peaks. `before` and `after` hold cumulative CPU microseconds, throttled microseconds, current memory, anonymous and file charges and memory events. Top-level `cpu_us` is the difference in `usage_usec`. Peak bytes cover the entire service, including the idle supervisor. Any high, max, OOM or kill event observed in either cumulative snapshot invalidates the control.
+5. Directory sizes include database files, heads and logs. `disk_live_bytes` and `disk_final_bytes` are apparent directory bytes while running and after clean shutdown. `disk_allocated_bytes` is allocated storage after shutdown. Directory metadata, filesystem allocation and compression can affect these numbers. The temporary directory is removed after the sample.
+
+## Driver boundary
+
+A trusted external Blood executable passed to `--driver` receives only `--control` in argv. The host sends a single JSON line containing app, temporary service name, app PID and ephemeral port over stdin. The [bundled driver](driver.blood) checks the service belongs to its parent and the PID belongs to that cgroup. Requests go only to IPv4 loopback. The driver owns its cookies and anti-forgery fields and never emits them in observations.
+
+| Direction | Line | Meaning |
+| --- | --- | --- |
+| Driver to host | `WARM` | Private sessions, setup forms and 100 sequential GETs passed |
+| Host to driver | `GO` | The host reset peak memory and captured its opening counters |
+| Driver to host | `DONE` | The arrival window ended and all actions completed or timed out |
+| Host to driver | `VERIFY` | Closing counters captured. Now inspect application state |
+| Driver to host | [Report](driver.blood) as one JSON line | Ten observations in ID order plus postcondition status. The host rechecks IDs, kinds, deadlines and retry restrictions and recalculates admission counts |
+
+The supplied implementation supports the fixed `private-control-v1` schema. A 25 ms scheduling lead inside the resource interval allows workers to start before slot zero. Ten independent tasks use absolute monotonic deadlines 100 ms apart. Two Nightwire votes share one slot and leave the next empty. A dispatch more than 10 ms late invalidates the control. Each observation records its due, dispatch and final completion offsets in nanoseconds, the number active at dispatch, final status and retries. Status zero denotes a transport or response-validation failure. The two-second deadline includes lag, redirects and one permitted GET retry after HTTP 503. A write with uncertain outcome is never automatically retried. The status and counters describe logical actions, including failures and late completions.
+
+[The controls](plans.blood) use real form tokens, cookies and redirects. They keep their own fixed order and differ from the scored traces.
+
+- Nightwire switches to Sol and creates a root comment during setup. It schedules seven ranked reads, two competing votes on story 42 over separate connections in the same private session and one reply. It checks one vote and one reply afterward.
+- Coven schedules seven feeds, one direct post read, one friendship removal and one publication in Mira's private world. It checks the new post and the invitation control after removal.
+- Fangmates prepares a private matched conversation and three fresh private decks. It schedules six discovery reads, three decisions and a conversation read. It checks each decision advanced the deck and the prepared chat remains accessible.
+
+## Operational evidence and limits
+
+On a local Linux user manager with Btrfs, release probes ran the three apps against all three local modes. Nightwire used micro, Coven small-vps and Fangmates standard-vps. A complete nine-case control pass verified the HTTP workflows, clean shutdown, observed database memory participation, and separate driver affinity. Omitting `MemoryMax` or selecting a driver on a target's sibling hardware thread returned exit 1. The [unit tests](host_tests.blood) simulate an absent controller, tighter ancestor, moved database PID, extra process, wrong worker affinity, charged swap and memory events. The [driver tests](driver_tests.blood) include an ephemeral delayed HTTP responder that returns 503 then 200, and negative admission and timing cases.
+
+Repeated controls also exposed failures. One of two simultaneous Nightwire votes sometimes returned 503 in standalone mode even though the final board showed one vote. The public response does not distinguish a busy writer from a missing commit reply. The driver retained the error and withheld a retry. Separate runs on this shared host exceeded the 10 ms dispatch allowance. A later passing control does not erase those failures.
+
+A follow-up used Nightwire 5700542 with the [adapter f175c3f](https://github.com/maplepreneur/vamp_hemocortex/tree/f175c3fa4f2c3822078fd2b5d78f9cb93a18f634) and [engine e4fe600](https://github.com/maplepreneur/hemocortex/tree/e4fe600bb4f5ba5352139a03119ab190c109e952) pinned for this build. The adapter waits once after an explicit immediate-lock refusal before issuing any application statement. Ten standalone micro controls each completed all ten actions, including both overlapping votes, and verified final state. The fourth control was invalid because the maximum dispatch lag was 13,804,963 ns. This sample cannot establish that contention failures are eliminated.
+
+B02 remains incomplete. The public applications still need shared benchmark-only roster provisioning, a v3 importer and the large fixture forms. This host has no PostgreSQL, MySQL or MongoDB lifecycle, per-database-call instrumentation, continuous process monitor, full 60-second v3 scheduler or independent post-reopen reconciliation. It cannot certify a quiet machine, a release build, durable hardware or comparative performance. Do not archive its controls as scored trials.

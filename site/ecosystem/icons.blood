@@ -1,7 +1,7 @@
 namespace ecosystem
 
 priv const ICON_RELEASES: str = "../../brand/library/releases"
-priv const ICON_PACKAGE: str = "vampiric-icons-1.1.0.tgz"
+priv const ICON_PACKAGE: str = "vampiric-icons-1.2.0.tgz"
 
 priv struct IconSet {
     count: str
@@ -88,8 +88,8 @@ priv fn build_icons(assets: str) -> IconSet needs { std.sys.Fs } fails { std.sys
     let archive = std.sys.Fs.read("$ICON_RELEASES/vampiric.zip")?
     let count = publish_icons(archive.view_of(), assets)?
     std.sys.Fs.write("$assets/vampiric.zip", archive)?
-    // Existing installs refer to versioned URLs. Keep the old package available.
-    for package in ["vampiric-icons-1.0.0.tgz", ICON_PACKAGE] {
+    // Existing installs refer to versioned URLs. Keep previous packages available.
+    for package in ["vampiric-icons-1.0.0.tgz", "vampiric-icons-1.1.0.tgz", ICON_PACKAGE] {
         std.sys.Fs.write("$assets/$package", std.sys.Fs.read("$ICON_RELEASES/$package")?)?
     }
     for notice in ["LUCIDE.txt", "SCENES.txt"] {

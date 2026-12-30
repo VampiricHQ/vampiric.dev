@@ -1,0 +1,85 @@
+<div class="wrap home-row study-intro">
+  <div>
+    <div class="status">Local development</div>
+    <h1>Example <em>apps</em></h1>
+    <p class="lede">Follow a vote, a friendship and a match through three independent Vampiric apps.</p>
+    <p>Choose an app, clone its repository and run the commands from its root with <a href="@blood">Blood 0.0.24</a> on Linux x86-64. Each checkout includes the app, tests and a database server entry point.</p>
+    <p>Start with embedded <a href="/hemocortex/">Hemocortex</a> or open the instructions for a separate server, SQLite, PostgreSQL or MySQL. Stop the app with Ctrl+C before switching. Each option uses a separate database.</p>
+    <nav class="study-links" aria-label="Example walkthroughs">
+      <a href="#nightwire">Nightwire</a>
+      <a href="#coven">Coven</a>
+      <a href="#fangmates">Fangmates</a>
+    </nav>
+  </div>
+  <section class="study-modes">
+    <h2>Who sees your changes?</h2>
+    <dl>
+      <dt>@glyph(blood-lock) Private by default</dt>
+      <dd>Switch between fictional adults Mira, Sol and Ren to see both sides of an interaction. Reset your private data to start over.</dd>
+      <dt>@glyph(vamp-team) Shared by choice</dt>
+      <dd>Open two browser profiles on the same machine and join from each. Refresh to see the other visitor’s changes. Leaving restores your private view.</dd>
+    </dl>
+    <p>These demos run locally. Keep them on a trusted machine and use invented data. The standalone database accepts SQL from local clients without a password.</p>
+  </section>
+</div>
+
+<section id="nightwire" class="wrap home-row study-row">
+  <div>
+    <div class="eyebrow">@glyph(fang-chat) Community forum</div>
+    <h2>Nightwire</h2>
+    <p>Can two votes from the same reader move a story up twice?</p>
+    <ol class="study-steps">
+      <li>The bat story and the Moon story start tied. As Sol, open the second page in two tabs. Upvote the Moon story in both.</li>
+      <li>Return to the front page. The Moon story leads by <strong>one vote</strong>. Add a comment, then switch to Ren and reply to it.</li>
+      <li>As Mira, post a link titled “Midnight edition”. Open the new story and check the author.</li>
+    </ol>
+    <p class="study-note">Follow the <a href="https://github.com/maplepreneur/nightwire/blob/main/PLAYGROUND.md">operator guide</a> to set <code>NIGHTWIRE_MODERATOR</code> privately, then start the server with <code>NIGHTWIRE_SHARED=1</code>. Choose <strong>Join shared board</strong> in both profiles.</p>
+    <a class="text-link" href="https://github.com/maplepreneur/nightwire">Nightwire source @icon(external)</a>
+  </div>
+  @commands(nightwire)
+</section>
+
+<section id="coven" class="wrap home-row study-row">
+  <div>
+    <div class="eyebrow">@glyph(vamp-team) Social network</div>
+    <h2>Coven</h2>
+    <p>Can a former friend still open a bookmarked post?</p>
+    <ol class="study-steps">
+      <li>Mira has already invited Sol and shared “Meet at moonrise” with friends. Ren is a friend. Switch to Sol and check the empty feed.</li>
+      <li>Accept Mira’s invitation. Open the post and bookmark <code>/posts/42</code>.</li>
+      <li>As Mira, remove Sol. Switch back to Sol. The post disappears from the feed and the bookmark returns <strong>404</strong>. Ren still sees the post in both places.</li>
+    </ol>
+    <p class="study-note">Follow the <a href="https://github.com/maplepreneur/coven/blob/main/PLAYGROUND.md">operator guide</a> to set <code>COVEN_MODERATOR</code> privately, then start the server with <code>COVEN_SHARED=1</code>. Choose <strong>Join shared playground</strong> in both profiles. Send a friend request from one and accept it in the other.</p>
+    <a class="text-link" href="https://github.com/maplepreneur/coven">Coven source @icon(external)</a>
+  </div>
+  @commands(coven)
+</section>
+
+<section id="fangmates" class="wrap home-row study-row">
+  <div>
+    <div class="eyebrow">@glyph(fang-like) Matching app</div>
+    <h2>Fangmates</h2>
+    <p>When can two people start a conversation?</p>
+    <ol class="study-steps">
+      <li>As Mira, pass on Ren and like Sol. The match list stays empty.</li>
+      <li>Switch to Sol, pass on Ren and like Mira. The two likes create <strong>one match</strong>. Send a note, then switch to Mira and open the conversation.</li>
+      <li>Reload and check the note appears once. Switch to Ren and try the same link. Ren can’t read or write in that conversation.</li>
+    </ol>
+    <p class="study-note">Follow the <a href="https://github.com/maplepreneur/fangmates/blob/main/PLAYGROUND.md">operator guide</a> to set <code>FANGMATES_MODERATOR</code> privately, then start the server with <code>FANGMATES_SHARED=1</code>. Choose <strong>Join shared playground</strong> in both profiles.</p>
+    <a class="text-link" href="https://github.com/maplepreneur/fangmates">Fangmates source @icon(external)</a>
+  </div>
+  @commands(fangmates)
+</section>
+
+<div class="demo-strip">
+  <div class="wrap home-row">
+    <div>
+      <div class="eyebrow">@glyph(blood-pulse) Database study</div>
+      <h2>How much work fits on a small server?</h2>
+    </div>
+    <div>
+      <p>We’ll replay these actions on isolated copies of each app. A fast response only counts if the database saves the right result.</p>
+      <a class="text-link" href="/hemocortex/#benchmarks">Read the Hemocortex benchmark plan @icon(arrow)</a>
+    </div>
+  </div>
+</div>

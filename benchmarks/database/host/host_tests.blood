@@ -1,0 +1,136 @@
+namespace db_host
+
+test "B02 all three budgets require exact CPU, memory and swap enforcement" {
+    let micro = budget("micro", 0)?
+    assert micro.memory_bytes == 536870912 && micro.cores == 1 && micro.cpus == "0"
+    let small = budget("small-vps", 5)?
+    assert small.memory_bytes == 1073741824 && small.cores == 1 && small.cpus == "5"
+    let standard = budget("standard-vps", 1)?
+    assert standard.memory_bytes == 4294967296 && standard.cores == 2 && standard.cpus == "1-2"
+    check_limits(micro, "536870912", "0", "100000 100000")?
+    check_limits(small, "1073741824", "0", "50000 50000")?
+    check_limits(standard, "4294967296", "0", "200000 100000")?
+    assert (try budget("unknown", 0)) is .Err(_)
+    for memory in ["max", "536870911", "536870913"] {
+        assert (try check_limits(micro, memory, "0", "100000 100000")) is .Err(_)
+    }
+    for swap in ["max", "1"] {
+        assert (try check_limits(micro, "536870912", swap, "100000 100000")) is .Err(_)
+    }
+    for cpu in ["max 100000", "200000 100000", "50000 100000", "0 0", "100000", "0 18446744073709551615"] {
+        assert (try check_limits(micro, "536870912", "0", cpu)) is .Err(_)
+    }
+}
+
+test "B02 a smaller ancestor, a missing controller or charged swap invalidates the trial" {
+    provide { std.sys.MemFs } {
+        let parent = "/sys/fs/cgroup/user.slice"
+        let trial = "$parent/trial.service"
+        std.sys.Fs.make_dir_all(trial)?
+        let b = budget("micro", 0)?
+        std.sys.write_text("$parent/cpu.max", "max 100000\n")?
+        std.sys.write_text("$parent/memory.max", "max\n")?
+        std.sys.write_text("$trial/memory.max", "536870912\n")?
+        std.sys.write_text("$trial/memory.swap.max", "0\n")?
+        std.sys.write_text("$trial/memory.swap.current", "0\n")?
+        assert (try verify_budget(trial, b)) is .Err(_)
+        std.sys.write_text("$trial/cpu.max", "100000 100000\n")?
+        verify_budget(trial, b)?
+        std.sys.write_text("$parent/cpu.max", "50000 100000\n")?
+        assert (try verify_budget(trial, b)) is .Err(_)
+        std.sys.write_text("$parent/cpu.max", "max 100000\n")?
+        std.sys.write_text("$parent/memory.max", "1048576\n")?
+        assert (try verify_budget(trial, b)) is .Err(_)
+        std.sys.write_text("$parent/memory.max", "max\n")?
+        std.sys.write_text("$trial/memory.swap.current", "4096\n")?
+        assert (try verify_budget(trial, b)) is .Err(_)
+    }
+}
+
+test "B02 account for all database, supervisor and worker threads or reject the trial" {
+    provide { std.sys.MemFs } {
+        let group = "/sys/fs/cgroup/trial"
+        std.sys.Fs.make_dir_all(group)?
+        std.sys.write_text("$group/cgroup.procs", "101\n102\n103\n")?
+        std.sys.write_text("$group/cgroup.threads", "101\n102\n103\n104\n")?
+        std.sys.write_text("$group/cgroup.stat", "nr_descendants 0\n")?
+        for id in 101u64..105 {
+            std.sys.Fs.make_dir_all("/proc/$id")?
+            std.sys.write_text("/proc/$id/status", "Cpus_allowed_list:\t0-1\n")?
+            std.sys.write_text("/proc/$id/cgroup", "1:net_cls:/\n0::/trial\n")?
+        }
+        let pids = [101u64, 102, 103]
+        assert verify_members(group, "0-1", pids)? == 4
+        assert (try verify_members(group, "0-1", [101, 102])) is .Err(_)
+        assert (try verify_members(group, "0-1", [101, 102, 102])) is .Err(_)
+        std.sys.write_text("/proc/103/cgroup", "0::/elsewhere\n")?
+        assert (try verify_members(group, "0-1", pids)) is .Err(_)
+        std.sys.write_text("/proc/103/cgroup", "0::/trial\n")?
+        std.sys.write_text("/proc/104/status", "Cpus_allowed_list:\t2\n")?
+        assert (try verify_members(group, "0-1", pids)) is .Err(_)
+        std.sys.write_text("/proc/104/status", "Cpus_allowed_list:\t0-1\n")?
+        std.sys.write_text("$group/cgroup.stat", "nr_descendants 1\n")?
+        assert (try verify_members(group, "0-1", pids)) is .Err(_)
+    }
+}
+
+test "B02 use kernel CPU, total memory, file charge and memory events including OOM kills" {
+    provide { std.sys.MemFs } {
+        let group = "/trial"
+        std.sys.Fs.make_dir_all(group)?
+        std.sys.write_text("$group/cpu.stat", "usage_usec 114\nthrottled_usec 3\n")?
+        std.sys.write_text("$group/memory.current", "40000\n")?
+        std.sys.write_text("$group/memory.stat", "file_dirty 0\nfile 30000\nanon 4000\n")?
+        let clean = "low 0\nhigh 0\nmax 0\noom_kill 0\noom_group_kill 0\noom 0\n"
+        std.sys.write_text("$group/memory.events", clean)?
+        let sample = snapshot(group)?
+        assert sample.cpu_us == 114 && sample.throttled_us == 3
+        assert sample.current_bytes == 40000 && sample.anon_bytes == 4000 && sample.file_bytes == 30000
+        assert no_pressure(sample)
+        for key in ["max", "high", "oom", "oom_kill", "oom_group_kill"] {
+            std.sys.write_text("$group/memory.events", clean.replace("$key 0", "$key 1"))?
+            assert !no_pressure(snapshot(group)?)
+        }
+    }
+}
+
+test "B02 the probe accepts only a fresh local database announced by its own helper" {
+    assert endpoint("READY 127.0.0.1:44111 dev 23", 23)? == "hc://127.0.0.1:44111"
+    for line in ["READY 127.0.0.1:44111 dev 24", "READY 0.0.0.0:44111 dev 23", "READY 127.0.0.1:0 dev 23"] {
+        assert (try endpoint(line, 23)) is .Err(_)
+    }
+    let config = Config { app: "nightwire", root: "/source", dir: "/scratch/trial", unit: "db-host-a.service",
+                          first: 0, mode: "server", profile: "micro" }
+    check_config(config)?
+    for mode in ["remote", "https://example.org", "hc://127.0.0.1:44111", "other.sqlite3"] {
+        config.mode = mode.clone()
+        assert (try check_config(config)) is .Err(_)
+    }
+}
+
+test "the benchmark refuses an incomplete or ambiguous Hemocortex commit marker" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = std.r#test.TempDir.new()?
+        defer dir.close_quiet()
+        let path = dir.join("control.hcx")?
+        std.sys.write_text(path, "HEMOCORTEX\0\x02WAL\ncontents")?
+        let head = "$path.head"
+        std.sys.Fs.create_dir(head)?
+        assert (try marker(path)) is .Err(_)
+        let buffer = std.bytes.Bytes.new()
+        buffer.push_str("HCXHEAD2")
+        buffer.push_u64_le(24)
+        buffer.push_u64_le(1)
+        buffer.push_u32_le(9)
+        let crc = std.hash.crc32c(buffer.view_of())
+        buffer.push_u32_le(crc)
+        let name = std.enc.hex_str(buffer.view_of())
+        std.sys.write_text("$head/$name", "")?
+        marker(path)?
+        std.sys.write_text("$head/extra", "")?
+        assert (try marker(path)) is .Err(_)
+        std.sys.Fs.remove("$head/extra")?
+        std.sys.write_text(path, "shorter")?
+        assert (try marker(path)) is .Err(_)
+    }
+}

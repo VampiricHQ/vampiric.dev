@@ -1,0 +1,98 @@
+namespace database_benchmark
+
+priv const ROUNDS: u64 = 6
+priv const WINDOW_NS: u64 = 60_000_000_000
+priv const TIMEOUT_NS: u64 = 2_000_000_000
+priv const MAX_LAG_NS: u64 = 10_000_000
+priv const MAX_P95_NS: u64 = 250_000_000
+priv const MAX_OFFER: u64 = 10_000_000
+
+@derive(std.Json)
+priv struct Cell {
+    app: str,
+    profile: str,
+    cores: u64,
+    memory_bytes: u64,
+    provider: str,
+}
+
+priv fn providers() -> Vec<str> {
+    ["hemocortex-embedded", "hemocortex-server", "sqlite", "postgresql", "mysql", "mongodb"]
+}
+
+priv fn matrix() -> Vec<Cell> {
+    let cells: Vec<Cell> = []
+    for app in apps() {
+        for profile in ["micro", "small-vps", "standard-vps"] {
+            let cores = if profile == "standard-vps" { 2u64 } else { 1u64 }
+            let memory_bytes = match profile {
+                "micro" => 536_870_912u64,
+                "small-vps" => 1_073_741_824u64,
+                _ => 4_294_967_296u64,
+            }
+            for provider in providers() {
+                cells.push(Cell { app: app.clone(), profile: profile.clone(), cores, memory_bytes, provider: provider.clone() })
+            }
+        }
+    }
+    cells
+}
+
+// Both positions and round indices are zero based here.
+priv fn position(provider: u64, round: u64) -> u64 {
+    (provider + ROUNDS - round) % ROUNDS
+}
+
+// A schedule may stop mid-block but never halfway through an arrival pair.
+priv fn complete_window(app: str, seed: u64, offered: u64) -> bool {
+    if offered == 0 || offered > MAX_OFFER { return false }
+    let remainder = offered % 100
+    if remainder == 0 || app == "coven" { return true }
+    let (units, _) = shuffled_units(app, seed, offered / 100)
+    units[remainder - 1] != 0
+}
+
+// Freeze a single offer valid for every paired round. The nearest smaller
+// multiple of 100 is always admissible unless it is zero.
+priv fn whole_offer(app: str, offered: u64) -> bool {
+    for i in 0..ROUNDS {
+        if !complete_window(app, SEED + i, offered) { return false }
+    }
+    true
+}
+
+priv fn floor_offer(app: str, desired: u64) -> u64 {
+    let offered = std.num.min(desired, MAX_OFFER)
+    while offered > 0 && !whole_offer(app, offered) { offered -= 1 }
+    offered
+}
+
+@derive(Copy, Eq, std.Json)
+priv enum Pilot { Try { offered: u64 }, Bracketed, Unresolved, Invalid }
+
+// Bounds count whole actions in 60 seconds. Zero denotes a missing bound.
+// Only a valid measured overload can be used as an upper bound.
+priv fn pilot_step(app: str, lower: u64, upper: u64) -> Pilot {
+    if !apps().contains(app) || (lower != 0 && !whole_offer(app, lower)) ||
+       (upper != 0 && (!whole_offer(app, upper) || upper <= lower)) { return .Invalid }
+    if lower == 0 && upper == 0 { return .Try { offered: 600 } }
+    if upper == 0 {
+        let next = floor_offer(app, lower * 2)
+        if next <= lower { return .Unresolved }
+        return .Try { offered: next }
+    }
+    if lower == 0 {
+        let next = floor_offer(app, upper / 2)
+        if next == 0 { return .Unresolved }
+        return .Try { offered: next }
+    }
+    if upper * 100 <= lower * 102 { return .Bracketed }
+    let mid = (upper + lower) / 2
+    let next = floor_offer(app, mid)
+    if next > lower { return .Try { offered: next } }
+    // The midpoint fell inside a race immediately above the lower bound.
+    for offer in mid + 1..upper {
+        if whole_offer(app, offer) { return .Try { offered: offer } }
+    }
+    .Unresolved
+}

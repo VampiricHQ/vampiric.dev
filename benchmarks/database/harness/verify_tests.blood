@@ -1,0 +1,202 @@
+namespace database_benchmark
+
+// Synthetic inputs for the rule evaluator only. No server is contacted and
+// nothing from these tests is written into a results directory.
+priv fn trial(offered: u64, p95_ns: u64, peak_bytes: u64) -> Trial {
+    Trial { offered, successes: offered, p95_ns, peak_bytes, max_lag_ns: 0,
+            budget_enforced: true, durable: true, reconciled: true }
+}
+
+priv fn examples(lower: u64, p95: u64, peak: u64) -> Evidence {
+    let cases: Vec<Case> = []
+    for cell in matrix() {
+        let provider = cases.len() % 6
+        let candidate = provider < 2
+        let limit = if candidate { lower } else { 10000 }
+        let common = if candidate { trial(5000, p95, peak) } else { trial(5000, 100_000_000, 100_000_000) }
+        let rounds: Vec<Round> = []
+        for i in 0..6 {
+            rounds.push(Round {
+                round: i + 1, position: 1 + (provider + 6 - i) % 6, seed: 1729 + i, common,
+                lower: trial(limit, 200_000_000, 125_000_000),
+                upper: trial(limit + 100, 250_000_001, 135_000_000),
+            })
+        }
+        cases.push(Case { cell: cell.clone(), failure: "", rounds })
+    }
+    Evidence { protocol_sha256: PROTOCOL_SHA256, dataset: "scored", cases }
+}
+
+priv fn eligible() -> Evidence {
+    examples(10600, 90_000_000, 90_000_000)
+}
+
+priv fn check_summary(data: Evidence) -> Validation {
+    let source = std.json.encode(data)
+    validate(source, digest(source))
+}
+
+test "all 54 distinct cells rotate through every starting position" {
+    let cells = matrix()
+    assert cells.len() == 54
+    let keys = Set.new<str>()
+    for i in 0..cells.len() {
+        let cell = cells[i]
+        assert keys.insert("${cell.app}/${cell.profile}/${cell.provider}")
+        let seen = Set.new<u64>()
+        for r in 0..6 {
+            let p = position(i % 6, r)
+            assert p < 6 && seen.insert(p)
+        }
+        assert seen.len() == 6
+    }
+    assert cells[0].memory_bytes == 536870912 && cells[0].cores == 1
+    assert cells[6].memory_bytes == 1073741824 && cells[6].cores == 1
+    assert cells[12].memory_bytes == 4294967296 && cells[12].cores == 2
+    assert keys.contains("coven/micro/mysql") && keys.contains("fangmates/standard-vps/mongodb")
+}
+
+test "a valid complete summary evaluates both modes against both baselines in all nine groups" {
+    let report = check_summary(eligible())
+    assert report.status == "summary checks passed"
+    assert report.comparisons.len() == 36
+    let keys = Set.new<str>()
+    for item in report.comparisons {
+        assert item.outcome == "win"
+        assert item.candidate == "hemocortex-embedded" || item.candidate == "hemocortex-server"
+        assert item.baseline == "sqlite" || item.baseline == "postgresql"
+        assert keys.insert("${item.app}/${item.profile}/${item.candidate}/${item.baseline}")
+    }
+}
+
+test "equal values, exact five percent margins and small leads are never wins" {
+    let tie = check_summary(examples(10000, 100_000_000, 100_000_000))
+    assert tie.comparisons.len() == 36 && tie.comparisons[0].outcome == "tie"
+    for data in [examples(10100, 99_000_000, 99_000_000), examples(10500, 90_000_000, 90_000_000),
+                 examples(10600, 95_000_000, 90_000_000), examples(10600, 90_000_000, 95_000_000)] {
+        let report = check_summary(data)
+        assert report.comparisons.len() == 36
+        for item in report.comparisons { assert item.outcome == "narrow" }
+    }
+}
+
+test "a single losing paired round outweighs the median and never changes the other mode" {
+    let data = eligible()
+    data.cases[0].rounds[5].common.p95_ns = 101_000_000
+    let report = check_summary(data)
+    assert report.comparisons.len() == 36
+    assert report.comparisons[0].outcome == "mixed"
+    assert report.comparisons[1].outcome == "mixed"
+    assert report.comparisons[2].outcome == "win"
+    // Swap the two sets of measurements while retaining the schedule.
+    for i in 0..6 {
+        let a = data.cases[1].rounds[i]
+        let b = data.cases[2].rounds[i]
+        data.cases[1].rounds[i].common = b.common
+        data.cases[1].rounds[i].lower = b.lower
+        data.cases[1].rounds[i].upper = b.upper
+        data.cases[2].rounds[i].common = a.common
+        data.cases[2].rounds[i].lower = a.lower
+        data.cases[2].rounds[i].upper = a.upper
+    }
+    let inferior = check_summary(data)
+    assert inferior.comparisons.len() == 36 && inferior.comparisons[2].outcome == "inferior"
+}
+
+test "missing trials, duplicate rows, explicit failure records and schedule drift fail closed" {
+    let data = eligible()
+    data.cases[53].rounds.truncate(5)
+    assert check_summary(data).comparisons.is_empty()
+    data.cases[53].rounds.clear()
+    data.cases[53].failure = "unsupported"
+    let incomplete = check_summary(data)
+    assert incomplete.status.contains("unsupported") && incomplete.comparisons.is_empty()
+    data.cases.truncate(53)
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].cell.provider = "hemocortex-server"
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[1].rounds[4].round = 4
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[2].rounds[2].seed += 1
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].position = 2
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    for i in 0..6 { data.cases[0].rounds[i].common = trial(4900, 1, 1) }
+    assert check_summary(data).comparisons.is_empty()
+}
+
+test "invalid observations cannot win or serve as evidence of an overload" {
+    let data = eligible()
+    data.cases[0].rounds[0].common.peak_bytes = 0
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].lower.successes = std.u64.MAX
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].common.p95_ns = 0
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].upper.max_lag_ns = MAX_LAG_NS + 1
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].upper.peak_bytes = 536870913
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].upper.p95_ns = MAX_P95_NS
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].lower.durable = false
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].upper.reconciled = false
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.cases[0].rounds[0].common.budget_enforced = false
+    assert check_summary(data).comparisons.is_empty()
+}
+
+test "bad protocol, quick data, altered bytes and absent fields produce no comparisons" {
+    let data = eligible()
+    let source = std.json.encode(data)
+    let hash = digest(source)
+    let changed = validate("$source\n", hash)
+    assert changed.status == "bad evidence digest" && changed.comparisons.is_empty()
+    assert validate("{}", digest("{}")).comparisons.is_empty()
+    let missing = source.replace("\"upper\":", "\"absent\":")
+    assert validate(missing, digest(missing)).comparisons.is_empty()
+    data.protocol_sha256 = hash
+    assert check_summary(data).comparisons.is_empty()
+    data = eligible()
+    data.dataset = "quick"
+    assert check_summary(data).comparisons.is_empty()
+}
+
+test "exact error and latency limits pass and an extra error fails" {
+    let t = trial(1000, 250_000_000, 1)
+    t.successes = 999
+    assert passes(t)
+    t.successes = 998
+    assert !passes(t)
+}
+
+test "a timeout percentile cannot coexist with universal success or substitute for an upper trial" {
+    let data = eligible()
+    data.cases[4].rounds[0].upper.p95_ns = TIMEOUT_NS
+    assert check_summary(data).comparisons.is_empty()
+    data.cases[4].rounds[0].upper.successes = 9000
+    assert check_summary(data).comparisons.len() == 36
+}
+
+test "a boundary wider than two percent is unresolved even if the reported lower rate passes" {
+    let data = eligible()
+    for i in 0..6 {
+        data.cases[0].rounds[i].upper = trial(10900, 250_000_001, 135_000_000)
+    }
+    let report = check_summary(data)
+    assert report.status.contains("unresolved capacity") && report.comparisons.is_empty()
+}

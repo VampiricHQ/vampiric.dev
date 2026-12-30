@@ -1,0 +1,85 @@
+namespace replica
+
+// Test bootstrap only. No database address, command or replica configuration
+// is accepted from a caller. The child application never gets admin methods.
+priv extern service Admin {
+    priv fn init() = "mongoc_init"
+    priv fn cleanup() = "mongoc_cleanup"
+    priv fn client(@ptr uri: [u8]) -> u64 = "mongoc_client_new"
+    priv fn destroy(client: u64) = "mongoc_client_destroy"
+    priv fn doc(@ptr json: [u8], size: i64, error: u64) -> u64 = "bson_new_from_json"
+    priv fn release(doc: u64) = "bson_destroy"
+    priv fn command(client: u64, @ptr db: [u8], doc: u64, prefs: u64, reply: u64, error: u64) -> bool = "mongoc_client_command_simple"
+}
+
+priv fn initialize(port: u16) -> bool needs { Admin } {
+    let client = Admin.client("mongodb://127.0.0.1:$port/?directConnection=true&connectTimeoutMS=800&serverSelectionTimeoutMS=800&socketTimeoutMS=5000\0")
+    if client == 0 { return false }
+    defer Admin.destroy(client)
+    let json = r#"{"replSetInitiate":{"_id":"vamp_preflight","members":[{"_id":0,"host":"127.0.0.1:27017"}]}}"#
+    let doc = Admin.doc(json, json.len().to_i64(), 0)
+    if doc == 0 { return false }
+    defer Admin.release(doc)
+    Admin.command(client, b"admin\0", doc, 0, 0, 0)
+}
+
+priv fn docker(args: Vec<str>) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("docker")
+    cmd.args = args.clone()
+    let reply = std.sys.Process.run_status(cmd)?
+    if reply.status != (.Code { code: 0 }) { fail std.sys.io(.Invalid, "docker: ${reply.stderr}") }
+    reply.stdout.trim()
+}
+
+priv fn loopback(text: str) -> u16 fails { std.sys.IoError } {
+    let parts = text.split(":")
+    if parts.len() != 2 || parts[0] != "127.0.0.1" { fail std.sys.io(.Invalid, "loopback binding") }
+    let port = std.num.parse_u16(parts[1]) ?? fail std.sys.io(.Invalid, "port")
+    if port == 0 || parts[1] != "$port" { fail std.sys.io(.Invalid, "canonical port") }
+    port
+}
+
+priv fn test_replica(instance: str) -> u8
+    needs { Admin, std.sys.Process, std.sys.Clock, std.sys.Env, std.sys.Stdio } fails { std.sys.IoError } {
+    let port = loopback(docker(["port", instance.clone(), "27017/tcp"])?)?
+    Admin.init()
+    defer Admin.cleanup()
+    let started = for _ in 0..24 {
+        if initialize(port) { break true }
+        std.sys.Clock.sleep(std.time.millis(250))
+    } else { false }
+    if !started { fail std.sys.io(.Invalid, "replica set initiation") }
+    let cmd = std.sys.command("blood")
+    cmd.cwd = ".."
+    cmd.args = ["test", "--frozen", "--engine", "native"]
+    cmd.stdout = .Inherit
+    cmd.stderr = .Inherit
+    cmd.timeout_ns = 120_000_000_000
+    let env: Vec<str> = ["BLOOD_TEST_COHORT=0", "BLOOD_NO_VERDICT_CACHE=1", "VAMP_TEST_MONGO_PORT=$port"]
+    for name in ["HOME", "PATH", "LD_LIBRARY_PATH", "LIBRARY_PATH", "LD_RUN_PATH", "TMPDIR", "XDG_CACHE_HOME"] {
+        if std.sys.Env.var(name) is .Some(value) { env.push("$name=$value") }
+    }
+    cmd.env = .Some(env)
+    std.sys.Stdio.write_out("Testing disposable MongoDB 8.0 replica set at 127.0.0.1:$port\n")?
+    let result = std.sys.Process.run_status(cmd)?
+    if result.status is .Code { code } { return code }
+    1
+}
+
+pub fn main() -> u8 needs { std.sys.Process, std.sys.Clock, std.sys.Env, std.sys.Stdio }
+    fails { std.sys.IoError } {
+    let instance = docker(["run", "--rm", "-d", "--pull=never",
+        "--tmpfs", "/data/db:rw,size=1024m", "--tmpfs", "/data/configdb:rw,size=256m",
+        "-p", "127.0.0.1::27017", "mongo:8.0", "--wiredTigerCacheSizeGB", "0.25",
+        "--replSet", "vamp_preflight"])?
+    let result = provide { Admin } { try test_replica(instance) }
+    let _ = docker(["stop", instance])?
+    result?
+}
+
+test "reject other interfaces, multiple bindings and malformed ports" {
+    assert loopback("127.0.0.1:39121")? == 39121
+    for text in ["0.0.0.0:27017", "::1:27017", "127.0.0.1:0", "127.0.0.1:123\n127.0.0.1:789", "127.0.0.1:01"] {
+        assert (try loopback(text)) is .Err
+    }
+}

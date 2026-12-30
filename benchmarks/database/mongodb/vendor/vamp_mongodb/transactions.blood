@@ -1,0 +1,253 @@
+namespace vamp_mongodb
+
+priv struct Lease { client: u64, database: str }
+
+// Only the pool crosses task boundaries. Neither a native client nor its
+// transaction session is exposed to an application or another worker.
+pub shareable service Clients {
+    priv fn take() -> Lease fails { Error }
+    priv fn release(lease: Lease)
+}
+
+priv fn pool_config(uri: str, database: str, size: u32) fails { Error } {
+    if size == 0 || size > 64 { fail .Configuration }
+    checked_config(Collection { uri: uri.clone(), database: database.clone(), name: "check" })?
+}
+
+priv fn create_pool(uri: str, database: str, size: u32) -> u64 needs { Native } fails { Error } {
+    pool_config(uri, database, size)?
+    let options = Native.uri("$uri\0", 0)
+    if options == 0 { fail .Configuration }
+    defer Native.release_uri(options)
+    let pool = Native.pool_new(options, 0)
+    if pool == 0 { fail .Connection }
+    Native.pool_size(pool, size)
+    pool
+}
+
+priv fn close_pool(pool: u64) needs { Native } { Native.pool_close(pool) }
+
+pub layer Pooled(uri: str, database: str, size: u32): Clients needs { Native } fails { Error } {
+    let pool: u64 = create_pool(uri, database, size)?
+    defer close_pool(pool)
+
+    fn take() -> Lease fails { Error } {
+        let client = Native.try_take(pool)
+        if client == 0 { fail .Busy }
+        Lease { client, database: database.clone() }
+    }
+    fn release(lease: Lease) { Native.give_back(pool, lease.client) }
+}
+
+priv fn session_options(session: u64, text: str) -> u64 needs { Native } fails { Error } {
+    let opts = document(text)?
+    errdefer Native.free_doc(opts)
+    if session != 0 && !Native.append(session, opts, 0) { fail .Transaction }
+    opts
+}
+
+pub struct Settings {
+    replica: str
+    primary: str
+    hosts: Vec<str>
+    wire_version: u64
+    read_level: str
+    majority: bool
+    journal: bool
+    retry_writes: bool
+}
+
+@derive(std.Json)
+priv struct Hello {
+    setName: str
+    primary: str
+    hosts: Vec<str>
+    maxWireVersion: u64
+}
+
+priv fn settings(client: u64) -> Settings needs { Native } fails { Error } {
+    let server = Native.select_writer(client, true, 0, 0)
+    if server == 0 { fail .Connection }
+    defer Native.free_server(server)
+    let info = std.json.decode<Hello>(json_text(Native.hello(server))?) ?? fail Error.Configuration
+    let concern = Native.write_concern(client)
+    let read = Native.read_concern(client)
+    if concern == 0 || read == 0 { fail .Configuration }
+    let level = match Native.current_level(read) {
+        .Some(raw) => raw.to_str() ?? fail Error.Configuration,
+        .None => "default"
+    }
+    Settings {
+        replica: info.setName, primary: info.primary, hosts: info.hosts, wire_version: info.maxWireVersion,
+        read_level: level, majority: Native.majority(concern), journal: Native.journal(concern),
+        retry_writes: Native.option_flag(Native.client_uri(client), b"retrywrites\0", true)
+    }
+}
+
+priv fn require_durability(policy: Settings) fails { Error } {
+    if !policy.majority || !policy.journal || policy.retry_writes || policy.replica.is_empty() || policy.read_level != "majority" {
+        fail .Configuration
+    }
+}
+
+priv fn begin_transaction(client: u64) -> u64 needs { Native } fails { Error } {
+    require_durability(settings(client)?)?
+    let options = Native.options_new()
+    if options == 0 { fail .Transaction }
+    defer Native.options_close(options)
+    let read = Native.read_new()
+    if read == 0 { fail .Transaction }
+    defer Native.read_close(read)
+    if !Native.read_level(read, b"snapshot\0") { fail .Transaction }
+    Native.set_read(options, read)
+    Native.set_write(options, Native.write_concern(client))
+    let session = Native.start_session(client, 0, 0)
+    if session == 0 { fail .Transaction }
+    errdefer Native.end_session(session)
+    if !Native.begin(session, options, 0) { fail .Transaction }
+    session
+}
+
+// A checkout lives on one worker. The atomic cell provides interior
+// mutability to the layer, including on paths where callers catch a failure.
+priv struct State { lease: Lease, session: u64, status: std.sync.Atomic<u32> }
+priv const ACTIVE: u32 = 0
+priv const FAILED: u32 = 1
+priv const ENDED: u32 = 2
+
+priv fn acquire(transactional: bool) -> State needs { Clients, Native } fails { Error } {
+    let lease = Clients.take()?
+    errdefer Clients.release(lease)
+    let session = if transactional { begin_transaction(lease.client)? } else { 0u64 }
+    State { lease, session, status: std.sync.Atomic.new(ACTIVE) }
+}
+
+priv fn release_state(state: State) needs { Clients, Native } {
+    if state.session != 0 {
+        if state.status.load(.Relaxed) != ENDED { let _ = Native.abort(state.session, 0) }
+        Native.end_session(state.session)
+    }
+    Clients.release(state.lease)
+}
+
+priv fn poison(state: State) {
+    if state.session != 0 && state.status.load(.Relaxed) == ACTIVE { state.status.store(FAILED, .Relaxed) }
+}
+
+priv fn collection_for(state: State, name: str) -> u64 needs { Native } fails { Error } {
+    if state.status.load(.Relaxed) != ACTIVE { fail .Transaction }
+    if !valid_segment(name) { fail .Configuration }
+    let coll = Native.collection(state.lease.client, "${state.lease.database}\0", "$name\0")
+    if coll == 0 { fail .Configuration }
+    coll
+}
+
+@derive(Copy)
+priv enum Write { Insert, Put, Delete }
+
+priv fn write_record(state: State, name: str, key: str, action: Write, value: std.json.Value)
+    needs { Native } fails { Error } {
+    errdefer poison(state)
+    let coll = collection_for(state, name)?
+    defer Native.release(coll)
+    let filter = document(selector(key)?)?
+    defer Native.free_doc(filter)
+    let options = session_options(state.session, if action is .Put { "{\"upsert\":true}" } else { "{}" })?
+    defer Native.free_doc(options)
+    if action is .Delete {
+        if !Native.remove(coll, filter, options, 0, 0) { fail .Write }
+        return
+    }
+    let doc = document("{\"_id\":${std.json.encode(key)},\"value\":${std.json.encode(value)}}")?
+    defer Native.free_doc(doc)
+    if action is .Insert {
+        if !Native.insert(coll, doc, options, 0, 0) { fail .Write }
+    } else if !Native.replace(coll, filter, doc, options, 0, 0) { fail .Write }
+}
+
+/// A checkout may use multiple collections in one database. All query,
+/// ordering and mutation expressions must be owned by the application.
+pub service Session {
+    fn info() -> Settings fails { Error }
+    fn get(name: str, key: str) -> Option<str> fails { Error }
+    fn insert(name: str, key: str, value: std.json.Value) fails { Error }
+    fn put(name: str, key: str, value: std.json.Value) fails { Error }
+    fn delete(name: str, key: str) fails { Error }
+    fn find(name: str, filter: std.json.Value, order: [Order], skip: u64, limit: u64) -> Vec<str> fails { Error }
+    fn index(name: str, index_name: str, order: [Order], unique: bool) fails { Error }
+    fn update_one(name: str, key: str, guard: std.json.Value, change: std.json.Value) fails { Error }
+    fn commit() fails { Error }
+    fn rollback() fails { Error }
+}
+
+/// An uncommitted transaction aborts at scope exit. A failed operation poisons
+/// the transaction. Always reconcile UnknownCommit before retrying a write.
+pub layer Checkout(transactional: bool): Session needs { Native, Clients } fails { Error } {
+    let state: State = acquire(transactional)?
+    defer release_state(state)
+
+    fn info() -> Settings fails { Error } {
+        errdefer poison(state)
+        if state.status.load(.Relaxed) != ACTIVE { fail .Transaction }
+        settings(state.lease.client)?
+    }
+
+    fn get(name: str, key: str) -> Option<str> fails { Error } {
+        errdefer poison(state)
+        let coll = collection_for(state, name)?
+        defer Native.release(coll)
+        let filter = document(selector(key)?)?
+        defer Native.free_doc(filter)
+        let opts = session_options(state.session, "{}")?
+        defer Native.free_doc(opts)
+        lookup(coll, filter, opts)?
+    }
+
+    fn insert(name: str, key: str, value: std.json.Value) fails { Error } {
+        write_record(state, name, key, .Insert, value)?
+    }
+
+    fn put(name: str, key: str, value: std.json.Value) fails { Error } {
+        write_record(state, name, key, .Put, value)?
+    }
+
+    fn delete(name: str, key: str) fails { Error } {
+        write_record(state, name, key, .Delete, .Null)?
+    }
+
+    fn find(name: str, filter: std.json.Value, order: [Order], skip: u64, limit: u64) -> Vec<str> fails { Error } {
+        errdefer poison(state)
+        let coll = collection_for(state, name)?
+        defer Native.release(coll)
+        scan(coll, filter, order, skip, limit, state.session)?
+    }
+
+    fn index(name: str, index_name: str, order: [Order], unique: bool) fails { Error } {
+        errdefer poison(state)
+        if state.session != 0 { fail .Transaction }
+        let coll = collection_for(state, name)?
+        defer Native.release(coll)
+        ensure_index(coll, index_name, order, unique)?
+    }
+
+    fn update_one(name: str, key: str, guard: std.json.Value, change: std.json.Value) fails { Error } {
+        errdefer poison(state)
+        let coll = collection_for(state, name)?
+        defer Native.release(coll)
+        let opts = session_options(state.session, "{}")?
+        defer Native.free_doc(opts)
+        guarded_update(coll, key, guard, change, opts)?
+    }
+
+    fn commit() fails { Error } {
+        if state.session == 0 || state.status.load(.Relaxed) != ACTIVE { fail .Transaction }
+        state.status.store(ENDED, .Relaxed)
+        if !Native.commit(state.session, 0, 0) { fail .UnknownCommit }
+    }
+
+    fn rollback() fails { Error } {
+        if state.session == 0 || state.status.load(.Relaxed) == ENDED { fail .Transaction }
+        state.status.store(ENDED, .Relaxed)
+        if !Native.abort(state.session, 0) { fail .Transaction }
+    }
+}

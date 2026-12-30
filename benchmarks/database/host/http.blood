@@ -1,0 +1,129 @@
+namespace db_host
+
+priv struct Reply {
+    status: u16,
+    cookie: str = "",
+    location: str = "",
+    body: str,
+}
+
+priv fn remaining(deadline: u64) -> u64 needs { std.sys.Clock } fails { std.sys.IoError } {
+    let now = std.sys.Clock.now()
+    if now >= deadline { fail std.sys.io(.TimedOut, "HTTP action") }
+    deadline - now
+}
+
+priv fn exchange(port: u16, path: str, cookie: str, fields: str, deadline: u64 = 0) -> Reply
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let end = if deadline == 0 { std.sys.Clock.now() + 2_000_000_000 } else { deadline }
+    let left = remaining(end)?
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(port),
+        .Some(.{ sec: (left / 1_000_000_000).to_i64(), nsec: (left % 1_000_000_000).to_i64() }))?
+    defer std.sys.Net.close_quiet(move fd)
+    let host = "127.0.0.1:$port"
+    let method = if fields.is_empty() { "GET" } else { "POST" }
+    let message = "$method $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n"
+    if !cookie.is_empty() { message.push("Cookie: $cookie\r\n") }
+    if !fields.is_empty() {
+        message.push("Origin: http://$host\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${fields.len()}\r\n")
+    }
+    message.push("\r\n$fields")
+    std.sys.Net.send(fd, message)?
+    std.sys.Net.set_nonblocking(fd, true)?
+    let poll = std.sys.Poll.open()?
+    defer { let _ = try std.sys.Poll.close(mut poll) }
+    std.sys.Poll.register_fd(mut poll, fd.borrow(), .{ raw: 0 }, std.sys.Interest.of(.Readable))?
+    let events = Vec.new<std.sys.PollEvent>()
+    let data = std.bytes.Bytes.new()
+    loop {
+        if std.sys.Poll.wait(mut poll, mut events, .Some(remaining(end)?))? == 0 { continue }
+        let n = try { std.sys.Net.recv_upto(fd, mut data, 8192)? } catch {
+            std.sys.IoError { kind: .WouldBlock, .. } => continue,
+            err => fail err
+        }
+        if n == 0 { break }
+        require(data.len() <= 1_048_576, "oversized response")?
+    }
+    let response = data.to_str() ?? fail std.sys.io(.Invalid, "invalid app response")
+    let split = response.split_once("\r\n\r\n") ?? fail std.sys.io(.Invalid, "missing response headers")
+    let lines = split.before.split("\r\n")
+    let status = lines[0].split(" ")
+    require(status.len() >= 2 && status[0] == "HTTP/1.1", "invalid HTTP status line")?
+    let code = std.num.parse_u16(status[1]) ?? fail std.sys.io(.Invalid, "invalid HTTP status")
+    require(code != 200 || path == "/ready" || !split.after.is_empty(), "empty response body")?
+    let reply = Reply { status: code, body: split.after.clone() }
+    for line in lines {
+        let parts = line.split_once(":") ?? continue
+        let value = parts.after.trim()
+        if parts.before.eq_ignore_ascii_case("set-cookie") {
+            require(cookie.is_empty() && path == "/" && reply.cookie.is_empty(), "replaced session")?
+            reply.cookie = value.split(";")[0].clone()
+        } else if parts.before.eq_ignore_ascii_case("location") {
+            reply.location = value.clone()
+        } else if parts.before.eq_ignore_ascii_case("content-length") {
+            require(number(value)? == reply.body.len(), "incomplete HTTP response")?
+        } else if parts.before.eq_ignore_ascii_case("transfer-encoding") {
+            fail std.sys.io(.Invalid, "unexpected transfer encoding")
+        }
+    }
+    reply
+}
+
+// Store only action identity and timing in the output. Session contents
+// never cross the driver boundary, including on errors.
+priv struct Action {
+    kind: str, path: str, cookie: str, form: str = "", follow: str = "",
+}
+
+priv fn visit(port: u16) -> Reply needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let page = exchange(port, "/", "", "")?
+    require(page.status == 200 && page.cookie.contains("="), "new private session")?
+    page
+}
+
+priv fn hidden(html: str, key: str) -> str fails { std.sys.IoError } {
+    let marker = html.split_once("name=\"$key\" value=\"") ?? fail std.sys.io(.Invalid, "missing hidden field")
+    let value = marker.after.split_once("\"") ?? fail std.sys.io(.Invalid, "unterminated hidden field")
+    require(!value.before.is_empty() && !value.before.contains("&"), "invalid form field")?
+    value.before.clone()
+}
+
+priv struct Form {
+    path: str, fields: str, follow: str = "/", proof: bool = false,
+}
+
+priv fn submit(kind: str, session: Reply, page: str, form: Form) -> Action fails { std.sys.IoError } {
+    let marker = page.split_once("action=\"${form.path}\"") ?? fail std.sys.io(.Invalid, "missing form ${form.path}")
+    let section = marker.after.split_once("</form>") ?? fail std.sys.io(.Invalid, "incomplete form")
+    let key = if form.proof { "proof" } else { "token" }
+    let value = hidden(section.before, key)?
+    let fields = "$key=$value"
+    if !form.fields.is_empty() { fields.push("&${form.fields}") }
+    Action { kind: kind.clone(), path: form.path.clone(), cookie: session.cookie.clone(), form: fields, follow: form.follow.clone() }
+}
+
+priv fn read_action(kind: str, session: Reply, path: str) -> Action {
+    Action { kind: kind.clone(), path: path.clone(), cookie: session.cookie.clone() }
+}
+
+priv fn perform(port: u16, action: Action, deadline: u64 = 0) -> Reply
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let res = exchange(port, action.path, action.cookie, action.form, deadline)?
+    if action.form.is_empty() { return move res }
+    if res.status != 303 {
+        require(res.status != 200, "write missing redirect")?
+        return move res
+    }
+    if action.kind == "reply" {
+        let fragment = res.location.split_once("#comment-") ?? fail std.sys.io(.Invalid, "missing comment redirect")
+        require(fragment.before == action.follow && number(fragment.after)? > 0, "unexpected reply redirect")?
+    } else { require(res.location == action.follow, "unexpected redirect")? }
+    exchange(port, action.follow, action.cookie, "", deadline)?
+}
+
+priv fn setup_form(port: u16, session: Reply, page: str, form: Form) -> str
+    needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let response = perform(port, submit("setup", session, page, form)?)?
+    require(response.status == 200, "setup form rejected")?
+    move response.body
+}

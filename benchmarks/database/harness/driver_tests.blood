@@ -1,0 +1,125 @@
+namespace database_benchmark
+
+// Controlled response times in memory. No system clock, network or server.
+priv fn responses(actions: Vec<Action>) -> Vec<Observation> {
+    let observed: Vec<Observation> = []
+    for item in actions {
+        let due = arrival_ns(item.slot, actions.len())
+        observed.push(Observation { id: item.id, dispatched_ns: due + 1_000_000,
+                                    finished_ns: due + 10_000_000, retries: 0, successful: true })
+    }
+    observed
+}
+
+test "scheduled time includes queueing and a retry and late completions still count once" {
+    let actions = trace_block("coven", scale("scored"), SEED, 0)
+    let observed = responses(actions)
+    let .Some(fast) = account(actions, observed) else { assert false; return }
+    assert fast.successes == 100 && fast.p95_ns == 10_000_000
+    assert fast.max_lag_ns == 1_000_000
+    for i in 0..10 {
+        observed[i].retries = 1
+        observed[i].finished_ns += 75_000_000
+    }
+    observed[99].finished_ns = WINDOW_NS + 1
+    let .Some(slow) = account(actions, observed) else { assert false; return }
+    assert slow.successes == 100 && slow.retries == 10 && slow.p95_ns == 85_000_000
+    observed[0].finished_ns = TIMEOUT_NS
+    observed[1].successful = false
+    let .Some(failed) = account(actions, observed) else { assert false; return }
+    assert failed.successes == 98 && failed.timeouts == 1 && failed.retries == 10
+}
+
+test "overloaded generator, missing rows, duplicate IDs and impossible timings invalidate a window" {
+    let actions = trace_block("nightwire", scale("scored"), SEED, 0)
+    let observed = responses(actions)
+    assert account(actions, observed).is_some()
+    observed[0].finished_ns = MAX_LAG_NS + 100
+    observed[0].dispatched_ns = MAX_LAG_NS + 1
+    assert account(actions, observed).is_none()
+    observed[0].dispatched_ns = MAX_LAG_NS
+    assert account(actions, observed).is_some()
+    observed[0].finished_ns = 1
+    assert account(actions, observed).is_none()
+    observed = responses(actions)
+    observed[0].id = observed[1].id
+    assert account(actions, observed).is_none()
+    observed = responses(actions)
+    observed.truncate(99)
+    assert account(actions, observed).is_none()
+}
+
+test "an arrival pair is indivisible when the last block is partial" {
+    let actions = trace_block("fangmates", scale("scored"), SEED, 0)
+    let split = 0u64
+    for i in 1..100 {
+        if actions[i].slot == actions[i - 1].slot { split = i }
+    }
+    assert split > 0
+    assert !complete_window("fangmates", SEED, split)
+    assert complete_window("fangmates", SEED, split + 1)
+    assert !complete_window("coven", SEED, 0)
+    assert !complete_window("coven", SEED, MAX_OFFER + 1)
+}
+
+test "account command reconstructs the scheduled trace and rejects truncated observations" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        let args: Vec<str> = ["--account", "fangmates", "2", "100", "observations.json"]
+        let actions = trace_block("fangmates", scale("scored"), SEED + 1, 0)
+        let observed = responses(actions)
+        std.sys.write_text("observations.json", std.json.encode(observed))?
+        assert account_file(args)? == 0
+        let output = std.sys.Stdio.CaptureControl.stdout_text()?
+        let result = std.json.decode<Accounting>(output)?
+        assert result.offered == 100 && result.failures == 0 && result.successes == 100
+        assert result.p50_ns == 10_000_000 && result.p99_ns == 10_000_000
+        observed.truncate(99)
+        std.sys.write_text("observations.json", std.json.encode(observed))?
+        assert account_file(args)? == 1
+    }
+}
+
+test "pilot steps bracket a sustainable rate without splitting a race in any round" {
+    for app in apps() {
+        assert pilot_step(app, 0, 0) == .Try { offered: 600 }
+        assert pilot_step(app, 0, 600) == .Try { offered: 300 }
+        assert pilot_step(app, 600, 0) == .Try { offered: 1200 }
+        assert pilot_step(app, 10_000, 10_200) is .Bracketed
+        assert pilot_step(app, MAX_OFFER, 0) is .Unresolved
+        assert pilot_step(app, 600, 300) is .Invalid
+        assert pilot_step(app, std.u64.MAX, 0) is .Invalid
+        let lower = 0u64
+        let upper = 0u64
+        for _ in 0..32 {
+            let step = pilot_step(app, lower, upper)
+            if step is .Bracketed { break }
+            let .Try { offered } = step else { assert false; return }
+            assert offered > lower && (upper == 0 || offered < upper) && whole_offer(app, offered)
+            if offered <= 1873 { lower = offered } else { upper = offered }
+        }
+        assert lower <= 1873 && upper > 1873 && upper * 100 <= lower * 102
+    }
+    assert pilot_step("coven", 12, 13) is .Unresolved
+}
+
+test "rounding the common offer down keeps both members of every scheduled race together" {
+    for app in ["nightwire", "fangmates"] {
+        let cuts = 0u64
+        for i in 0..ROUNDS {
+            let seed = SEED + i
+            let block = trace_block(app, scale("scored"), seed, 17)
+            for n in 1u64..100 {
+                let cut = block[n - 1].slot == block[n].slot
+                assert complete_window(app, seed, 1700 + n) == !cut
+                if !cut { continue }
+                let half = 1700 + n
+                let common = floor_offer(app, half)
+                assert common < half && whole_offer(app, common)
+                assert pilot_step(app, half, 0) is .Invalid
+                for rejected in common + 1..=half { assert !whole_offer(app, rejected) }
+                cuts += 1
+            }
+        }
+        assert cuts == ROUNDS
+    }
+}

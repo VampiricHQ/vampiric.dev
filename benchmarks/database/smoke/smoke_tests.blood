@@ -1,0 +1,63 @@
+namespace db_smoke
+
+test "nearest rank percentiles include the tail of small samples" {
+    let times = Vec.new<u64>()
+    for i in 1u64..21 { times.push(i * 100) }
+    assert percentile(times.view_of(), 50) == 1000
+    assert percentile(times.view_of(), 95) == 1900
+    assert percentile(times.view_of(), 99) == 2000
+    assert percentile([7u64], 50) == 7
+}
+
+test "startup requires a loopback port and the expected child identity" {
+    assert endpoint("READY 127.0.0.1:34567 0.0.1 99\n", "99")? == "hc://127.0.0.1:34567"
+    for line in ["", "READY 127.0.0.1:34567 0.0.1 100", "READY 0.0.0.0:1234 0.0.1 99",
+                 "READY 127.0.0.1:0 0.0.1 99", "READY 127.0.0.1:70000 0.0.1 99"] {
+        assert (try endpoint(line, "99")) is .Err(_)
+    }
+}
+
+test "HTTP parsing extracts the cookie and redirect without following a fragment" {
+    let reply = parse_reply("HTTP/1.1 303 See Other\r\nSeT-Cookie: nw=test; HttpOnly\r\nlocation: /stories/42#reply\r\nContent-Length: 0\r\n\r\n")?
+    assert reply.code == 303 && reply.location == "/stories/42" && reply.cookie == "nw=test"
+    assert (try parse_reply("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nshort")) is .Err(_)
+    assert (try parse_reply("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")) is .Err(_)
+    assert (try parse_reply("truncated")) is .Err(_)
+}
+
+test "a proof must come from the actual form being posted" {
+    let page = r#"<form action="/other"><input name="proof" value="one"></form><form action="/vote"><input name="proof" value="two"></form>"#
+    let vote = Form { path: "/vote", fields: "id=42" }
+    assert form_body(page, "proof", vote)? == "proof=two&id=42"
+    assert (try form_body(page, "token", vote)) is .Err(_)
+    assert (try form_body(page, "proof", .{ path: "/unknown" })) is .Err(_)
+    let missing = r#"<form action="/vote"></form><form action="/other"><input name="proof" value="one"></form>"#
+    assert (try form_body(missing, "proof", vote)) is .Err(_)
+}
+
+test "the benchmark refuses an incomplete or ambiguous Hemocortex commit marker" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv } {
+        let dir = std.r#test.TempDir.new()?
+        defer dir.close_quiet()
+        let path = dir.join("control.hcx")?
+        std.sys.write_text(path, "HEMOCORTEX\0\x02WAL\ncontents")?
+        let head = "$path.head"
+        std.sys.Fs.create_dir(head)?
+        assert (try marker(path)) is .Err(_)
+        let buffer = std.bytes.Bytes.new()
+        buffer.push_str("HCXHEAD2")
+        buffer.push_u64_le(24)
+        buffer.push_u64_le(1)
+        buffer.push_u32_le(9)
+        let crc = std.hash.crc32c(buffer.view_of())
+        buffer.push_u32_le(crc)
+        let name = std.enc.hex_str(buffer.view_of())
+        std.sys.write_text("$head/$name", "")?
+        marker(path)?
+        std.sys.write_text("$head/extra", "")?
+        assert (try marker(path)) is .Err(_)
+        std.sys.Fs.remove("$head/extra")?
+        std.sys.write_text(path, "shorter")?
+        assert (try marker(path)) is .Err(_)
+    }
+}

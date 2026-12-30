@@ -1,0 +1,122 @@
+namespace db_host
+
+priv fn require(ok: bool, why: str) fails { std.sys.IoError } {
+    if !ok { fail std.sys.io(.Invalid, why) }
+}
+
+priv fn number(text: str) -> u64 fails { std.sys.IoError } {
+    std.num.parse_u64(text.trim()) ?? fail std.sys.io(.Invalid, "missing unsigned counter")
+}
+
+priv fn read(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let value = std.sys.Fs.read_text(path) ?? fail std.sys.io(.Invalid, path)
+    value.trim().clone()
+}
+
+priv fn field(text: str, key: str) -> str fails { std.sys.IoError } {
+    for line in text.split("\n") {
+        if line.starts_with(key) {
+            let rest = line[key.len()..line.len()]
+            if rest.starts_with(" ") || rest.starts_with("\t") { return rest.trim().clone() }
+        }
+    }
+    fail std.sys.io(.Invalid, "missing $key")
+}
+
+@derive(std.Json)
+priv struct Budget {
+    profile: str,
+    cores: u64,
+    memory_bytes: u64,
+    cpus: str,
+    swap_bytes: u64 = 0,
+}
+
+priv fn budget(profile: str, first: u64) -> Budget fails { std.sys.IoError } {
+    require(first < 8192, "invalid CPU")?
+    let bytes = match profile {
+        "micro" => 536_870_912u64,
+        "small-vps" => 1_073_741_824u64,
+        "standard-vps" => 4_294_967_296u64,
+        _ => fail std.sys.io(.Invalid, "unknown profile"),
+    }
+    let cores = if profile == "standard-vps" { 2u64 } else { 1u64 }
+    let cpus = if cores == 2 { "$first-${first + 1}" } else { "$first" }
+    Budget { profile: profile.clone(), cores, memory_bytes: bytes, cpus }
+}
+
+priv fn check_limits(b: Budget, memory: str, swap: str, cpu: str) fails { std.sys.IoError } {
+    require(memory == "${b.memory_bytes}", "memory.max missing or incorrect")?
+    require(swap == "0", "memory.swap.max missing or incorrect")?
+    let words = cpu.split(" ")
+    require(words.len() == 2 && words[0] != "max", "cpu.max unenforced")?
+    let period = number(words[1])?
+    require(period > 0 && period <= 1_000_000 && number(words[0])? == period * b.cores, "cpu.max incorrect")?
+}
+
+priv fn cgroup_for(pid: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let data = read("/proc/$pid/cgroup")?
+    for line in data.split("\n") {
+        if line.starts_with("0::/") { return "/sys/fs/cgroup${line[3..line.len()]}" }
+    }
+    fail std.sys.io(.Invalid, "cgroup v2 required")
+}
+
+priv fn affinity(pid: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    field(read("/proc/$pid/status")?, "Cpus_allowed_list:")?
+}
+
+priv fn verify_budget(group: str, b: Budget) needs { std.sys.Fs } fails { std.sys.IoError } {
+    check_limits(b, read("$group/memory.max")?, read("$group/memory.swap.max")?, read("$group/cpu.max")?)?
+    require(read("$group/memory.swap.current")? == "0", "swap charged to trial")?
+    let ancestor = std.path.parent(group) ?? fail std.sys.io(.Invalid, "missing parent cgroup")
+    while ancestor != "/sys/fs/cgroup" {
+        let cap = read("$ancestor/memory.max")?
+        require(cap == "max" || number(cap)? >= b.memory_bytes, "smaller ancestor memory limit")?
+        let quota = read("$ancestor/cpu.max")?.split(" ")
+        require(quota.len() == 2, "ancestor CPU settings")?
+        if quota[0] != "max" {
+            let period = number(quota[1])?
+            require(period > 0 && period <= 1_000_000 && number(quota[0])? >= period * b.cores,
+                    "smaller ancestor CPU limit")?
+        }
+        ancestor = std.path.parent(ancestor) ?? fail std.sys.io(.Invalid, "invalid cgroup ancestry")
+    }
+}
+
+priv fn verify_members(group: str, cpus: str, pids: [u64]) -> u64 needs { std.sys.Fs } fails { std.sys.IoError } {
+    let procs = read("$group/cgroup.procs")?.split("\n")
+    require(procs.len() == pids.len(), "unexpected process in trial")?
+    let seen = Set.new<u64>()
+    for pid in pids {
+        require(pid > 0 && seen.insert(pid), "invalid process identity")?
+        require(procs.contains("$pid") && cgroup_for(pid)? == group, "untracked app or database")?
+    }
+    let threads = read("$group/cgroup.threads")?.split("\n")
+    require(threads.len() >= pids.len(), "missing trial threads")?
+    for tid in threads {
+        require(affinity(number(tid)?)? == cpus, "trial thread escaped CPU affinity")?
+    }
+    require(field(read("$group/cgroup.stat")?, "nr_descendants")? == "0", "untracked child cgroup")?
+    threads.len()
+}
+
+priv fn physical_core(cpu: u64) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let topology = "/sys/devices/system/cpu/cpu$cpu/topology"
+    let socket = read("$topology/physical_package_id")?
+    let core = read("$topology/core_id")?
+    "$socket/$core"
+}
+
+priv fn driver_cores(first: u64, b: Budget) -> Vec<str>
+    needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let driver = affinity(std.sys.Process.pid().to_u64())?
+    let cpu = std.num.parse_u64(driver) ?? fail std.sys.io(.Invalid, "pin the driver to one CPU with taskset")
+    let cores = [physical_core(cpu)?]
+    for offset in 0..b.cores {
+        let core = physical_core(first + offset)?
+        require(!cores.contains(core), "driver and target must use distinct physical cores")?
+        cores.push(move core)
+    }
+    cores
+}

@@ -1,0 +1,180 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct Target {
+    app: str, unit: str, app_pid: u64, port: u16,
+}
+
+@derive(std.Json)
+priv struct Observation {
+    id: u64, kind: str, due_ns: u64, dispatched_ns: u64, finished_ns: u64,
+    active: u64 = 0, status: u16, retries: u64, successful: bool = false,
+}
+
+@derive(std.Json)
+priv struct Report {
+    trace: str = "private-control-v1",
+    warmup_reads: u64 = 100,
+    window_ns: u64 = 1_000_000_000,
+    offered: u64, successes: u64 = 0, errors: u64 = 0, timeouts: u64 = 0,
+    retries: u64 = 0, max_lag_ns: u64 = 0, max_active: u64 = 0,
+    valid: bool, state_checked: bool, observations: Vec<Observation>,
+}
+
+priv struct Window {
+    before: Counters, after: Counters, peak_bytes: u64, driver: Option<Report>,
+}
+
+// Due times are fixed independently of completions. Both votes share one
+// arrival slot, using two TCP connections to the same private browser board.
+priv fn due(app: str, index: u64) -> u64 {
+    let slot = if app == "nightwire" && index == 2 { 1u64 } else { index }
+    slot * 100_000_000
+}
+
+priv fn expected_kind(app: str, index: u64) -> str fails { std.sys.IoError } {
+    if app == "nightwire" {
+        return match index { 1 | 2 => "vote", 5 => "reply", _ => "ranked" }
+    }
+    if app == "coven" {
+        return match index { 1 => "friendship", 3 => "post", 5 => "publish", _ => "feed" }
+    }
+    if app == "fangmates" {
+        return match index { 1 | 4 | 7 => "decision", 9 => "match", _ => "discover" }
+    }
+    fail std.sys.io(.Invalid, "unknown app")
+}
+
+priv fn request_at(target: Target, action: Action, index: u64, start: u64) -> Observation
+    needs { std.sys.Clock, std.sys.Net, std.sys.Poll } {
+    let offset = due(target.app, index)
+    let deadline = start + offset
+    loop {
+        let now = std.sys.Clock.now()
+        if now >= deadline { break }
+        std.sys.Clock.sleep(std.time.nanos(deadline - now))
+    }
+    let first = std.sys.Clock.now() - start
+    let retries = 0u64
+    let status = loop {
+        let reply = perform(target.port, action, deadline + 2_000_000_000) ?? break 0u16
+        if reply.status != 503 || retries > 0 || !action.form.is_empty() ||
+           std.sys.Clock.now() - deadline >= 2_000_000_000 { break reply.status }
+        retries += 1
+    }
+    let finished = std.sys.Clock.now() - start
+    Observation { id: index + 1, kind: action.kind.clone(), due_ns: offset,
+                  dispatched_ns: first, finished_ns: finished, status, retries }
+}
+
+priv fn summarize(app: str, move rows: Vec<Observation>, state_checked: bool) -> Report fails { std.sys.IoError } {
+    require(rows.len() == 10, "missing observations")?
+    let out = Report { offered: rows.len(), valid: state_checked, state_checked, observations: [] }
+    for i in 0..rows.len() {
+        let row = rows[i]
+        let read_only = row.kind == "ranked" || row.kind == "feed" || row.kind == "post" ||
+                        row.kind == "discover" || row.kind == "match"
+        require(row.kind == expected_kind(app, i)? && (read_only || row.retries == 0), "wrong action or unsafe retry")?
+        require(row.id == i + 1 && row.due_ns == due(app, i) && row.dispatched_ns >= row.due_ns &&
+                row.finished_ns > row.dispatched_ns && row.retries <= 1, "invalid admission or timing")?
+        let lag = row.dispatched_ns - row.due_ns
+        out.max_lag_ns = std.num.max(out.max_lag_ns, lag)
+        let active = 0u64
+        for other in rows {
+            if other.dispatched_ns <= row.dispatched_ns && other.finished_ns > row.dispatched_ns { active += 1 }
+        }
+        out.max_active = std.num.max(out.max_active, active)
+        let timeout = row.finished_ns - row.due_ns >= 2_000_000_000
+        if timeout { out.timeouts += 1 }
+        let ok = !timeout && row.status == 200
+        if ok { out.successes += 1 } else { out.errors += 1 }
+        out.retries += row.retries
+        rows[i].active = active
+        rows[i].successful = ok
+    }
+    if out.max_lag_ns > 10_000_000 || out.errors != 0 { out.valid = false }
+    out.observations = move rows
+    move out
+}
+
+priv fn receive() -> str needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let line = std.bytes.Bytes.new()
+    loop {
+        require(std.sys.Stdio.read_in(mut line)? > 0 && line.len() < 4096, "incomplete control input")?
+        if line.byte(line.len() - 1) == 10 { break }
+    }
+    let text = line.to_str() ?? fail std.sys.io(.Invalid, "control encoding")
+    text.trim().clone()
+}
+
+priv fn serve_driver()
+    needs { std.sys.Fs, std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    let target = std.json.decode<Target>(receive()?) ?? fail std.sys.io(.Invalid, "missing host target")
+    let owner = field(read("/proc/self/status")?, "PPid:")?
+    let group = cgroup_for(target.app_pid)?
+    require(target.unit.starts_with("db-host-$owner-") && target.unit.ends_with(".service") &&
+            group.ends_with("/${target.unit}") && target.port != 0, "unowned service")?
+    let actions = plan(target.app, target.port)?
+    let warmed = 0u64
+    while warmed < 100 {
+        for action in actions {
+            if !action.form.is_empty() { continue }
+            require(perform(target.port, action)?.status == 200, "warmup request")?
+            warmed += 1
+            if warmed == 100 { break }
+        }
+    }
+    std.sys.Stdio.write_out("WARM\n")?
+    require(receive()? == "GO", "missing measurement start")?
+    let start = std.sys.Clock.now() + 25_000_000
+    let rows = std.tasks.run_workers<Observation>(actions.len(), |i: u64| -> Observation {
+        request_at(target, actions[i], i, start)
+    })
+    let finish = start + 1_000_000_000
+    let now = std.sys.Clock.now()
+    if now < finish { std.sys.Clock.sleep(std.time.nanos(finish - now)) }
+    std.sys.Stdio.write_out("DONE\n")?
+    require(receive()? == "VERIFY", "missing verification signal")?
+    let ok = check_state(target.app, target.port, actions) ?? false
+    let report = summarize(target.app, move rows, ok)?
+    std.sys.Stdio.write_out("${std.json.encode(report)}\n")?
+}
+
+priv fn check_driver(pid: u64, group: str, driver_cpu: str)
+    needs { std.sys.Fs } fails { std.sys.IoError } {
+    require(cgroup_for(pid)? != group && affinity(pid)? == driver_cpu, "driver placement")?
+    for thread in std.sys.Fs.list("/proc/$pid/task")? {
+        require(affinity(number(thread.name)?)? == driver_cpu, "driver thread moved")?
+    }
+}
+
+priv fn driven_window(path: str, target: Target, group: str, driver_cpu: str, b: Budget, pids: [u64]) -> Window
+    needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    let cmd = std.sys.command(path)
+    cmd.args = ["--control"]
+    let driver = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+    defer driver.abort()
+    let pid = driver.pid().to_u64()
+    check_driver(pid, group, driver_cpu)?
+    driver.write_all("${std.json.encode(target)}\n")?
+    require(startup(mut driver)?.trim() == "WARM", "driver warmup")?
+    check_driver(pid, group, driver_cpu)?
+    let _ = verify_members(group, b.cpus, pids)?
+    let meter = begin_peak(group)?
+    defer std.sys.Fs.close_quiet(move meter)
+    let before = snapshot(group)?
+    driver.write_all("GO\n")?
+    require(startup(mut driver)?.trim() == "DONE", "driver end")?
+    let after = snapshot(group)?
+    let peak_bytes = peak(meter)?
+    check_driver(pid, group, driver_cpu)?
+    let _ = verify_members(group, b.cpus, pids)?
+    driver.write_all("VERIFY\n")?
+    let raw = startup(mut driver)?
+    let report = std.json.decode<Report>(raw) ?? fail std.sys.io(.Invalid, "invalid driver report")
+    require(report.trace == "private-control-v1" && report.offered == 10 &&
+            report.warmup_reads == 100 && report.window_ns == 1_000_000_000, "incompatible driver")?
+    let trusted = summarize(target.app, move report.observations, report.state_checked)?
+    require(driver.wait_within(3_000_000_000)? == .Some(.Code(0)), "driver shutdown")?
+    Window { before, after, peak_bytes, driver: .Some(move trusted) }
+}

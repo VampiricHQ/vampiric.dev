@@ -117,6 +117,11 @@ priv fn guide(item: Extension, items: Vec<Extension>) -> str {
         if item.name == "auth" && item.owner == "maplepreneur" { html.push(" Install Botan 3 first.") }
     }
     html.push("</p>")
+    if item.name == "hemocortex" && item.owner == "maplepreneur" {
+        html.push("<p>Before running the package command, add these entries to the existing <code>grants</code> list in <code>workspace.blood</code>. Omit any grant for a direct dependency.</p>")
+        html.push(example("workspace.blood", r#"Grant { via: ["vamp_hemocortex", "hemocortex"], caps: [.Clock, .Fs] },
+Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },"#, "blood"))
+    }
     if item.cli {
         html.push(terminal("Preview changes", "vamp docs ${item.name}\nvamp add ${item.name} --dry-run --json"))
         html.push("<p>Review the proposed changes before applying them.</p>")

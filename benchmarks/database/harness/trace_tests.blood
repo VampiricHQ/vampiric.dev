@@ -1,0 +1,272 @@
+namespace database_benchmark
+
+priv fn count_kind(actions: Vec<Action>, kind: str) -> u64 {
+    let count = 0u64
+    for item in actions {
+        if item.kind == kind { count += 1 }
+    }
+    count
+}
+
+priv fn has_mix(app: str, actions: Vec<Action>) -> bool {
+    if actions.len() != 100 { return false }
+    if app == "nightwire" {
+        return count_kind(actions, "ranked") == 70 && count_kind(actions, "vote") == 20 &&
+               count_kind(actions, "reply") == 10
+    }
+    if app == "coven" {
+        return count_kind(actions, "feed") == 70 && count_kind(actions, "post") == 10 &&
+               count_kind(actions, "friendship") == 10 && count_kind(actions, "publish") == 10
+    }
+    count_kind(actions, "discover") == 60 && count_kind(actions, "decision") == 30 &&
+        count_kind(actions, "match") == 10
+}
+
+test "fixture copies have identical bytes, adult accounts, counts and stable named examples" {
+    let s = scale("quick")
+    for app in apps() {
+        let first = fixture(app, s)
+        assert digest(first) == digest(fixture(app, s))
+        let rows = first.trim().split("\n")
+        assert rows.len() == 1101
+        assert rows[11].contains(",Mira,31")
+        assert rows[22].contains(",Sol,29")
+        assert rows[33].contains(",Ren,34")
+        let counts = Map.new<str, u64>()
+        for i in 1..rows.len() {
+            let row = rows[i].replace("\"The Moon, mapped in a year of changing light\"", "Moon")
+            let fields = row.replace("\"A midnight set at the jazz club, then bagels.\"", "Date").split(",")
+            assert fields.len() == (if app == "fangmates" { 11u64 } else { 7u64 })
+            assert std.num.parse_u64(fields[4])? == EPOCH + i - 1
+            if i <= 100 {
+                assert fields[0] == "member"
+                let age = std.num.parse_u64(fields[6])?
+                assert age >= 21 && age <= 60
+            }
+            let count = counts.get(fields[0]) ?? 0
+            counts.insert(fields[0].clone(), count + 1)
+        }
+        assert counts.get("member")? == 100
+        if app == "nightwire" {
+            assert counts.get("story")? == 200 && counts.get("comment")? == 800
+            assert rows[101] == "story,7,33,0,1735689700,A field guide to the bats above our rooftops,https://www.nps.gov/subjects/bats/index.htm"
+            assert rows[102] == "story,42,11,0,1735689701,\"The Moon, mapped in a year of changing light\",https://science.nasa.gov/moon/"
+        } else if app == "coven" {
+            assert counts.get("friendship")? == 200 && counts.get("post")? == 800
+            assert rows[101].contains(",11,33,") && rows[101].contains(",accepted,")
+            assert rows[102].contains(",11,22,") && rows[102].contains(",pending,")
+            assert rows[342].starts_with("post,42,11,") && rows[342].ends_with(",Meet at moonrise,friends")
+        } else {
+            assert rows[11].contains(",Old Montréal,") && rows[22].contains(",Mile End,")
+            assert rows[33].contains(",Little Italy,")
+            assert counts.get("decision")? == 900 && counts.get("match")? == 100
+            for i in 101..rows.len() {
+                let f = rows[i].split(",")
+                assert f[2] != f[3]
+                assert !(f[2] == "11" && f[3] == "22") && !(f[2] == "22" && f[3] == "11")
+            }
+        }
+    }
+}
+
+test "scored fixture boundaries agree with the inventory" {
+    let s = scale("scored")
+    assert s.members == 10000 && s.related == 250000
+    assert related_row("nightwire", s, 50000).starts_with("comment,1,")
+    assert related_row("nightwire", s, 249999).starts_with("comment,200000,")
+    assert related_row("coven", s, 20000).starts_with("post,1,")
+    assert related_row("coven", s, 249999).starts_with("post,230000,")
+    assert related_row("fangmates", s, 29999).starts_with("match,10000,1,10000,")
+    assert related_row("fangmates", s, 249999).starts_with("decision,240000,")
+}
+
+test "seeds change order without changing the mix and repetition preserves every target" {
+    for app in apps() {
+        for size in ["quick", "scored"] {
+            let s = scale(size)
+            for block in [0u64, 1, s.max_blocks - 1] {
+                let actions = trace_block(app, s, SEED, block)
+                let repeated = trace_block(app, s, SEED, block)
+                let alternative = trace_block(app, s, SEED + 1, block)
+                assert has_mix(app, actions) && has_mix(app, alternative)
+                assert digest(trace_lines(actions)) == digest(trace_lines(repeated))
+                let reordered = false
+                let races = 0u64
+                for i in 0..actions.len() {
+                    let current = actions[i]
+                    assert current.id == block * 100 + i + 1
+                    assert current.kind == repeated[i].kind && current.target == repeated[i].target
+                    if current.kind != alternative[i].kind { reordered = true }
+                    assert current.actor >= 1 && current.actor <= s.members
+                    assert current.target >= 1 && current.target <= s.related
+                    if current.slot + 1 == current.id { continue }
+                    assert i > 0 && current.slot == actions[i - 1].slot
+                    let previous = actions[i - 1]
+                    races += 1
+                    if app == "nightwire" {
+                        assert current.kind == "vote" && previous.kind == "vote"
+                        assert previous.actor == current.actor && previous.target == current.target
+                        if block == 0 { assert current.actor == 22 && current.target == 42 }
+                    } else {
+                        assert current.kind == "decision" && previous.kind == "decision"
+                        assert current.value == "like" && previous.value == "like"
+                        assert previous.actor == current.target && previous.target == current.actor
+                        if block == 0 { assert previous.actor == 11 && current.actor == 22 }
+                    }
+                }
+                assert reordered
+                if app == "coven" { assert races == 0 } else { assert races == 1 }
+            }
+        }
+    }
+}
+
+test "friendship requests and decisions avoid seeded and previously submitted pairs" {
+    for app in ["coven", "fangmates"] {
+        let s = scale("quick")
+        let seen = Set.new<str>()
+        for index in 0..s.related {
+            let f = related_row(app, s, index).trim().split(",")
+            if f[0] == "friendship" || f[0] == "decision" {
+                assert seen.insert("${f[2]}/${f[3]}")
+            }
+        }
+        let initial = seen.len()
+        assert initial == (if app == "coven" { 200 } else { 900 })
+        for block in 0..s.max_blocks {
+            for item in trace_block(app, s, SEED, block) {
+                if item.kind == "decision" || item.kind == "friendship" {
+                    assert item.actor != item.target
+                    assert !seen.contains("${item.target}/${item.actor}") || item.value == "like"
+                    assert seen.insert("${item.actor}/${item.target}")
+                }
+            }
+        }
+    }
+}
+
+priv fn route_matches(app: str, s: Scale, item: Action) -> bool {
+    let actor = item.actor
+    let target = item.target
+    let id = item.id
+    if item.created_s != EPOCH + s.members + s.related + item.slot { return false }
+    if item.race != 0 && (item.race != item.slot + 1 || (item.kind != "vote" && item.kind != "decision")) {
+        return false
+    }
+    if item.method == "GET" {
+        if !item.follow.is_empty() || !item.if_matched.is_empty() || !item.value.is_empty() ||
+           !item.form.is_empty() { return false }
+        match item.kind {
+            "ranked" => app == "nightwire" && target <= s.related / 5 && item.path == "/page/$target",
+            "feed" => app == "coven" && target == actor && item.path == "/",
+            "post" => {
+                if app != "coven" || target > s.related - 2 * s.members { return false }
+                let row = related_row(app, s, 2 * s.members + target - 1)
+                row.starts_with("post,$target,$actor,") && item.path == "/posts/$target"
+            },
+            "discover" => app == "fangmates" && actor == target && item.path == "/",
+            "match" => {
+                let row = related_row(app, s, 2 * s.members + actor - 1)
+                app == "fangmates" && target == 1 + actor % s.members && item.path == "/matches/$target" &&
+                row.starts_with("match,$actor,${std.num.min(actor, target)},${std.num.max(actor, target)},")
+            },
+            _ => false,
+        }
+    } else if item.method == "POST" {
+        if item.kind != "decision" && !item.if_matched.is_empty() { return false }
+        match item.kind {
+            "vote" => app == "nightwire" && (target == 7 || (target >= 42 && target <= 40 + s.related / 5)) &&
+                      item.value == "up" && item.form.is_empty() &&
+                      item.path == "/stories/$target/vote" && item.follow == "/stories/$target",
+            "reply" => {
+                let stories = s.related / 5
+                if app != "nightwire" || target > s.related - stories { return false }
+                let row = related_row(app, s, stories + target - 1)
+                let story = row.split(",")[3]
+                item.path == "/stories/$story/comments" && item.follow == "/stories/$story" &&
+                item.form == "parent=$target&body=Reply+$id" && item.value == "Reply $id"
+            },
+            "friendship" => app == "coven" && actor != target && target <= s.members &&
+                            item.path == "/friends/$target" && item.follow == "/" &&
+                            item.form == "action=invite" && item.value == "invite",
+            "publish" => app == "coven" && actor == target && item.path == "/posts" &&
+                         item.form == "body=Friends+post+$id" && item.value == "Friends post $id" && item.follow == "/",
+            "decision" => {
+                let next = if item.race > 0 { "/matches/$target" } else { "" }
+                app == "fangmates" && actor != target && target <= s.members && item.path == "/decisions" &&
+                (item.value == "pass" || item.value == "like") && item.form == "target=$target&choice=${item.value}" &&
+                item.follow == "/" && item.if_matched == next
+            },
+            _ => false,
+        }
+    } else { false }
+}
+
+test "every route and form resolves to a seeded target with the correct logical clock and race identity" {
+    for app in apps() {
+        for size in ["quick", "scored"] {
+            let s = scale(size)
+            for round in 0..ROUNDS {
+                for block in [0u64, 1, s.max_blocks - 1] {
+                    let actions = trace_block(app, s, SEED + round, block)
+                    assert has_mix(app, actions)
+                    for i in 0..actions.len() {
+                        let item = actions[i]
+                        assert route_matches(app, s, item)
+                        let paired = (i > 0 && actions[i - 1].slot == item.slot) ||
+                                     (i < 99 && actions[i + 1].slot == item.slot)
+                        assert paired == (item.race != 0)
+                    }
+                }
+            }
+        }
+    }
+    let s = scale("quick")
+    let wrong = scheduled_action("fangmates", s, 0, 29, 1, 0, 99, false)
+    wrong.created_s = EPOCH + s.members + s.related
+    assert wrong.actor == 100 && wrong.target == 1 && route_matches("fangmates", s, wrong)
+    wrong.path = "/matches/100"
+    assert !route_matches("fangmates", s, wrong)
+}
+
+test "warmups use exactly the first hundred read actions and retain the same targets and ordering" {
+    for app in apps() {
+        let s = scale("scored")
+        for i in 0..ROUNDS {
+            let reads = warmup(app, s, SEED + i)
+            assert reads.len() == 100
+            let found = 0u64
+            for block in 0u64..2 {
+                for item in trace_block(app, s, SEED + i, block) {
+                    if item.method != "GET" || found == 100 { continue }
+                    assert item == reads[found] && reads[found].race == 0
+                    found += 1
+                }
+            }
+            assert found == 100
+        }
+    }
+}
+
+test "scored IDs stay disjoint from initial decisions, friendships and earlier submissions through the final block" {
+    let s = scale("scored")
+    let n = s.members
+    // One whole distance band enumerates every starting member once.
+    // An increasing distance below n/2 cannot produce a reversed earlier edge.
+    let last_pass = (s.related - 3 * n - 1) / n + 24
+    assert last_pass == 45
+    for units in [10u64, 29] {
+        let count = s.max_blocks * units
+        let distance = last_pass
+        for band in 0..((count + n - 1) / n) {
+            let first = unused_pair(band * n, n)
+            let last = unused_pair(band * n + n - 1, n)
+            distance += 1
+            assert distance < n / 2
+            assert first.left == 1 && first.right == 1 + distance
+            assert last.left == n && last.right == distance
+        }
+    }
+    assert s.max_blocks * 19 < n * (s.related / 5)
+    assert s.max_blocks * 10 / (s.related / 5) == 20
+}

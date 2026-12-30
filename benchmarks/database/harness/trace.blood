@@ -1,0 +1,149 @@
+namespace database_benchmark
+
+priv const MODULUS: u64 = 2_147_483_647
+
+// Only public business fields are serialized. The live driver obtains the
+// session cookie and anti-forgery field separately for each browser.
+@derive(Eq, std.Json)
+priv struct Action {
+    id: u64,
+    slot: u64,
+    created_s: u64 = 0,
+    race: u64 = 0,
+    actor: u64,
+    kind: str,
+    target: u64,
+    method: str = "GET",
+    path: str,
+    value: str = "",
+    form: str = "",
+    follow: str = "",
+    if_matched: str = "",
+}
+
+// Reserve distances 1, 2, 11, 22 and 24..45 for initial records and
+// named examples. The block limit keeps the generated pairs disjoint.
+priv fn unused_pair(index: u64, n: u64) -> Pair {
+    pair(index, if n == 100 { 3 } else { 46 }, n)
+}
+
+priv fn scheduled_action(app: str, s: Scale, block: u64, unit: u64, id: u64,
+                         slot: u64, random: u64, second: bool) -> Action {
+    let n = s.members
+    let visitor = 1 + random % n
+    if app == "nightwire" {
+        let stories = s.related / 5
+        if unit <= 18 {
+            // A racing replay uses the same member/story key. No later
+            // block reuses it. Other voters can contend on the same story.
+            let index = 19 * block + unit
+            let actor = 1 + (21 + index) % n
+            let target = story_id((1 + index / n) % stories)
+            return Action { id, slot, actor, kind: "vote", target, method: "POST",
+                            path: "/stories/$target/vote", value: "up", follow: "/stories/$target" }
+        }
+        if unit <= 28 {
+            // Coprime stride covers every seeded parent. Even at the largest
+            // offer each story has four roots and at most 20 new replies.
+            let parent = 1 + ((block * 10 + unit - 19) * 37 + SEED) % (s.related - stories)
+            let story = story_id((parent + SEED) % stories)
+            return Action { id, slot, actor: visitor, kind: "reply", target: parent, method: "POST",
+                            path: "/stories/$story/comments", value: "Reply $id",
+                            form: "parent=$parent&body=Reply+$id", follow: "/stories/$story" }
+        }
+        let page = 1 + random % stories
+        return Action { id, slot, actor: visitor, kind: "ranked", target: page, path: "/page/$page" }
+    }
+    if app == "coven" {
+        if unit < 10 {
+            let edge = unused_pair(10 * block + unit, n)
+            return Action { id, slot, actor: edge.left, kind: "friendship", target: edge.right, method: "POST",
+                            path: "/friends/${edge.right}", value: "invite", form: "action=invite", follow: "/" }
+        }
+        if unit < 20 {
+            return Action { id, slot, actor: visitor, kind: "publish", target: visitor, method: "POST",
+                            path: "/posts", value: "Friends post $id", form: "body=Friends+post+$id", follow: "/" }
+        }
+        if unit < 30 {
+            let post = 1 + random % (s.related - 2 * n)
+            let owner = if post == 42 { 11 } else { author(post, n) }
+            return Action { id, slot, actor: owner, kind: "post", target: post, path: "/posts/$post" }
+        }
+        return Action { id, slot, actor: visitor, kind: "feed", target: visitor, path: "/" }
+    }
+    if unit <= 28 {
+        let index = 29 * block + unit
+        let edge = if index == 0 { Pair { left: 11, right: 22 } } else { unused_pair(index, n) }
+        let actor = if second { edge.right } else { edge.left }
+        let target = if second { edge.left } else { edge.right }
+        let value = if unit == 0 || unit % 2 == 0 { "like" } else { "pass" }
+        let matched = if unit == 0 { "/matches/$target" } else { "" }
+        return Action { id, slot, actor, kind: "decision", target, method: "POST", path: "/decisions",
+                        value, form: "target=$target&choice=$value", follow: "/", if_matched: matched }
+    }
+    if unit <= 38 {
+        // The HTTP path names the other member, not the logical match ID.
+        let other = 1 + visitor % n
+        return Action { id, slot, actor: visitor, kind: "match", target: other, path: "/matches/$other" }
+    }
+    Action { id, slot, actor: visitor, kind: "discover", target: visitor, path: "/" }
+}
+
+// The schedule tests the same permutation for cuts through the race.
+priv fn shuffled_units(app: str, seed: u64, block: u64) -> (Vec<u64>, u64) {
+    let count = if app == "coven" { 100u64 } else { 99u64 }
+    let units: Vec<u64> = []
+    for i in 0..count { units.push(i) }
+    let state = 1 + (seed - 1 + block * 104729) % (MODULUS - 1)
+    for offset in 1..count {
+        state = (state * 48271) % MODULUS
+        units.swap(count - offset, state % (count - offset + 1))
+    }
+    (move units, state)
+}
+
+// Expand the race into two actions with distinct IDs at the same arrival
+// slot. The next slot stays empty so a full block still spans 100 slots.
+priv fn trace_block(app: str, s: Scale, seed: u64, block: u64) -> Vec<Action> {
+    let (units, state) = shuffled_units(app, seed, block)
+    let count = units.len()
+    let actions: Vec<Action> = []
+    for unit in units {
+        state = (state * 48271) % MODULUS
+        let slot = block * 100 + actions.len()
+        let first = scheduled_action(app, s, block, unit, slot + 1, slot, state, false)
+        first.created_s = EPOCH + s.members + s.related + slot
+        if unit == 0 && count == 99 {
+            let second = scheduled_action(app, s, block, unit, slot + 2, slot, state, true)
+            first.race = slot + 1
+            second.race = slot + 1
+            second.created_s = first.created_s
+            actions.push(move first)
+            actions.push(move second)
+        } else { actions.push(move first) }
+    }
+    actions
+}
+
+// All three mixes contain at least 60 reads per block. Retain the original
+// IDs so their targets can be checked against the timed trace byte for byte.
+priv fn warmup(app: str, s: Scale, seed: u64) -> Vec<Action> {
+    let reads = Vec.new<Action>()
+    for block in 0u64..2 {
+        let actions = trace_block(app, s, seed, block)
+        for item in move actions {
+            if item.method == "GET" { reads.push(move item) }
+            if reads.len() == 100 { return move reads }
+        }
+    }
+    reads
+}
+
+priv fn trace_lines(actions: Vec<Action>) -> str {
+    let lines = std.bytes.Bytes.new()
+    for item in actions {
+        lines.push_str(std.json.encode(item))
+        lines.push_str("\n")
+    }
+    lines.into_str_lossy()
+}

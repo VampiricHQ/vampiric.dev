@@ -126,6 +126,23 @@
     "allow_ffi": true
   },
   {
+    "name": "hemocortex",
+    "title": "Hemocortex",
+    "category": "Data",
+    "owner": "maplepreneur",
+    "version": "v0.0.1",
+    "summary": "Use one sql.Db interface for an embedded Hemocortex journal or a separate loopback server.",
+    "use_case": "Test a relational app in both modes with the same models and queries. This experimental adapter leaves your existing SQLite configuration in place.",
+    "steps": [
+      "Choose a new .hcx file for embedded mode or a trusted hc://127.0.0.1:PORT endpoint. Keep the unauthenticated server on loopback.",
+      "Provide vamp_hemocortex.Open(path) to the code using sql.Db. Share one embedded owner per process or open one connection per server worker.",
+      "Bind values and keep transaction boundaries explicit. Preserve the .hcx file and the entire .head directory when moving a closed journal."
+    ],
+    "check": "Commit a row, roll back a second insert, close the owner and reopen. Check that only the committed row remains.",
+    "caps": ["Clock", "Fs", "Net"],
+    "allow_ffi": false
+  },
+  {
     "name": "mysql",
     "title": "MySQL",
     "category": "Data",

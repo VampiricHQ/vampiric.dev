@@ -1,0 +1,106 @@
+namespace db_smoke
+
+priv struct Browser {
+    app: str
+    cookie: str = ""
+    port: u16 = 0
+    ns: Vec<u64> = []
+}
+
+priv struct Reply {
+    code: u16
+    cookie: str = ""
+    location: str = ""
+    body: str
+}
+
+priv fn parse_reply(text: str) -> Reply fails { std.sys.IoError } {
+    let split = text.split_once("\r\n\r\n") ?? fail std.sys.io(.Invalid, "missing headers")
+    let lines = split.before.split("\r\n")
+    let status = lines[0].split(" ")
+    require(status.len() >= 2 && status[0] == "HTTP/1.1", "HTTP status line")?
+    let code = std.num.parse_u16(status[1]) ?? fail std.sys.io(.Invalid, "HTTP status")
+    let reply = Reply { code, body: split.after.clone() }
+    for i in 1u64..lines.len() {
+        let h = lines[i].split_once(":") ?? fail std.sys.io(.Invalid, "malformed header")
+        let value = h.after.trim()
+        if h.before.eq_ignore_ascii_case("set-cookie") {
+            reply.cookie = value.split(";")[0].clone()
+        } else if h.before.eq_ignore_ascii_case("location") {
+            reply.location = value.split("#")[0].clone()
+        } else if h.before.eq_ignore_ascii_case("content-length") {
+            require(value == "${reply.body.len()}", "response length")?
+        } else if h.before.eq_ignore_ascii_case("transfer-encoding") {
+            fail std.sys.io(.Invalid, "unexpected transfer encoding")
+        }
+    }
+    reply
+}
+
+priv fn request(mut b: Browser, path: str, body: str, expected: u16) -> Reply
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let host = "127.0.0.1:${b.port}"
+    let method = if body.is_empty() { "GET" } else { "POST" }
+    let message = "$method $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n"
+    if !b.cookie.is_empty() { message.push("Cookie: ${b.cookie}\r\n") }
+    if !body.is_empty() {
+        message.push("Origin: http://$host\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: ${body.len()}\r\n")
+    }
+    message.push("\r\n$body")
+    let start = std.sys.Clock.now()
+    let fd = std.sys.Net.connect(std.sys.SocketAddr.localhost(b.port), .Some(.{ sec: 5, nsec: 0 }))?
+    defer std.sys.Net.close_quiet(move fd)
+    let data = std.bytes.Bytes.new()
+    std.sys.Net.send(fd, message)?
+    while std.sys.Net.recv_upto(fd, mut data, 8192)? > 0 {
+        require(data.len() <= 1_048_576, "oversized response")?
+        if std.sys.Clock.now() - start > 5_000_000_000 { fail std.sys.io(.TimedOut, path) }
+    }
+    let elapsed = std.sys.Clock.now() - start
+    let response = parse_reply(data.to_str() ?? fail std.sys.io(.Invalid, "response UTF-8"))?
+    require(response.code == expected, "$method $path expected $expected got ${response.code}")?
+    if !response.cookie.is_empty() {
+        require(b.cookie.is_empty() && path == "/" && response.cookie.contains("="), "session replaced")?
+        b.cookie = response.cookie.clone()
+    }
+    if path != "/ready" {
+        require(!b.cookie.is_empty(), "missing cookie")?
+        b.ns.push(elapsed)
+    }
+    response
+}
+
+priv fn get(mut b: Browser, path: str, expected: u16 = 200) -> str
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    request(mut b, path, "", expected)?.body.clone()
+}
+
+priv fn field(html: str, name: str) -> str fails { std.sys.IoError } {
+    let marker = html.split_once("name=\"$name\" value=\"") ?? fail std.sys.io(.Invalid, "missing $name input")
+    let field = marker.after.split_once("\"") ?? fail std.sys.io(.Invalid, "malformed $name input")
+    require(!field.before.is_empty(), "empty $name input")?
+    field.before.clone()
+}
+
+priv struct Form {
+    path: str
+    fields: str = ""
+    next: str = "/"
+}
+
+priv fn form_body(html: str, key: str, form: Form) -> str fails { std.sys.IoError } {
+    let marker = html.split_once("action=\"${form.path}\"") ?? fail std.sys.io(.Invalid, "missing form ${form.path}")
+    let section = marker.after.split_once("</form>") ?? fail std.sys.io(.Invalid, "incomplete form")
+    let value = field(section.before, key)?
+    if form.fields.is_empty() { "$key=$value" } else { "$key=$value&${form.fields}" }
+}
+
+// Keep redirect destinations local and compare them against the expected route.
+priv fn post(mut b: Browser, html: str, form: Form) -> str
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let key = if b.app == "nightwire" { "proof" } else { "token" }
+    let body = form_body(html, key, form)?
+    let reply = request(mut b, form.path, body, 303)?
+    require(reply.location == form.next, "unexpected redirect after ${form.path}")?
+    get(mut b, form.next)?
+}

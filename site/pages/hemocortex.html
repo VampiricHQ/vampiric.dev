@@ -1,0 +1,137 @@
+<div class="wrap home-row study-intro">
+  <div>
+    <div class="status">Experimental database</div>
+    <h1>Hemocortex</h1>
+    <p class="lede">A relational database written in Blood. Run it inside a Vampiric app or connect to a separate process on your machine.</p>
+    <p>Both modes use the same <a href="/ecosystem/hemocortex/">SQL adapter</a> and Vampiric models. Try the same three apps with either mode, SQLite, PostgreSQL, MySQL or MongoDB. Hemocortex is experimental. New Vampiric apps still <a href="/docs/conventions/">start with SQLite</a>.</p>
+    <div class="actions">
+      <a class="button primary" href="/examples/">Run an example @icon(arrow)</a>
+      <a class="button" href="https://github.com/maplepreneur/hemocortex">@icon(github) Engine source</a>
+    </div>
+    <a class="text-link" href="#first-measurements">See the first measurements @icon(arrow)</a>
+  </div>
+  <section class="study-modes">
+    <h2>One engine, two ways to run it</h2>
+    <dl>
+      <dt>@glyph(blood-store) Embedded</dt>
+      <dd>Pass <code>--database tmp/demo.hcx</code>. The app opens the journal once and shares the engine across its workers.</dd>
+      <dt>@glyph(blood-server) Server</dt>
+      <dd>Start the database in another terminal. Pass <code>--database hc://127.0.0.1:4949</code> to the app. Each worker gets its own connection.</dd>
+    </dl>
+    <p>The <a href="https://github.com/maplepreneur/vamp_hemocortex">vamp_hemocortex extension</a> selects the mode at startup. Both use the same models, migrations and typed queries through Blood’s <code>sql.Db</code> interface.</p>
+  </section>
+</div>
+
+<section class="demo-strip">
+  <div class="wrap home-row">
+    <div>
+      <div class="eyebrow">@glyph(blood-commit) Crash recovery</div>
+      <h2>What if the reply never arrives?</h2>
+    </div>
+    <div>
+      <p>In <a href="/examples/#fangmates">Fangmates</a>, Mira likes Sol. When Sol likes Mira back, the database must save the second like and the match together. Now imagine the server crashes before Sol sees a confirmation.</p>
+      <p>A lost confirmation leaves the result unknown. Reconnect and check the pair first. If both likes and the match survived, reuse that result. Retry only after confirming the write rolled back.</p>
+      <p>The engine replays its journal and rebuilds ordered indexes on startup. Keep the <code>.hcx</code> file and its complete <code>.head</code> directory (a file for older journals) together. Rows currently fit in memory and the file format can change. Use disposable, fictional data.</p>
+      <p>In <a href="https://github.com/maplepreneur/hemocortex/blob/main/spec/crash-evidence.md">672 simulated recoveries</a>, every acknowledged match survived. Those tests cover a simulated filesystem. Physical power loss remains unverified.</p>
+      <a class="text-link" href="https://github.com/maplepreneur/hemocortex/blob/main/spec/outcomes.md">Read the recovery checks @icon(external)</a>
+    </div>
+  </div>
+</section>
+
+<section class="wrap home-row study-row" id="first-measurements">
+  <div>
+    <div class="eyebrow">@glyph(blood-pulse) One client · 1,024 stories</div>
+    <h2>Comparing Embedded Databases</h2>
+    <p>A Blood client timed 254,016 operations over nine rounds on a shared Linux machine. Each database used the same fictional stories. The working set fit in memory.</p>
+    <p>Hemocortex found a story 2.70× faster and read ten stories in order 2.31× faster. SQLite committed one score change 1.65× faster. A 2× win means half the median wait on that task.</p>
+    <a class="text-link" href="https://github.com/maplepreneur/hemocortex/tree/0c8bc3e9d26708ce001af522ee8f17cf91edd27c/bench/preview#comparing-embedded-databases">See the embedded graph and p95 times @icon(arrow)</a>
+  </div>
+  <table class="study-budgets">
+    <caption>Median wait per operation · Lower is faster</caption>
+    <thead><tr><th scope="col">Task</th><th scope="col">Hemocortex embedded</th><th scope="col">SQLite</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">One story</th><td>0.230 µs</td><td>0.621 µs</td></tr>
+      <tr><th scope="row">Missing ID</th><td>0.121 µs</td><td>0.471 µs</td></tr>
+      <tr><th scope="row">Ten stories</th><td>0.491 µs</td><td>1.132 µs</td></tr>
+      <tr><th scope="row">One commit</th><td>0.999 ms</td><td>0.607 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="wrap home-row study-row">
+  <div>
+    <div class="eyebrow">@glyph(blood-server) Local connections</div>
+    <h2>Comparing Server Databases</h2>
+    <p>Hemocortex returned one story 2.30× faster than PostgreSQL, 1.80× faster than MySQL, 6.49× faster than MongoDB and 4.95× faster than SurrealDB. PostgreSQL committed a score change 1.44× faster than Hemocortex.</p>
+    <p>The client ran on a separate CPU core. Each time includes driver and connection costs. MySQL used a Unix socket and SurrealDB used JSON over a persistent WebSocket. These figures measure one client waiting for an answer. The full app study below will measure capacity under load.</p>
+    <a class="text-link" href="https://github.com/maplepreneur/hemocortex/tree/0c8bc3e9d26708ce001af522ee8f17cf91edd27c/bench/preview#comparing-server-databases">Compare all four tasks and inspect all 81 sample files @icon(arrow)</a>
+  </div>
+  <table class="study-budgets">
+    <caption>Median wait per operation · Lower is faster</caption>
+    <thead><tr><th scope="col">Server</th><th scope="col">One story</th><th scope="col">One commit</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Hemocortex server</th><td>16.291 µs</td><td>1.108 ms</td></tr>
+      <tr><th scope="row">PostgreSQL</th><td>37.511 µs</td><td>0.769 ms</td></tr>
+      <tr><th scope="row">MySQL</th><td>29.375 µs</td><td>1.573 ms</td></tr>
+      <tr><th scope="row">MongoDB</th><td>105.809 µs</td><td>1.575 ms</td></tr>
+      <tr><th scope="row">SurrealDB</th><td>80.652 µs</td><td>2.160 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="wrap home-row study-row">
+  <div>
+    <div class="eyebrow">@glyph(blood-commit) Durable writes</div>
+    <h2>What made a commit faster?</h2>
+    <p>The two builds share a journal. New databases reuse an empty marker file. Each commit syncs the journal, renames the marker, then syncs the directory before returning success. Eligible updates only prepare the changed row.</p>
+    <p>Each score change still has its own transaction. Across the same nine rounds, commits were 1.62× faster embedded and 1.74× faster on the server than in the previous build.</p>
+    <p>In a separate trace, waiting for the two syncs took 96.5% of the average commit time. Combining three journal writes into one won just <a href="https://github.com/maplepreneur/hemocortex/tree/b36764ac4108665ec276e9a2066a96b7379c77d8/bench/commits/coalescing">8 of 32 paired rounds</a>. We kept the existing write path.</p>
+    <a class="text-link" href="https://github.com/maplepreneur/hemocortex/tree/0c8bc3e9d26708ce001af522ee8f17cf91edd27c/bench/commits">See where the time went @icon(arrow)</a>
+  </div>
+  <table class="study-budgets">
+    <caption>One durable commit · Lower is faster</caption>
+    <thead><tr><th scope="col">Mode</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Embedded</th><td>1.615 ms</td><td>0.999 ms</td></tr>
+      <tr><th scope="row">Server</th><td>1.929 ms</td><td>1.108 ms</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="wrap home-row" id="benchmarks">
+  <div>
+    <div class="eyebrow">@glyph(blood-pulse) App study · No scores yet</div>
+    <h2>54 planned combinations</h2>
+    <p>How much work can an app and its database do together on one CPU core and 512 MB of memory?</p>
+    <p>We’ll run <a href="/examples/#nightwire">Nightwire</a>, <a href="/examples/#coven">Coven</a> and <a href="/examples/#fangmates">Fangmates</a> with six configurations each. We’ll measure Hemocortex embedded and Hemocortex server separately alongside PostgreSQL, MySQL, MongoDB and SQLite.</p>
+    <p>All <a href="https://github.com/maplepreneur/hemocortex/tree/19c2e35ec08f5a5d766d01972a8395913bea327d/bench/journeys">18 local browser and restart checks</a> passed. Each app accepted keyboard and touch input at a phone-sized viewport. A separate race on every database produced exactly one match from two simultaneous likes. See the <a href="https://github.com/maplepreneur/hemocortex/blob/main/spec/integration.md">stored records and recovery checks</a>.</p>
+    <p>A separate <a href="https://github.com/maplepreneur/hemocortex/tree/main/bench/storage">storage experiment</a> verified 1,024 keys after reopening a 337-page tree with an eight-page cache under a 512 MiB limit. It measures the engine alone. The full app comparison has no scores yet.</p>
+    <p>Each configuration gets three budgets. The app, its workers and all database processes share each limit. The load generator runs separately.</p>
+  </div>
+  <table class="study-budgets">
+    <caption>Combined app and database limits</caption>
+    <thead><tr><th scope="col">Profile</th><th scope="col">CPU</th><th scope="col">Memory</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Micro</th><td>1 core</td><td>512 MB</td></tr>
+      <tr><th scope="row">Small VPS</th><td>1 core</td><td>1 GB</td></tr>
+      <tr><th scope="row">Standard VPS</th><td>2 cores</td><td>4 GB</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="wrap home-row study-row">
+  <div>
+    <div class="eyebrow">@glyph(vamp-tests) Method</div>
+    <h2>How will we compare a complete app?</h2>
+    <p>Our <a href="/benchmarks/#performance">HTTP report</a> times fixed responses without database queries. This study will time a visitor’s entire action, from a scheduled request through any queueing and retries to the final response.</p>
+    <p>The <a href="https://github.com/maplepreneur/hemocortex/blob/main/spec/benchmark-v3/protocol.json">version 3 protocol</a> fixes the workloads and scoring rules. We’ll publish versions, settings, raw samples and reproduction steps. Failed, skipped and unsupported runs will have an explanation and stay out of the rankings.</p>
+  </div>
+  <dl class="study-method">
+    <dt>Replay the same actions</dt>
+    <dd>Pin the app and framework versions. Use identical fictional data and HTTP requests, with fresh processes, a warmup and repeated trials in varied order.</dd>
+    <dt>Check the saved state</dt>
+    <dd>Require equivalent durability. Check responses and reopen the database to verify vote totals, post permissions and unique matches before scoring.</dd>
+    <dt>Measure capacity and cost</dt>
+    <dd>How many actions per second can each app complete within the same latency and error limits? At equal load, compare p50, p95 and p99 latency, peak memory, CPU time, disk use, errors and retries. Report the spread across trials.</dd>
+  </dl>
+</section>

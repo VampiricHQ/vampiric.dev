@@ -1,0 +1,302 @@
+namespace mongo_probe
+
+// Every query shape is fixed here. Never use a request body as a filter.
+priv fn json(text: str) -> std.json.Value fails { vamp_mongodb.Error } {
+    std.json.decode<std.json.Value>(text) ?? fail vamp_mongodb.Error.Document
+}
+
+priv fn loopback(value: str) -> str fails { vamp_mongodb.Error } {
+    let port = std.num.parse_u16(value) ?? fail vamp_mongodb.Error.Configuration
+    if port == 0 || value != "$port" { fail .Configuration }
+    "mongodb://127.0.0.1:$port/?directConnection=true&replicaSet=vamp_preflight&readConcernLevel=majority&w=majority&journal=true&retryWrites=false&serverSelectionTimeoutMS=5000&socketTimeoutMS=5000"
+}
+
+test "the target accepts a canonical loopback port only" {
+    for value in ["", "0", "012", "65536", "27017/db", "localhost:27017"] {
+        assert (try loopback(value)) is .Err(.Configuration)
+    }
+    assert loopback("27017")?.starts_with("mongodb://127.0.0.1:27017/")
+}
+
+priv fn another() needs { vamp_mongodb.Clients, vamp_mongodb.Native } fails { vamp_mongodb.Error } {
+    provide { vamp_mongodb.Checkout(false) } { let _ = vamp_mongodb.Session.info()? }
+}
+
+priv fn transaction() needs { vamp_mongodb.Clients, vamp_mongodb.Native } fails { vamp_mongodb.Error } {
+    provide { vamp_mongodb.Checkout(true) } { vamp_mongodb.Session.rollback()? }
+}
+
+priv fn start(uri: str, db: str, size: u32) needs { vamp_mongodb.Native } fails { vamp_mongodb.Error } {
+    provide { vamp_mongodb.Pooled(uri, db, size) } { another()? }
+}
+
+priv fn seed() needs { vamp_mongodb.Clients, vamp_mongodb.Native, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    provide { vamp_mongodb.Checkout(false) } {
+        // Both the one-client limit and the actual driver settings are checked
+        // before data is created. A checkout never silently expands the pool.
+        assert (try another()) is .Err(.Busy)
+        let info = vamp_mongodb.Session.info()?
+        assert info.replica == "vamp_preflight" && info.hosts == ["127.0.0.1:27017"]
+        assert info.primary == info.hosts[0] && info.wire_version == 25
+        assert info.majority && info.journal && !info.retry_writes && info.read_level == "majority"
+        assert (try vamp_mongodb.Session.commit()) is .Err(.Transaction)
+        for person in [("11", "Mira", 31u32), ("22", "Sol", 29u32), ("33", "Ren", 34u32)] {
+            let adult = json("{\"name\":${std.json.encode(person.1)},\"age\":${person.2}}")?
+            vamp_mongodb.Session.put("members", person.0, adult)?
+            assert vamp_mongodb.Session.get("members", person.0)? == .Some(std.json.encode(adult))
+        }
+    }
+    another()?
+}
+
+priv fn story_order() -> Vec<vamp_mongodb.Order> {
+    [.{field: "points", descending: true}, .{field: "id"}]
+}
+
+// The member/story business key deduplicates both the original request
+// and a second attempt under another request identity.
+priv fn vote_once() -> bool needs { vamp_mongodb.Clients, vamp_mongodb.Native } fails { vamp_mongodb.Error } {
+    provide { vamp_mongodb.Checkout(true) } {
+        if vamp_mongodb.Session.get("votes", "22:42")? is .Some {
+            vamp_mongodb.Session.rollback()?
+            return false
+        }
+        vamp_mongodb.Session.insert("votes", "22:42", json(r#"{"member":22,"story":42}"#)?)?
+        vamp_mongodb.Session.update_one("stories", "42", json("{}")?, json(r#"{"$inc":{"value.points":1}}"#)?)?
+        vamp_mongodb.Session.insert("events", "vote:22:42", json(r#"{"id":1,"event":"ScoreChanged"}"#)?)?
+        if vamp_mongodb.Session.get("votes", "22:42")? is .None { fail .Write }
+        if vamp_mongodb.Session.find("stories", json("{}")?, story_order(), 0, 1)? != [r#"{"id":42,"author":11,"points":1}"#] {
+            fail .Write
+        }
+        vamp_mongodb.Session.commit()?
+        true
+    }
+}
+
+priv fn nightwire() needs { vamp_mongodb.Clients, vamp_mongodb.Native, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    let seven = json(r#"{"id":7,"author":33,"points":0}"#)?
+    let moon = json(r#"{"id":42,"author":11,"points":0}"#)?
+    let vote = json(r#"{"member":22,"story":42}"#)?
+    let inc = json(r#"{"$inc":{"value.points":1}}"#)?
+    let all = json("{}")?
+    let order = story_order()
+    provide { vamp_mongodb.Checkout(false) } {
+        vamp_mongodb.Session.index("stories", "rank", order, false)?
+        vamp_mongodb.Session.index("events", "event_order", [.{field: "id"}], true)?
+        vamp_mongodb.Session.index("votes", "member_story", [.{field: "member"}, .{field: "story"}], true)?
+        vamp_mongodb.Session.insert("stories", "42", moon)?
+        vamp_mongodb.Session.insert("stories", "7", seven)?
+        assert vamp_mongodb.Session.find("stories", all, order, 0, 1)? == [std.json.encode(seven)]
+        assert vamp_mongodb.Session.find("stories", all, order, 1, 1)? == [std.json.encode(moon)]
+        assert vamp_mongodb.Session.get("stories", "42")? == .Some(std.json.encode(moon))
+        assert vamp_mongodb.Session.get("stories", "7")? == .Some(std.json.encode(seven))
+    }
+    assert vote_once()?
+    assert !vote_once()?
+    assert !vote_once()?
+    // Trigger a unique-index violation with a distinct _id after incrementing.
+    // A caught error cannot commit the increment. Scope exit returns the sole client.
+    provide { vamp_mongodb.Checkout(true) } {
+        vamp_mongodb.Session.update_one("stories", "42", all, inc)?
+        assert (try vamp_mongodb.Session.insert("votes", "duplicate", vote)) is .Err(.Write)
+        assert (try vamp_mongodb.Session.commit()) is .Err(.Transaction)
+    }
+    provide { vamp_mongodb.Checkout(true) } {
+        assert vamp_mongodb.Session.get("votes", "duplicate")? is .None
+        assert vamp_mongodb.Session.get("stories", "42")? == .Some(r#"{"id":42,"author":11,"points":1}"#)
+        vamp_mongodb.Session.put("stories", "42", moon)?
+        vamp_mongodb.Session.delete("votes", "22:42")?
+        assert vamp_mongodb.Session.get("votes", "22:42")? is .None
+        vamp_mongodb.Session.rollback()?
+        assert (try vamp_mongodb.Session.commit()) is .Err(.Transaction)
+    }
+    // A local validation failure also poisons the transaction, independently
+    // of whether the database has already seen the failing statement.
+    provide { vamp_mongodb.Checkout(true) } {
+        vamp_mongodb.Session.delete("votes", "22:42")?
+        assert (try vamp_mongodb.Session.find("stories", .Null, order, 0, 1)) is .Err(.Document)
+        assert (try vamp_mongodb.Session.commit()) is .Err(.Transaction)
+    }
+}
+
+priv fn access(allowed: bool) needs { vamp_mongodb.Session, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    let feed = json(r#"{"value.readers":22}"#)?
+    let direct = json(r#"{"_id":"42","value.readers":22}"#)?
+    let friends = json(r#"{"value.low":11,"value.high":22,"value.accepted":true}"#)?
+    let order: Vec<vamp_mongodb.Order> = [.{field: "id"}]
+    let expected = if allowed { 1u64 } else { 0u64 }
+    assert vamp_mongodb.Session.find("posts", feed, order, 0, 10)?.len() == expected
+    assert vamp_mongodb.Session.find("posts", direct, order, 0, 1)?.len() == expected
+    assert vamp_mongodb.Session.find("friendships", friends, [.{field: "low"}], 0, 1)?.len() == expected
+    for actor in [11u64, 33u64] {
+        let visible = json("{\"value.readers\":$actor}")?
+        let detail = json("{\"_id\":\"42\",\"value.readers\":$actor}")?
+        let page = vamp_mongodb.Session.find("posts", visible, order, 0, 10)?
+        assert page.len() == 1 && page[0].contains("Meet at moonrise")
+        assert vamp_mongodb.Session.find("posts", detail, order, 0, 1)? == page
+    }
+}
+
+priv fn remove_friend(rollback: bool) -> bool
+    needs { vamp_mongodb.Clients, vamp_mongodb.Native, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    provide { vamp_mongodb.Checkout(true) } {
+        if vamp_mongodb.Session.get("friendships", "11:22")? is .None {
+            vamp_mongodb.Session.rollback()?
+            return false
+        }
+        access(true)?
+        vamp_mongodb.Session.delete("friendships", "11:22")?
+        let owner = json(r#"{"value.author":11}"#)?
+        vamp_mongodb.Session.update_one("posts", "42", owner, json(r#"{"$pull":{"value.readers":22}}"#)?)?
+        vamp_mongodb.Session.insert("events", "remove:11:22", json(r#"{"id":3,"event":"Removed"}"#)?)?
+        access(false)?
+        if rollback { vamp_mongodb.Session.rollback()? } else { vamp_mongodb.Session.commit()? }
+        assert (try vamp_mongodb.Session.get("posts", "42")) is .Err(.Transaction)
+        !rollback
+    }
+}
+
+priv fn coven() needs { vamp_mongodb.Clients, vamp_mongodb.Native, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    let post = json(r#"{"id":42,"author":11,"body":"Meet at moonrise","readers":[11,33]}"#)?
+    let owner = json(r#"{"value.author":11}"#)?
+    let grant = json(r#"{"$addToSet":{"value.readers":22}}"#)?
+    provide { vamp_mongodb.Checkout(false) } {
+        vamp_mongodb.Session.index("posts", "posts", [.{field: "id"}], true)?
+        vamp_mongodb.Session.index("friendships", "friends", [.{field: "low"}, .{field: "high"}], true)?
+        vamp_mongodb.Session.insert("friendships", "11:33", json(r#"{"low":11,"high":33,"requester":11,"accepted":true}"#)?)?
+        vamp_mongodb.Session.insert("friendships", "11:22", json(r#"{"low":11,"high":22,"requester":11,"accepted":false}"#)?)?
+        vamp_mongodb.Session.insert("posts", "42", post)?
+        access(false)?
+    }
+    provide { vamp_mongodb.Checkout(true) } {
+        let pending = json(r#"{"value.requester":11,"value.accepted":false}"#)?
+        vamp_mongodb.Session.update_one("friendships", "11:22", pending, json(r#"{"$set":{"value.accepted":true}}"#)?)?
+        vamp_mongodb.Session.update_one("posts", "42", owner, grant)?
+        vamp_mongodb.Session.insert("events", "accept:11:22", json(r#"{"id":2,"event":"Accepted"}"#)?)?
+        access(true)?
+        vamp_mongodb.Session.commit()?
+    }
+    assert !remove_friend(true)?
+    assert remove_friend(false)?
+    assert !remove_friend(false)?
+}
+
+priv fn like(mira: bool, ready: std.sync.Channel<bool>, start: std.sync.Channel<bool>)
+    -> bool needs { vamp_mongodb.Native, vamp_mongodb.Clients } fails { vamp_mongodb.Error } {
+    let update = if mira {
+        json(r#"[{"$set":{"value.mira":true}},{"$set":{"value.matched":"$value.sol","value.events":{"$cond":["$value.sol",["Matched"],[]]}}}]"#)?
+    } else {
+        json(r#"[{"$set":{"value.sol":true}},{"$set":{"value.matched":"$value.mira","value.events":{"$cond":["$value.mira",["Matched"],[]]}}}]"#)?
+    }
+    let guard = if mira { json(r#"{"value.mira":false}"#)? } else { json(r#"{"value.sol":false}"#)? }
+    provide { vamp_mongodb.Checkout(false) } {
+        if vamp_mongodb.Session.get("pairs", "11:22")? is .None { return false }
+        if !(ready.try_send(true) is .Ok) { return false }
+        if !(start.recv_timeout(5_000_000_000) is .Ok) { return false }
+        for _ in 0..2 { vamp_mongodb.Session.update_one("pairs", "11:22", guard, update)? }
+    }
+    true
+}
+
+priv fn viewer(actor: u64) -> std.json.Value fails { vamp_mongodb.Error } {
+    json("{\"_id\":\"11:22\",\"value.matched\":true,\"$$or\":[{\"value.low\":$actor},{\"value.high\":$actor}]}")?
+}
+
+priv fn send(actor: u64, id: u64) needs { vamp_mongodb.Session } fails { vamp_mongodb.Error } {
+    let guard = json("{\"$$and\":[${std.json.encode(viewer(actor)?)},{\"value.messages.id\":{\"$$ne\":$id}}]}")?
+    let push = json("{\"$$push\":{\"value.messages\":{\"id\":$id,\"from\":$actor,\"text\":\"Hi <Mira>\"},\"value.events\":\"Message\"}}")?
+    vamp_mongodb.Session.update_one("pairs", "11:22", guard, push)?
+}
+
+priv fn pair_check(sent: bool) needs { vamp_mongodb.Session, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    let all = vamp_mongodb.Session.find("pairs", json("{}")?, [.{field: "low"}, .{field: "high"}], 0, 10)?
+    let expected = if sent {
+        r#"{"low":11,"high":22,"mira":true,"sol":true,"matched":true,"messages":[{"id":1,"from":11,"text":"Hi <Mira>"}],"events":["Matched","Message"]}"#
+    } else {
+        r#"{"low":11,"high":22,"mira":true,"sol":true,"matched":true,"messages":[],"events":["Matched"]}"#
+    }
+    assert all == [expected]
+    for actor in [11u64, 22u64] {
+        assert vamp_mongodb.Session.find("pairs", viewer(actor)?, [.{field: "low"}], 0, 1)? == all
+    }
+    assert vamp_mongodb.Session.find("pairs", viewer(33)?, [.{field: "low"}], 0, 1)?.is_empty()
+}
+
+priv fn fangmates()
+    needs { vamp_mongodb.Native, vamp_mongodb.Clients, std.r#test.Asserts, std.tasks.Tasks } fails { vamp_mongodb.Error } {
+    let initial = json(r#"{"low":11,"high":22,"mira":false,"sol":false,"matched":false,"messages":[],"events":[]}"#)?
+    let order: Vec<vamp_mongodb.Order> = [.{field: "low"}, .{field: "high"}]
+    provide { vamp_mongodb.Checkout(false) } {
+        vamp_mongodb.Session.index("pairs", "pair", order, true)?
+        vamp_mongodb.Session.insert("pairs", "11:22", initial)?
+        assert (try vamp_mongodb.Session.insert("pairs", "duplicate", initial)) is .Err(.Write)
+        assert vamp_mongodb.Session.find("pairs", viewer(11)?, order, 0, 1)?.is_empty()
+    }
+    let ready = std.sync.Channel.new<bool>(2)
+    let start = std.sync.Channel.new<bool>(2)
+    defer ready.release()
+    defer start.release()
+    scope {
+        let left = fork { like(true, ready, start) ?? false }
+        let right = fork { like(false, ready, start) ?? false }
+        let a = ready.recv_timeout(5_000_000_000)
+        let b = ready.recv_timeout(5_000_000_000)
+        let _ = start.try_send(true)
+        let _ = start.try_send(true)
+        let one = std.tasks.Task.join_ok(move left)
+        let two = std.tasks.Task.join_ok(move right)
+        assert a is .Ok(true) && b is .Ok(true) && one && two
+    }
+    provide { vamp_mongodb.Checkout(false) } {
+        pair_check(false)?
+        send(11, 1)?
+        send(11, 1)?
+        pair_check(true)?
+        send(33, 2)?
+        pair_check(true)?
+    }
+}
+
+priv fn verify_reopen() needs { vamp_mongodb.Session, std.r#test.Asserts } fails { vamp_mongodb.Error } {
+    let ranked = vamp_mongodb.Session.find("stories", json("{}")?, story_order(), 0, 2)?
+    assert ranked == [r#"{"id":42,"author":11,"points":1}"#, r#"{"id":7,"author":33,"points":0}"#]
+    assert vamp_mongodb.Session.get("votes", "22:42")? == .Some(r#"{"member":22,"story":42}"#)
+    assert vamp_mongodb.Session.get("votes", "duplicate")? is .None
+    let events = vamp_mongodb.Session.find("events", json("{}")?, [.{field: "id"}], 0, 10)?
+    assert events == [r#"{"id":1,"event":"ScoreChanged"}"#, r#"{"id":2,"event":"Accepted"}"#, r#"{"id":3,"event":"Removed"}"#]
+    assert vamp_mongodb.Session.get("friendships", "11:22")? is .None
+    assert vamp_mongodb.Session.get("friendships", "11:33")? is .Some
+    access(false)?
+    pair_check(true)?
+}
+
+@timeout(ms: 60_000)
+test "live MongoDB checks durable transactions, withdrawn access and simultaneous reciprocal likes" {
+    provide { std.sys.SystemEnv, std.sys.Random.Live, std.sys.Clock.Live, std.tasks.PoolTasks, vamp_mongodb.Native } {
+        if std.sys.Env.var("VAMP_TEST_MONGO_PORT") is .None {
+            std.r#test.skip("run the disposable replica fixture from replica/")
+        }
+        let uri = loopback(std.sys.Env.var("VAMP_TEST_MONGO_PORT") ?? "")?
+        let database = "vamp_preflight_${std.enc.hex_str(std.sys.Random.bytes(12)?)}"
+        vamp_mongodb.initialize()
+        defer vamp_mongodb.shutdown()
+        assert (try start(uri, database, 0)) is .Err(.Configuration)
+        assert (try start(uri, database, 65)) is .Err(.Configuration)
+        let weak = uri.replace("journal=true", "journal=false")
+        provide { vamp_mongodb.Pooled(weak, database, 1) } {
+            assert (try transaction()) is .Err(.Configuration)
+            another()?
+        }
+        provide { vamp_mongodb.Pooled(uri, database, 1) } {
+            seed()?
+            nightwire()?
+            coven()?
+        }
+        provide { vamp_mongodb.Pooled(uri, database, 2) } {
+            fangmates()?
+        }
+        provide { vamp_mongodb.Pooled(uri, database, 1), vamp_mongodb.Checkout(false) } {
+            verify_reopen()?
+        }
+    }
+}

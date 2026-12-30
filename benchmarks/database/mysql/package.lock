@@ -1,0 +1,25 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "sql"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.24"
+      commit: "41b020de0f8213cccfbd1d538d937ca0eb4b9c1a"
+      hash: "blake3:66e201234911c1ae2f3455c628c02e4b4d70c86ef8803deec1b83829155a67a0"
+      path: "pkg/sql"
+      caps: [.Clock]
+    }
+    LockedDep {
+      name: "vamp_mysql"
+      url: "https://github.com/maplepreneur/vamp_mysql.git"
+      version: "0.0.1"
+      ref: "refs/tags/v0.0.1"
+      commit: "21ba1cbdbaff4da50e154e3066e49b9f5c3e82cf"
+      hash: "blake3:d6b1790e14923371eb2f3bc57b3fe52d159981cfc462ad15ef4981fbfa390fc5"
+      deps: ["sql"]
+      caps: [.Clock]
+      allow_ffi: true
+    }
+  ]
+}

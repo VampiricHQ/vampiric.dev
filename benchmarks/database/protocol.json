@@ -1,0 +1,126 @@
+{
+  "id": "vampiric.database.v3",
+  "toolchain": "Blood 0.0.24",
+  "status": "frozen B01 input and scoring contract, no measured results",
+  "revision_policy": "Pin this file by SHA-256. A workload or scoring change requires a new version and comparison. Keep exploratory trials separate.",
+  "manifest": {
+    "separate_file": "manifest.json",
+    "required": ["run_id", "started_utc", "protocol_sha256", "input_digests", "app_revisions", "framework_revision", "driver_revision", "database_revisions", "connector_revisions", "candidate_revision", "toolchain", "build_flags", "host", "filesystem", "cpu_affinity", "swap", "provider_settings", "schedule", "sample_digests", "failures"],
+    "revisions": "Full immutable revisions and binary or image digests for every component. Record the same app and framework builds across all six providers for an app. Identify the R01 release candidate before scored trials.",
+    "trials": "Reference this protocol SHA-256 in every run. Pin the matrix, fixtures, complete trace prefixes, warmups, pilots, offers, seeds and provider order before scoring. Include per-trial paths and SHA-256 of raw actions, resource samples, startup settings, reconciliation and any failure record. Exclude cookies, credentials, private paths and raw session tokens."
+  },
+  "preflight": {
+    "reference": "Hemocortex spec/workloads.md and spec/outcomes.md v1, seed 1, clock 1735689600. Run the separate three-adult reference on fresh isolated state, then all 18 quick app/provider cases before scoring.",
+    "nightwire": "Order [7,42], replay Sol's vote for 42 then issue a second identity. Require [42,7], one vote and one ScoreChanged.",
+    "coven": "Mira invited Sol. Accept as Sol, roll back a staged removal, remove as Mira, replay. Sol loses both feed and direct access after commit. Ren retains access. Require one Accepted and one Removed.",
+    "fangmates": "Release Mira and Sol at one barrier, replay both, then send and replay one message. Require two directed likes, one match and one message with one Matched and one Message. Test missing commit replies on a separate copy with only MiraLike committed.",
+    "gate": "Verify response, visibility and logical events plus normalized records after reopening. Incorrect results or an unresolved outcome disqualify the case. The reference, quick checks and exploratory runs never contribute timed actions."
+  },
+  "fixtures": {
+    "seed": 1729,
+    "first_unix_second": 1735689600,
+    "step_seconds": 1,
+    "age_years": [21, 60],
+    "popular_members": {"11": "Mira", "22": "Sol", "33": "Ren"},
+    "named_ages": {"11": 31, "22": 29, "33": 34},
+    "encoding": "UTF-8 CSV with header and LF after every line. Logical entity IDs are one-based and scoped to an app and entity. Member timestamps start at first_unix_second, then related records continue in file order. Fangmates includes home, bio, interest and first_date. Import only one isolated board, world or room shared by the trial's actors. Session and container metadata are outside related counts.",
+    "reference_stories": "Story 7 by Ren and story 42 by Mira use the titles and URLs of Hemocortex spec/workloads.md fixture v1. Quote the comma in the title of story 42 using CSV rules.",
+    "author_distribution": "Every fourth generated story, comment and post cycles through popular members. Coven post 42 always belongs to Mira.",
+    "quick": {
+      "purpose": "correctness only",
+      "members_per_app": 100,
+      "related_per_app": 1000,
+      "max_blocks": 20,
+      "nightwire": {"story": 200, "comment": 800, "vote": 0},
+      "coven": {"friendship": 200, "post": 800},
+      "fangmates": {"decision": 900, "match": 100, "message": 0}
+    },
+    "scored": {
+      "purpose": "isolated comparison",
+      "members_per_app": 10000,
+      "related_per_app": 250000,
+      "max_blocks": 100000,
+      "nightwire": {"story": 50000, "comment": 200000, "vote": 0},
+      "coven": {"friendship": 20000, "post": 230000},
+      "fangmates": {"decision": 240000, "match": 10000, "message": 0}
+    },
+    "initial_state": {
+      "nightwire": "Story IDs 7 then 42 through 40 + story_count. All scores zero. Descending score then ascending ID ranks 7 and 42 first. Four depth-zero root comments per story, parent 0 maps to null.",
+      "coven": "All posts friends-only. Mira and Ren accepted. Mira invited Sol, pending. Mira and Ren can read post 42, Sol cannot. All other friendships accepted.",
+      "fangmates": "Each member and their cyclic successor have two likes and one unblocked match. Other seeded decisions are passes. No decision or match between 11 and 22. No messages."
+    }
+  },
+  "trace": {
+    "block_actions": 100,
+    "seed": 1729,
+    "shuffle": "Fisher-Yates descending, Park-Miller 48271 mod 2147483647. Start at 1 + (seed - 1 + 104729 * zero_based_block) mod 2147483646. For i from unit_count-1 through 1, advance and swap i with state mod (i+1). Advance once per shuffled unit for its visitor and read target. Race units expand without an additional draw.",
+    "mix": {
+      "nightwire": {"ranked": 70, "vote": 20, "reply": 10},
+      "coven": {"feed": 70, "post": 10, "friendship": 10, "publish": 10},
+      "fangmates": {"discover": 60, "decision": 30, "match": 10}
+    },
+    "races": "Shuffle 99 units for Nightwire and Fangmates or 100 for Coven. Unit 0 in each 99-unit block is a pair. Release both requests on independent connections at the same barrier, using the first slot and leaving the second slot empty. A nonzero race field holds the first ID. Block zero races Sol's votes for story 42 or reciprocal likes between 11 and 22. A partial final block must end outside a pair.",
+    "identity": "Trial and one-based action ID identify a logical request. created_s is first_unix_second + members_per_app + related_per_app + zero-based slot. It is fixture metadata independent of the monotonic arrival clock. Retain the ID, actor, target, value and created_s on retry.",
+    "http": {
+      "session": "Provision separate real authenticated browser sessions for fixture actors against one trial namespace before warmup. Use independent sessions for competing requests under the same actor. Bind real cookies and obtain live anti-forgery fields from forms. Preserve role checks. No public demo traffic, bypass headers, synthetic success or database-only requests.",
+      "get": "Require status 200 with the correct actor, ordering, visibility and requested content.",
+      "post": "Use same-origin application/x-www-form-urlencoded with the session field followed by & and form when nonempty. Require 303 then one local GET returning 200. Strip only a validated Nightwire comment fragment for the follow-up request. Count both requests as one action. Reject unexpected redirects.",
+      "nightwire": {"cookie": "nw", "field": "proof", "ranked": "GET /page/{page}", "vote": "POST /stories/{story}/vote", "reply": "POST /stories/{story}/comments with parent and body", "follow": "/stories/{story}"},
+      "coven": {"cookie": "coven_session", "field": "token", "feed": "GET /", "post": "GET /posts/{post}", "friendship": "POST /friends/{recipient} with action=invite", "publish": "POST /posts with body", "follow": "/"},
+      "fangmates": {"cookie": "fangmates", "field": "token", "discover": "GET /", "decision": "POST /decisions with target and choice", "match": "GET /matches/{other_member}", "follow": "/", "if_matched": "/matches/{other_member}"}
+    },
+    "effects_per_complete_successful_block": {
+      "nightwire": "Rank by distinct voters descending then story ID ascending. Twenty vote submissions add exactly 19 member/story keys, including one for the race. Ten replies reference ten seeded roots in their own stories. Each reply has depth one.",
+      "coven": "Read the newest 50 visible posts by descending ID and total visible count. Direct reads are by the post author. Ten new canonical pending edges retain their requester. Ten friends-only posts are added under their authors.",
+      "fangmates": "Discover excludes self and previously decided targets, ordered by descending ID. Thirty directed decisions add 16 likes and 14 passes. The paired likes add one unblocked canonical match. Exactly the completing like follows if_matched. Existing conversations use each visitor's cyclic successor and are empty."
+    },
+    "reconciliation": "Check every action against a permitted transaction order and state, including failing responses and timeouts. Compare exact expected logical changes for the actual trace prefix. Remap generated IDs by stable business keys or action receipts. Check no lost acknowledgements, unauthorized reads, duplicates or partial effects after reopening.",
+    "expected_refusals_outside_timed_mix": [
+      "Nightwire quick POST /stories/42/comments with parent=1 and a valid body returns 422 without writing. Parent 1 belongs to a different story.",
+      "Coven GET /posts/42 returns 404 to Sol before acceptance and after removal with no body from that post.",
+      "Fangmates as Ren, GET /matches/11 and POST /matches/11/messages with valid session, nonce and body return 404 without disclosure or mutation."
+    ]
+  },
+  "matrix": {
+    "apps": ["nightwire", "coven", "fangmates"],
+    "profiles": [
+      {"profile": "micro", "cores": 1, "memory_bytes": 536870912},
+      {"profile": "small-vps", "cores": 1, "memory_bytes": 1073741824},
+      {"profile": "standard-vps", "cores": 2, "memory_bytes": 4294967296}
+    ],
+    "providers": ["hemocortex-embedded", "hemocortex-server", "sqlite", "postgresql", "mysql", "mongodb"],
+    "isolation": "Disposable release instances on a quiet Linux host. One enforced cgroup per trial covering app, workers, helpers and database including file cache. No swap. Separate load-generator cores. Never use public traffic.",
+    "durability": "Require atomic transactions, durable log and commit metadata before acknowledging and survival of acknowledged actions after crash recovery. No relaxed sync or unacknowledged writes. Record actual backend identity, connector, schema, indexes, pools, isolation, journaling, flush and acknowledgement settings. MongoDB needs atomic multi-document guarantees for workflows spanning records. Verify guarantees and recovery for each provider before eligibility.",
+    "ineligible": "Keep unsupported configuration, OOM or memory-limit event, missing process, failed correctness, generator overload, interrupted trial and missing evidence distinct. Preserve the reason, continue independent cases and never use invalid evidence as an overload boundary."
+  },
+  "schedule": {
+    "order": "Apps then profiles as listed. Pilot providers in listed order. Freeze lower, upper and common offers. In each paired round rotate providers left by round minus one. For each provider run common, lower, upper in order.",
+    "pilot": "Pilot with seed 1729 and scored data under the same timing and pass rules. Begin at 600 actions per 60 seconds. Double to a valid overload or halve to a pass. Bisect at floor((upper+lower)/2) until 100*upper <= 102*lower. Round every candidate down to the highest positive count admissible in all six rounds up to max_offered. For bisection only, if that count is not above lower, try the first higher admissible count below upper. Record unresolved if progress is impossible. Zero bounds denote missing observations.",
+    "common": "Within each app and profile take floor(half the smallest eligible pilot lower count), then round down to the highest positive count that never splits a race in any paired round. Record unresolved if absent. Missing providers prevent a complete comparison.",
+    "rounds": 6,
+    "round_seeds": [1729, 1730, 1731, 1732, 1733, 1734],
+    "reset": "For every pilot and trial restore an identical fixture, start fresh release processes and provision sessions. Run the first 100 GET actions from the round trace serially in order and verify all responses. Exclude setup and warmup from timing. Reset sample counters and restart the full trace from ID 1.",
+    "window_seconds": 60,
+    "max_offered": 10000000,
+    "arrivals": "Use the trace prefix, scheduling floor(slot * 60000000000 / offered) ns from window start independently of responses.",
+    "max_dispatch_lag_ns": 10000000,
+    "max_retries": 1,
+    "retry": "At most one immediate retry of a transient read or a write proven rolled back. Hold a missing commit reply for authoritative reconciliation. Resolve committed operations by saved result without repeating writes. Never blindly retry a timeout, ambiguous status or a non-idempotent mutation. Report unresolved outcomes as invalid and preserve any late effects for reconciliation.",
+    "timeout_ns": 2000000000,
+    "latency": "Final completion minus scheduled arrival, including queueing and retries. Count each action once, including failures and late completions. At or beyond timeout counts as failure.",
+    "percentiles": "Nearest rank ceil(p*n/100) over all scheduled logical actions, including errors and timeouts. Use actual elapsed time through final response or timeout observation, without clipping late results. Never discard unfinished work. Reject missing observations.",
+    "p95_limit_ns": 250000000,
+    "max_unexpected_failure_fraction": 0.001,
+    "pass": "Require p95 <= 250000000 ns and 1000*(offered-successes) <= offered. Dispatch lag above 10000000 ns, failed reconciliation or missing budget evidence invalidates the trial regardless of these thresholds. No expected refusal enters a timed window.",
+    "reproduction": "Require common and lower to pass and upper to fail on workload limits, all six rounds. A disputed boundary requires a documented revised schedule and repeat comparison."
+  },
+  "scoring": {
+    "candidates": ["hemocortex-embedded", "hemocortex-server"],
+    "baselines": ["sqlite", "postgresql"],
+    "retain_other_providers": ["mysql", "mongodb"],
+    "metrics": "Confirmed capacity is lower-bound successful actions divided by 60 seconds. For each common window report offered count, successes, p50/p95/p99 ns, failures, timeouts, retries, CPU ns per success, peak cgroup bytes including file cache and durable bytes including logs. Retain per-action breakdowns, generator lag and separate database timings. Report six observations, minimum, maximum and arithmetic mean of the middle two as median. A zero denominator is undefined.",
+    "strict_all_rounds": "Lower-bound successful actions per second > 105% of baseline, common p95 < 95% and common peak cgroup bytes < 95% of baseline in each of six paired rounds.",
+    "other_outcomes": "Tie means exact equality on all three measures throughout. Narrow requires improvement on each measure throughout without all strict margins. Inferior requires every measure worse throughout. Otherwise mixed. Missing, unsupported and invalid cases have reasons and no score.",
+    "incomplete": "No wins on invalid or incomplete input. Preserve explicit failure records. A release conclusion requires full public evidence and all 36 comparisons to win."
+  }
+}

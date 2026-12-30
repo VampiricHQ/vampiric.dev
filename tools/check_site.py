@@ -51,7 +51,7 @@ def current_package(kit):
 def check_icons():
     rows = json.loads((assets / 'catalog.json').read_text())
     names = {name for name, family, tags in rows}
-    marks = {'hemocortex', 'hemocortex-icon'}
+    marks = {'hemocortex', 'hemocortex-icon', 'vampiric-tech', 'vampiric-tech-icon'}
     assert len(rows) == len(names) and {'bat', 'night-journal', 'vamp-cli', 'mdi-bat', 'tabler-bat', *marks} <= names
     css = (assets / 'vampiric.css').read_text()
     references = re.findall(r'\.vi-([\w-]+)\{background-image:url\((.*?)\)', css)

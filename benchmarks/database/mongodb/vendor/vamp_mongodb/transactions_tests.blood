@@ -1,0 +1,44 @@
+namespace vamp_mongodb
+
+test "pool size and name validation precede all native work" {
+    let uri = "mongodb://127.0.0.1:27017"
+    pool_config(uri, "fixture", 1)?
+    pool_config(uri, "fixture", 64)?
+    assert (try pool_config(uri, "fixture", 0)) is .Err(.Configuration)
+    assert (try pool_config(uri, "fixture", 65)) is .Err(.Configuration)
+    assert (try pool_config(uri, "a.b", 2)) is .Err(.Configuration)
+    assert (try pool_config("http://127.0.0.1", "fixture", 2)) is .Err(.Configuration)
+}
+
+test "each missing replica or durability setting independently refuses transactions" {
+    let s = Settings {
+        replica: "test", primary: "localhost", hosts: ["localhost"], wire_version: 25,
+        read_level: "majority", majority: true, journal: true, retry_writes: false
+    }
+    require_durability(s)?
+    s.majority = false
+    assert (try require_durability(s)) is .Err(.Configuration)
+    s.majority = true
+    s.journal = false
+    assert (try require_durability(s)) is .Err(.Configuration)
+    s.journal = true
+    s.retry_writes = true
+    assert (try require_durability(s)) is .Err(.Configuration)
+    s.retry_writes = false
+    s.read_level = "local"
+    assert (try require_durability(s)) is .Err(.Configuration)
+    s.read_level = "majority"
+    s.replica = ""
+    assert (try require_durability(s)) is .Err(.Configuration)
+}
+
+test "query shape and paging are bounded while preserving sort priority" {
+    let order: Vec<Order> = [.{field: "points", descending: true}, .{field: "id"}]
+    assert keys(order)? == r#"{"value.points":-1,"value.id":1}"#
+    assert (try keys([.{field: "id"}, .{field: "id"}])) is .Err(.Configuration)
+    assert (try keys([.{field: "$$where"}])) is .Err(.Configuration)
+    assert (try options(order, 0, 0)) is .Err(.Configuration)
+    assert (try options(order, 0, 101)) is .Err(.Configuration)
+    assert (try options(order, 1_000_001, 1)) is .Err(.Configuration)
+    assert selector(r#"x","$ne":"y"#)? == r#"{"_id":"x\",\"$ne\":\"y"}"#
+}

@@ -1,0 +1,58 @@
+<div class="study-run">
+  <div class="editor">
+    <div class="filebar">@icon(terminal) Embedded Hemocortex @copy</div>
+    <pre class="brief"><code data-lang="shell">mkdir -p tmp
+blood build @app.main -o tmp/@app
+tmp/@app db prepare --database tmp/demo.hcx
+tmp/@app server --database tmp/demo.hcx --port @port --workers 2</code></pre>
+  </div>
+  <p>Open <code>http://127.0.0.1:@port/</code> when the app reports it’s ready.</p>
+  <details>
+    <summary>Use a standalone Hemocortex server</summary>
+    <p>Run both terminals from the same checkout. Leave the first open. Start one database at a time on port 4949.</p>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) 1 · Database @copy</div>
+      <pre class="brief"><code data-lang="shell">mkdir -p tmp
+blood build demo_db.main -o tmp/demo_db
+tmp/demo_db tmp/remote.hcx 4949</code></pre>
+    </div>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) 2 · App @copy</div>
+      <pre class="brief"><code data-lang="shell">mkdir -p tmp
+blood build @app.main -o tmp/@app
+tmp/@app db prepare --database hc://127.0.0.1:4949
+tmp/@app server --database hc://127.0.0.1:4949 --port @port --workers 2</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>Use SQLite</summary>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) SQLite @copy</div>
+      <pre class="brief"><code data-lang="shell">mkdir -p tmp
+blood build @app.main -o tmp/@app
+tmp/@app db prepare --database tmp/demo.sqlite3
+tmp/@app server --database tmp/demo.sqlite3 --port @port --workers 2</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>Use PostgreSQL 18</summary>
+    <p>Create a disposable database on trusted loopback. Follow the <a href="https://github.com/maplepreneur/@app/blob/main/POSTGRES.md">PostgreSQL setup guide</a> to put its connection settings in a private <code>tmp/pg-local.json</code> file. The app connects to 127.0.0.1 with TLS disabled.</p>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) PostgreSQL @copy</div>
+      <pre class="brief"><code data-lang="shell">blood build @app.main -o tmp/@app
+tmp/@app db prepare --database pg:tmp/pg-local.json
+tmp/@app server --database pg:tmp/pg-local.json --port @port --workers 2</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>Use MySQL 8.4</summary>
+    <p>Install MariaDB Connector/C 3.x and follow the <a href="https://github.com/maplepreneur/@app/blob/main/MYSQL.md">MySQL setup guide</a> to configure an empty database and private Unix socket. The comparison build uses one database worker.</p>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) MySQL @copy</div>
+      <pre class="brief"><code data-lang="shell">mkdir -p tmp
+blood build mysql_demo.main --frozen -o tmp/compare
+tmp/compare db prepare --database mysql:tmp/mysql.json
+tmp/compare server --database mysql:tmp/mysql.json --port @port --workers 1</code></pre>
+    </div>
+  </details>
+</div>

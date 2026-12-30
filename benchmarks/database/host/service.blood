@@ -1,0 +1,130 @@
+namespace db_host
+
+@derive(std.Json)
+priv struct Config {
+    app: str, root: str, dir: str, mode: str,
+    unit: str, first: u64, profile: str,
+}
+
+@derive(Copy, std.Json)
+priv struct Started {
+    supervisor: u64,
+    app_pid: u64,
+    port: u16,
+    db_pid: u64 = 0,
+    before_database_bytes: u64 = 0,
+    with_database_peak_bytes: u64 = 0,
+    db_private_dirty_bytes: u64 = 0,
+}
+
+@derive(std.Json)
+priv struct Ready {
+    event: str, port: u16, workers: u64, max_in_flight: u64, drain_ms: u64, realtime: str,
+}
+
+priv fn startup(mut child: std.sys.IoChild) -> str needs { std.sys.Clock } fails { std.sys.IoError } {
+    let out = std.bytes.Bytes.new()
+    let end = std.sys.Clock.now() + 25_000_000_000
+    loop {
+        let now = std.sys.Clock.now()
+        if now >= end { fail std.sys.io(.TimedOut, "child startup") }
+        let n = child.read_stdout_within(mut out, end - now)?
+        require(n > 0 && out.len() < 8192, "child exited without readiness")?
+        if out.byte(out.len() - 1) == 10 { break }
+    }
+    let line = out.to_str() ?? fail std.sys.io(.Invalid, "child output encoding")
+    if line.starts_with("REFUSED ") { fail std.sys.io(.Invalid, line.trim()) }
+    line
+}
+
+priv fn stop(mut child: std.sys.IoChild) needs { std.sys.Process } fails { std.sys.IoError } {
+    std.sys.Process.kill(child.pid().to_u64(), std.os.SIGTERM) ?? fail std.sys.io(.Invalid, "child shutdown")
+    require(child.wait_within(5_000_000_000)? == .Some(.Code(0)), "unclean shutdown")?
+}
+
+priv fn app_command(c: Config, name: str, move args: Vec<str>) -> std.sys.Command {
+    let cmd = std.sys.command("${c.root}/tmp/$name")
+    cmd.cwd = c.root.clone()
+    cmd.args = move args
+    cmd
+}
+
+priv fn journal(c: Config) -> str {
+    if c.mode == "sqlite" { "${c.dir}/trial.sqlite3" } else { "${c.dir}/trial.hcx" }
+}
+
+priv fn members(info: Started) -> Vec<u64> {
+    let pids = [info.supervisor, info.app_pid]
+    if info.db_pid != 0 { pids.push(info.db_pid) }
+    pids
+}
+
+priv fn run_app(c: Config, b: Budget, group: str, target: str, mut info: Started)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let prepare = app_command(c, c.app, ["db", "prepare", "--database", target.clone()])
+    prepare.timeout_ns = 15_000_000_000
+    let result = std.sys.Process.run_status(prepare)?
+    require(result.status == .Code(0) && result.stdout.contains("\"applied\":4,"), "database preparation")?
+    let cmd = app_command(c, c.app, ["server", "--database", target.clone(), "--port", "0", "--workers", "2"])
+    let child = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+    defer child.abort()
+    let ready = std.json.decode<Ready>(startup(mut child)?) ?? fail std.sys.io(.Invalid, "app announcement")
+    require(ready.event == "ready" && ready.workers == 2 && ready.port > 0, "app readiness")?
+    info.app_pid = child.pid().to_u64()
+    info.port = ready.port
+    let _ = verify_members(group, b.cpus, members(info))?
+    std.sys.Stdio.write_out("${std.json.encode(info)}\n")?
+    // Stay idle in the service. Only the external driver sends requests and
+    // samples counters. EOF on a dead driver unwinds both child handles.
+    let input = std.bytes.Bytes.new()
+    require(std.sys.Stdio.read_in(mut input)? == 1 && input.byte(0) == 120, "driver disconnected")?
+    stop(mut child)?
+}
+
+priv fn endpoint(line: str, pid: u64) -> str fails { std.sys.IoError } {
+    let words = line.trim().split(" ")
+    require(words.len() == 4 && words[0] == "READY" && words[3] == "$pid", "database PID")?
+    let value = words[1].strip_prefix("127.0.0.1:") ?? fail std.sys.io(.Invalid, "loopback database required")
+    let port = std.num.parse_u16(value) ?? fail std.sys.io(.Invalid, "database port")
+    require(port > 0 && value == "$port", "invalid database port")?
+    "hc://127.0.0.1:$port"
+}
+
+priv fn check_config(c: Config) fails { std.sys.IoError } {
+    require(c.app == "nightwire" || c.app == "coven" || c.app == "fangmates", "unknown app")?
+    require(c.mode == "server" || c.mode == "embedded" || c.mode == "sqlite", "local databases only")?
+    require(c.root.starts_with("/") && c.dir.starts_with("/") && c.dir.ends_with("/trial"), "absolute checkout and disposable trial")?
+    require(c.unit.starts_with("db-host-") && c.unit.ends_with(".service") && !c.unit.contains("/"), "transient trial service")?
+}
+
+priv fn supervise(c: Config)
+    needs { std.sys.Process, std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    check_config(c)?
+    let b = budget(c.profile, c.first)?
+    let pid = std.sys.Process.pid().to_u64()
+    let group = cgroup_for(pid)?
+    require(group.ends_with("/${c.unit}"), "unexpected service cgroup")?
+    verify_budget(group, b)?
+    let _ = verify_members(group, b.cpus, [pid])?
+    // Exclusive creation prevents taking over an existing directory.
+    std.sys.Fs.create_dir_mode(c.dir, 448)?
+    let info = Started { supervisor: pid, app_pid: 0, port: 0 }
+    let file = journal(c)
+    if c.mode != "server" { return run_app(c, b, group, file, mut info)? }
+    let meter = begin_peak(group)?
+    defer std.sys.Fs.close_quiet(move meter)
+    info.before_database_bytes = number(read("$group/memory.current")?)?
+    let cmd = app_command(c, "demo_db", [file.clone(), "0"])
+    let db = std.sys.spawn_io(cmd, std.sys.SpawnOptions.piped())?
+    defer db.abort()
+    info.db_pid = db.pid().to_u64()
+    let target = endpoint(startup(mut db)?, info.db_pid)?
+    let _ = verify_members(group, b.cpus, [pid, info.db_pid])?
+    let dirty = field(read("/proc/${info.db_pid}/smaps_rollup")?, "Private_Dirty:")?
+    info.db_private_dirty_bytes = number(dirty.split(" ")[0])? * 1024
+    info.with_database_peak_bytes = peak(meter)?
+    require(info.db_private_dirty_bytes > 0 && info.with_database_peak_bytes > info.before_database_bytes,
+            "missing database memory charge")?
+    run_app(c, b, group, target, mut info)?
+    stop(mut db)?
+}

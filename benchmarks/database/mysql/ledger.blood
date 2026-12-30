@@ -1,0 +1,112 @@
+namespace mysql_probe
+
+@derive(sql.Row)
+priv struct Applied { version: i64, label: str, checksum: str }
+
+priv fn check_history(steps: [sql.Migration], saved: [Applied]) fails { sql.Error } {
+    for i in 0..steps.len() {
+        let row = steps[i]
+        if row.version != (i + 1).to_i64() || row.name.is_empty() || row.up.is_empty() { fail .Usage }
+        if i < saved.len() {
+            let actual = saved[i]
+            if actual.version != row.version || actual.label != row.name ||
+               actual.checksum != sql.Migration.checksum(row.up) {
+                fail .MigrationMismatch { version: row.version }
+            }
+        }
+    }
+    if saved.len() > steps.len() { fail .MigrationMismatch { version: saved[steps.len()].version } }
+}
+
+priv fn exists(name: str) -> bool needs { sql.Db } fails { sql.Error } {
+    sql"SELECT COUNT(*) FROM information_schema.tables
+        WHERE table_schema = DATABASE() AND table_name = $name".scalar<i64>()? == 1
+}
+
+@derive(sql.Row)
+priv struct Definition { part: str }
+
+priv fn verify_table(step: sql.Migration) needs { sql.Db } fails { sql.Error } {
+    let name = step.name
+    if sql"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()
+        AND table_name=$name AND engine='InnoDB' AND table_collation='utf8mb4_0900_ai_ci'".scalar<i64>()? != 1 {
+        fail .MigrationMismatch { version: step.version }
+    }
+    let altered_columns = sql"SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema=DATABASE() AND table_name=$name AND
+        (column_default IS NOT NULL OR extra <> '' OR collation_name <> 'utf8mb4_0900_ai_ci')".scalar<i64>()?
+    let altered_indexes = sql"SELECT COUNT(*) FROM information_schema.statistics
+        WHERE table_schema=DATABASE() AND table_name=$name AND (index_type <> 'BTREE'
+        OR sub_part IS NOT NULL OR collation <> 'A' OR is_visible <> 'YES' OR column_name IS NULL
+        OR (index_name <> 'PRIMARY' AND non_unique=0))".scalar<i64>()?
+    let altered_refs = sql"SELECT COUNT(*) FROM information_schema.referential_constraints
+        WHERE constraint_schema=DATABASE() AND table_name=$name AND (unique_constraint_schema <> DATABASE()
+        OR update_rule <> 'NO ACTION' OR delete_rule <> 'NO ACTION')".scalar<i64>()?
+    if altered_columns + altered_indexes + altered_refs > 0 { fail .MigrationMismatch { version: step.version } }
+    let parts = sql"SELECT CONCAT('`',column_name,'` ',column_type,
+        IF(is_nullable='YES',' DEFAULT NULL',' NOT NULL')) AS part
+        FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=$name
+        AND column_default IS NULL AND extra='' ORDER BY ordinal_position".query_as<Definition>()?
+    let indexes = sql"SELECT CONCAT(IF(index_name='PRIMARY','PRIMARY KEY',CONCAT('KEY `',index_name,'`')),
+        ' (', GROUP_CONCAT(CONCAT('`',column_name,'`') ORDER BY seq_in_index), ')') AS part
+        FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name=$name
+        GROUP BY index_name ORDER BY index_name='PRIMARY' DESC, index_name".query_as<Definition>()?
+    let refs = sql"SELECT CONCAT('CONSTRAINT `',constraint_name,'` FOREIGN KEY (',
+        GROUP_CONCAT(CONCAT('`',column_name,'`') ORDER BY ordinal_position SEPARATOR ', '),
+        ') REFERENCES `', referenced_table_name, '` (',
+        GROUP_CONCAT(CONCAT('`',referenced_column_name,'`') ORDER BY ordinal_position SEPARATOR ', '), ')') AS part
+        FROM information_schema.key_column_usage WHERE table_schema=DATABASE() AND table_name=$name
+        AND referenced_table_name IS NOT NULL GROUP BY constraint_name, referenced_table_name
+        ORDER BY constraint_name".query_as<Definition>()?
+    let checks = sql"SELECT CONCAT('CONSTRAINT `',c.constraint_name,'` CHECK (', c.check_clause, ')') AS part
+        FROM information_schema.check_constraints c JOIN information_schema.table_constraints t
+        ON c.constraint_name=t.constraint_name AND c.constraint_schema=t.constraint_schema
+        WHERE t.table_schema=DATABASE() AND t.table_name=$name AND t.enforced='YES'".query_as<Definition>()?
+    let fields = ""
+    for group in [parts, indexes, refs, checks] {
+        for item in group {
+            if !fields.is_empty() { fields = "$fields,\n  " }
+            fields = "$fields${item.part}"
+        }
+    }
+    if table(step.version, name, fields).up != step.up { fail .MigrationMismatch { version: step.version } }
+}
+
+priv fn history() -> Vec<Applied> needs { sql.Db } fails { sql.Error } {
+    sql"SELECT version, label, checksum FROM probe_history ORDER BY version".query_as<Applied>()?
+}
+
+// Stop immediately after a chosen DDL statement to model a lost acknowledgement.
+// MySQL commits DDL implicitly. All DDL and each ledger write run in autocommit.
+priv fn prepare(stop_after: i64 = 0) -> u64 needs { sql.Db } fails { sql.Error } {
+    if sql.Db.dialect() != .Mysql { fail .Usage }
+    let steps = schema()
+    let book = ledger()
+    let present = exists(book.name)?
+    let saved: Vec<Applied> = []
+    if present {
+        verify_table(book)?
+        saved = history()?
+    }
+    check_history(steps, saved)?
+    for i in 0..steps.len() {
+        let row = steps[i]
+        if exists(row.name)? {
+            if !present || i > saved.len() { fail .MigrationMismatch { version: row.version } }
+            verify_table(row)?
+        } else if i < saved.len() { fail .MigrationMismatch { version: row.version } }
+    }
+    if !present {
+        sql.Db.exec_script(book.up)?
+        verify_table(book)?
+    }
+    for i in saved.len()..steps.len() {
+        let row = steps[i]
+        if !exists(row.name)? { sql.Db.exec_script(row.up)? }
+        if row.version == stop_after { return i - saved.len() }
+        verify_table(row)?
+        let checksum = sql.Migration.checksum(row.up)
+        let _ = sql"INSERT INTO probe_history VALUES (${row.version}, ${row.name}, $checksum)".exec()?
+    }
+    steps.len() - saved.len()
+}

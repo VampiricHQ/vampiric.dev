@@ -96,7 +96,9 @@ pre.brief { white-space:pre-wrap; overflow-wrap:anywhere }
 footer { border-top:1px solid var(--line) }
 footer .wrap { gap:24px; padding-block:35px; flex-wrap:wrap }
 footer .logo { margin-right:auto; width:158px }
-footer a { color:var(--muted); font-size:14px }
+footer a,footer .division { color:var(--muted); font-size:14px }
+footer .division { flex-basis:100%; line-height:1.6 }
+footer :where(.division) a { color:var(--vw-lilac) }
 .docs { display:grid; grid-template-columns:225px minmax(0,1fr); gap:clamp(42px,7vw,110px); padding-block:70px 100px }
 aside { align-self:start; position:sticky; top:45px }
 aside nav { display:grid; gap:3px; margin:18px 0 }
@@ -581,6 +583,47 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .milestones li { position:relative; margin-block:32px }
 .milestones li::before { content:""; position:absolute; background:var(--vw-mint); width:10px; height:10px; top:8px; left:-34px; transform:rotate(45deg) }
 .milestones p { margin-block:10px }
+
+/* Hemocortex and example apps */
+.benchmark-nav,.study-links { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; margin-top:28px; font-size:15px }
+.benchmark-nav .text-link { margin-left:auto }
+.benchmark-nav + .blab .blab-hero { margin-top:0 }
+.study-intro { overflow-wrap:anywhere }
+.study-intro h1 { margin-block:22px }
+.study-intro .lede { color:var(--vw-paper); line-height:1.55 }
+.study-modes { padding:clamp(22px,3.2vw,42px); background:linear-gradient(145deg,#262136,#1c1928); border:1px solid #49405e; border-radius:18px }
+.study-modes h2 { margin:0; font-size:clamp(22px,2.2vw,28px) }
+.study-modes dt { display:flex; align-items:center; gap:12px }
+.study-modes p { padding-top:20px; margin:22px 0 0; border-top:1px solid #49405e; font-size:15px }
+.study-row { border-top:1px solid var(--line) }
+.study-method dt:first-child { margin-top:0 }
+.study-budgets { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; text-align:right }
+.study-budgets caption { color:var(--vw-paper); text-align:left; font-weight:bold; padding-bottom:18px }
+.study-budgets th,.study-budgets td { padding:14px 8px; color:var(--muted); border-bottom:1px solid var(--line) }
+.study-budgets th:first-child { text-align:left }
+.study-budgets thead th { background:var(--surface); color:var(--accent) }
+.study-steps { padding-left:28px; color:var(--muted) }
+.study-steps li { padding-left:6px }
+.study-steps li+li { margin-top:16px }
+.study-steps li::marker { color:var(--pink); font-weight:bold }
+.study-run { min-width:0; overflow-wrap:anywhere }
+.study-run .editor + .editor { margin-top:16px }
+.study-run details { border-top:1px solid var(--line); padding-block:14px }
+.study-run details:last-child { border-bottom:1px solid var(--line) }
+.study-run summary { cursor:pointer; color:var(--accent); font-weight:bold }
+.study-run summary:hover { color:var(--pink) }
+.study-run summary:focus-visible { outline:3px solid var(--vw-cyan); outline-offset:5px }
+.study-run summary + .editor { margin-top:16px }
+.study-run p,.study-row .study-note { font-size:15px; overflow-wrap:anywhere }
+.study-run p code,.study-note code,.study-modes code { color:var(--vw-paper) }
+@media(max-width:900px) {
+  .benchmark-nav .text-link { margin-left:0 }
+}
+@media(max-width:480px) {
+  .study-intro .button { width:100% }
+  .study-budgets { font-size:14px }
+  .study-budgets th,.study-budgets td { padding-inline:4px }
+}
 
 /* Icon search */
 .offline { padding-top:42px }

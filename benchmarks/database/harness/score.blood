@@ -1,0 +1,103 @@
+namespace database_benchmark
+
+// Counts cover a fixed 60-second window. Compare integer counts directly
+// to avoid rounding a narrow lead up to the strict five percent margin.
+@derive(Copy, std.Json)
+priv struct Trial {
+    offered: u64,
+    successes: u64,
+    p95_ns: u64,
+    peak_bytes: u64,
+    max_lag_ns: u64,
+    budget_enforced: bool,
+    durable: bool,
+    reconciled: bool,
+}
+
+@derive(std.Json)
+priv struct Round {
+    round: u64,
+    position: u64,
+    seed: u64,
+    common: Trial,
+    lower: Trial,
+    upper: Trial,
+}
+
+@derive(std.Json)
+priv struct Case {
+    cell: Cell,
+    failure: str,
+    rounds: Vec<Round>,
+}
+
+@derive(std.Json)
+priv struct Evidence {
+    protocol_sha256: str,
+    dataset: str,
+    cases: Vec<Case>,
+}
+
+@derive(std.Json)
+priv struct Comparison {
+    app: str,
+    profile: str,
+    candidate: str,
+    baseline: str,
+    outcome: str,
+}
+
+@derive(std.Json)
+priv struct Validation {
+    status: str,
+    comparisons: Vec<Comparison>,
+}
+
+// Only called after validation bounds all inputs and checks all pairs.
+priv fn compare_rounds(candidate: Case, baseline: Case) -> str {
+    let clear = true
+    let tied = true
+    let ahead = true
+    let behind = true
+    for i in 0..ROUNDS {
+        let a = candidate.rounds[i]
+        let b = baseline.rounds[i]
+        let speed = a.lower.successes
+        let reference = b.lower.successes
+        let latency = a.common.p95_ns
+        let p95 = b.common.p95_ns
+        let memory = a.common.peak_bytes
+        let peak = b.common.peak_bytes
+        if speed * 100 <= reference * 105 || latency * 100 >= p95 * 95 || memory * 100 >= peak * 95 {
+            clear = false
+        }
+        if speed != reference || latency != p95 || memory != peak { tied = false }
+        if speed <= reference || latency >= p95 || memory >= peak { ahead = false }
+        if speed >= reference || latency <= p95 || memory <= peak { behind = false }
+    }
+    if clear { return "win" }
+    if tied { return "tie" }
+    if ahead { return "narrow" }
+    if behind { return "inferior" }
+    "mixed"
+}
+
+priv fn comparisons(cases: Vec<Case>) -> Vec<Comparison> {
+    let rows: Vec<Comparison> = []
+    let width = providers().len()
+    for group in 0..(cases.len() / width) {
+        let start = group * width
+        for mode in 0..2 {
+            for other in 2..4 {
+                let candidate = cases[start + mode]
+                let baseline = cases[start + other]
+                rows.push(Comparison {
+                    app: candidate.cell.app.clone(), profile: candidate.cell.profile.clone(),
+                    candidate: candidate.cell.provider.clone(), baseline: baseline.cell.provider.clone(),
+                    outcome: compare_rounds(candidate, baseline),
+                })
+            }
+        }
+    }
+    rows
+}

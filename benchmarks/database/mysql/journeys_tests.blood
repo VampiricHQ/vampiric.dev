@@ -1,0 +1,95 @@
+namespace mysql_probe
+
+priv const MOON: str = "Sol’s moon — O'Brien 🌙 ?"
+
+priv fn seed() needs { sql.Db, std.r#test.Asserts } fails { sql.Error } {
+    let affected = sql.exec("INSERT INTO members VALUES (?,?,?,?), (?,?,?,?), (?,?,?,?)", [
+        .Int(11), .Text("Mira"), .Int(31), .Null,
+        .Int(22), .Text("Sol"), .Int(29), .Text(MOON),
+        .Int(33), .Text("Ren"), .Int(34), .Null,
+    ])?
+    assert affected == 3
+    assert sql"SELECT note FROM members WHERE id=22".scalar<str>()? == MOON
+    let .Rows { rows } = sql.Db.run(.Auto, .Query, "SELECT note FROM members WHERE id=?", [.Int(11)], 0)?
+        else { fail sql.Error.Decode }
+    assert rows.items[0].vals == [.Null]
+    assert (try sql"INSERT INTO members VALUES (11,'Mira',31,NULL)".exec()) is .Err(.UniqueViolation)
+}
+
+priv fn top_story() -> i64 needs { sql.Db } fails { sql.Error } {
+    sql"SELECT s.id FROM stories s LEFT JOIN votes v ON v.story=s.id
+        GROUP BY s.id ORDER BY COUNT(v.actor) DESC, s.id LIMIT 1".scalar<i64>()?
+}
+
+priv fn nightwire() needs { sql.Db, std.r#test.Asserts } fails { sql.Error } {
+    let _ = sql"INSERT INTO stories VALUES (7,33,'Field guide'), (42,11,$MOON)".exec()?
+    assert top_story()? == 7
+    let actor = 22i64
+    let story = 42i64
+    let count = sql.tx_write(|mut tx: sql.Tx| -> i64 {
+        tx.exec(sql"INSERT INTO votes VALUES ($story, $actor)")?
+    })?
+    assert count == 1 && top_story()? == 42
+    assert (try sql"INSERT INTO votes VALUES ($story,$actor)".exec()) is .Err(.UniqueViolation)
+    assert (try sql"INSERT INTO votes VALUES (999,22)".exec()) is .Err(.ForeignKeyViolation)
+    assert sql"SELECT COUNT(*) FROM votes".scalar<i64>()? == 1
+}
+
+priv fn visible_to(viewer: i64) -> i64 needs { sql.Db } fails { sql.Error } {
+    sql"SELECT COUNT(*) FROM posts p INNER JOIN friendships f
+        ON f.lo=p.author AND f.hi=$viewer WHERE p.id=42 AND f.accepted=1".scalar<i64>()?
+}
+
+priv fn coven() needs { sql.Db, std.r#test.Asserts } fails { sql.Error } {
+    let body = "Meet at moonrise"
+    let _ = sql"INSERT INTO posts VALUES (42,11,$body)".exec()?
+    let _ = sql"INSERT INTO friendships VALUES (11,22,0),(11,33,1)".exec()?
+    assert visible_to(22)? == 0 && visible_to(33)? == 1
+    let recipient = 22i64
+    let count = sql.tx_write(|mut tx: sql.Tx| -> i64 {
+        tx.exec(sql"UPDATE friendships SET accepted=1 WHERE lo=11 AND hi=$recipient AND accepted=0")?
+    })?
+    assert count == 1 && visible_to(22)? == 1
+    let removal = try sql.tx_write(|mut tx: sql.Tx| -> bool {
+        let _ = tx.exec(sql"DELETE FROM friendships WHERE lo=11 AND hi=$recipient")?
+        fail sql.Error.Transaction
+    })
+    assert removal is .Err(.Transaction) && visible_to(22)? == 1
+    assert sql"DELETE FROM friendships WHERE lo=11 AND hi=$recipient".exec()? == 1
+    assert visible_to(22)? == 0 && visible_to(33)? == 1
+}
+
+priv fn reciprocal(abort: bool) needs { sql.Db } fails { sql.Error } {
+    sql.tx_write(|mut tx: sql.Tx| -> () {
+        let actor = 22i64
+        let other = 11i64
+        let _ = tx.exec(sql"INSERT INTO likes VALUES ($actor,$other)")?
+        let _ = tx.exec(sql"INSERT INTO matches VALUES ($other,$actor)")?
+        if abort { fail sql.Error.Transaction }
+    })?
+}
+
+priv fn fangmates() needs { sql.Db, std.r#test.Asserts } fails { sql.Error } {
+    let _ = sql"INSERT INTO likes VALUES (11,22)".exec()?
+    assert (try sql"INSERT INTO matches VALUES (11,22)".exec()) is .Err(.ForeignKeyViolation)
+    assert (try reciprocal(true)) is .Err(.Transaction)
+}
+
+priv fn after_rollback() needs { sql.Db, std.r#test.Asserts } fails { sql.Error } {
+    assert sql"SELECT COUNT(*) FROM likes".scalar<i64>()? == 1
+    assert sql"SELECT COUNT(*) FROM matches".scalar<i64>()? == 0
+    reciprocal(false)?
+    assert (try reciprocal(false)) is .Err(.UniqueViolation)
+    let greeting = "Hi <Mira>"
+    let _ = sql"INSERT INTO messages VALUES (1,11,22,11,$greeting)".exec()?
+    assert (try sql"INSERT INTO messages VALUES (2,11,22,33,$greeting)".exec()) is .Err(.Constraint)
+}
+
+priv fn persisted() needs { sql.Db, std.r#test.Asserts } fails { sql.Error } {
+    assert top_story()? == 42
+    assert visible_to(22)? == 0 && visible_to(33)? == 1
+    assert sql"SELECT COUNT(*) FROM likes".scalar<i64>()? == 2
+    assert sql"SELECT COUNT(*) FROM matches WHERE lo=11 AND hi=22".scalar<i64>()? == 1
+    assert sql"SELECT body FROM messages WHERE lo=11 AND hi=22 AND author=11".scalar<str>()? == "Hi <Mira>"
+    assert sql"SELECT COUNT(*) FROM messages".scalar<i64>()? == 1
+}

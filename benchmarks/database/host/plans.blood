@@ -1,0 +1,77 @@
+namespace db_host
+
+// These ten-action controls deliberately use the small private demo state.
+// They are not the B01 imported fixtures and cannot enter its score files.
+priv fn forum(port: u16) -> Vec<Action> needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let visitor = visit(port)?
+    let _ = setup_form(port, visitor, visitor.body, .{ path: "/viewer", fields: "actor=22", proof: true })?
+    let page = exchange(port, "/page/2", visitor.cookie, "")?
+    let vote = submit("vote", visitor, page.body, .{ path: "/stories/42/vote", fields: "", proof: true, follow: "/stories/42" })?
+    let thread = exchange(port, "/stories/42", visitor.cookie, "")?
+    let root = submit("reply", visitor, thread.body, .{ path: "/stories/42/comments", fields: "parent=0&body=Moonrise", proof: true, follow: "/stories/42" })?
+    let first = perform(port, root)?
+    require(first.status == 200 && first.body.contains("Moonrise"), "root comment")?
+    let reply = submit("reply", visitor, first.body, .{ path: "/stories/42/comments", fields: "parent=1&body=Midnight", proof: true, follow: "/stories/42" })?
+    let a = read_action("ranked", visitor, "/page/1")
+    let b = read_action("ranked", visitor, "/page/2")
+    [a.clone(), vote.clone(), move vote, b.clone(), a.clone(), move reply, b.clone(), a.clone(), move b, move a]
+}
+
+priv fn network(port: u16) -> Vec<Action> needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let owner = visit(port)?
+    require(owner.body.contains("Meet at moonrise"), "Mira feed")?
+    let feed = read_action("feed", owner, "/")
+    let post = read_action("post", owner, "/posts/42")
+    let change = submit("friendship", owner, owner.body, .{ path: "/friends/33", fields: "action=remove" })?
+    let publish = submit("publish", owner, owner.body, .{ path: "/posts", fields: "body=Evening+signal" })?
+    [feed.clone(), move change, feed.clone(), move post, feed.clone(), move publish,
+     feed.clone(), feed.clone(), feed.clone(), move feed]
+}
+
+priv fn dating(port: u16) -> Vec<Action> needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    let pair = visit(port)?
+    let pass = Form { path: "/decisions", fields: "target=33&choice=pass" }
+    let sol = setup_form(port, pair, pair.body, pass)?
+    let one = setup_form(port, pair, sol, .{ path: "/decisions", fields: "target=22&choice=like" })?
+    let switched = setup_form(port, pair, one, .{ path: "/actor", fields: "actor=22" })?
+    let mira = setup_form(port, pair, switched, pass)?
+    let _ = setup_form(port, pair, mira, .{ path: "/decisions", fields: "target=11&choice=like", follow: "/matches/11" })?
+    let conversation = read_action("match", pair, "/matches/11")
+    let actions = Vec.new<Action>()
+    for i in 0..3 {
+        let browser = visit(port)?
+        require(hidden(browser.body, "target")? == "33", "first discovery profile")?
+        let choice = if i == 1 { "pass" } else { "like" }
+        let form = Form { path: "/decisions", fields: "target=33&choice=$choice" }
+        actions.push(read_action("discover", browser, "/"))
+        actions.push(submit("decision", browser, browser.body, form)?)
+        actions.push(read_action("discover", browser, "/"))
+    }
+    actions.push(move conversation)
+    actions
+}
+
+priv fn plan(app: str, port: u16) -> Vec<Action> needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    match app {
+        "nightwire" => forum(port)?,
+        "coven" => network(port)?,
+        "fangmates" => dating(port)?,
+        _ => fail std.sys.io(.Invalid, "unknown app"),
+    }
+}
+
+priv fn check_state(app: str, port: u16, actions: Vec<Action>) -> bool needs { std.sys.Net, std.sys.Clock, std.sys.Poll } fails { std.sys.IoError } {
+    if app == "nightwire" {
+        let page = exchange(port, "/stories/42", actions[0].cookie, "")?
+        return page.status == 200 && page.body.contains("Upvoted · 1") && page.body.count("Midnight") == 1
+    }
+    if app == "coven" {
+        let page = perform(port, actions[0])?
+        return page.status == 200 && page.body.count("Evening signal") == 1 && page.body.contains("value=\"invite\"")
+    }
+    for i in [0u64, 3, 6] {
+        let page = perform(port, actions[i])?
+        if page.status != 200 || hidden(page.body, "target")? != "22" { return false }
+    }
+    perform(port, actions[9])?.status == 200
+}

@@ -1,0 +1,7 @@
+Package {
+    name: "database_benchmark"
+    version: "0.0.1"
+    toolchain: "0.0.24"
+    entry: "database_benchmark.main"
+    caps: [.Env, .Fs, .Stdio]
+}

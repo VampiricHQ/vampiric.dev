@@ -1,0 +1,150 @@
+namespace database_benchmark
+
+priv const SEED: u64 = 1729
+priv const EPOCH: u64 = 1_735_689_600
+
+@derive(Copy)
+priv struct Scale {
+    members: u64,
+    related: u64,
+    max_blocks: u64,
+}
+
+priv fn scale(size: str) -> Scale {
+    if size == "quick" { return Scale { members: 100, related: 1000, max_blocks: 20 } }
+    Scale { members: 10_000, related: 250_000, max_blocks: 100_000 }
+}
+
+priv fn apps() -> Vec<str> {
+    ["nightwire", "coven", "fangmates"]
+}
+
+priv fn member_name(id: u64) -> str {
+    match id {
+        11 => "Mira",
+        22 => "Sol",
+        33 => "Ren",
+        _ => "Member$id",
+    }
+}
+
+priv fn member_age(id: u64) -> u64 {
+    match id {
+        11 => 31,
+        22 => 29,
+        33 => 34,
+        _ => 21 + (id + SEED) % 40,
+    }
+}
+
+// Every fourth item belongs to one of the three popular accounts.
+priv fn author(id: u64, n: u64) -> u64 {
+    if id % 4 == 0 { return 11 * (1 + (id / 4) % 3) }
+    1 + (id * 37 + SEED) % n
+}
+
+priv fn story_id(index: u64) -> u64 {
+    if index == 0 { 7 } else { 41 + index }
+}
+
+// Enumerate undirected pairs by cyclic distance. Staying below n/2
+// ensures each pair occurs only once, including across the wrap.
+@derive(Copy)
+priv struct Pair {
+    left: u64,
+    right: u64,
+}
+
+priv fn pair(index: u64, distance: u64, n: u64) -> Pair {
+    let a = index % n
+    let b = (a + distance + index / n) % n
+    Pair { left: a + 1, right: b + 1 }
+}
+
+priv fn network_edge(index: u64, n: u64) -> Pair {
+    if index == 0 { return Pair { left: 11, right: 33 } }
+    if index == 1 { return Pair { left: 11, right: 22 } }
+    pair(index - 2, 1, n)
+}
+
+priv fn related_row(app: str, s: Scale, index: u64) -> str {
+    let n = s.members
+    let at = EPOCH + n + index
+    let id = index + 1
+    if app == "nightwire" {
+        let stories = s.related / 5
+        let actor = author(id, n)
+        if index < stories {
+            let story = story_id(index)
+            // Keep the named cases from the reference trace in both datasets.
+            if story == 7 {
+                return "story,7,33,0,$at,A field guide to the bats above our rooftops,https://www.nps.gov/subjects/bats/index.htm\n"
+            }
+            if story == 42 {
+                return "story,42,11,0,$at,\"The Moon, mapped in a year of changing light\",https://science.nasa.gov/moon/\n"
+            }
+            return "story,$story,$actor,0,$at,Story $story,https://example.org/$story\n"
+        }
+        let comment = id - stories
+        let target = story_id((comment + SEED) % stories)
+        return "comment,$comment,$actor,$target,$at,Comment $comment,0\n"
+    }
+    if app == "coven" {
+        if index < 2 * n {
+            let edge = network_edge(index, n)
+            let state = if index == 1 { "pending" } else { "accepted" }
+            return "friendship,$id,${edge.left},${edge.right},$at,$state,\n"
+        }
+        let post = id - 2 * n
+        let actor = if post == 42 { 11 } else { author(post, n) }
+        let text = if post == 42 { "Meet at moonrise" } else { "Post $post" }
+        return "post,$post,$actor,0,$at,$text,friends\n"
+    }
+    if index < 2 * n {
+        let edge = pair(index / 2, 1, n)
+        if index % 2 == 0 { return "decision,$id,${edge.left},${edge.right},$at,like,\n" }
+        return "decision,$id,${edge.right},${edge.left},$at,like,\n"
+    }
+    if index < 3 * n {
+        let edge = pair(index - 2 * n, 1, n)
+        let a = std.num.min(edge.left, edge.right)
+        let b = std.num.max(edge.left, edge.right)
+        return "match,${id - 2 * n},$a,$b,$at,,\n"
+    }
+    let edge = pair(index - 3 * n, 24, n)
+    "decision,${id - n},${edge.left},${edge.right},$at,pass,\n"
+}
+
+// The three named profiles match the application's public seed. Only Sol's
+// first date contains a comma. Generated profiles use no CSV punctuation.
+priv fn profile_fields(id: u64) -> str {
+    match id {
+        11 => "Old Montréal,Night photographer with a soft spot for thunderstorms and very old houses.,Film photography,A walk through the fog with a disposable camera.",
+        22 => "Mile End,I restore old organs and make very good coffee. My cat has the final say.,Pipe organs,\"A midnight set at the jazz club, then bagels.\"",
+        33 => "Little Italy,Botanist by moonlight. Ask me why my night garden only blooms once a year.,Rare orchids,Watching the moonflowers open on my rooftop.",
+        _ => "Ward ${1 + id % 23},I sketch the night sky from rooftop $id.,Astronomy,Meet at observatory ${1 + id % 11}.",
+    }
+}
+
+// Shared logical import order. Timestamps advance one second per row.
+priv fn fixture(app: str, s: Scale) -> str {
+    let rows = std.bytes.Bytes.new()
+    let profiles = app == "fangmates"
+    rows.push_str("entity,id,actor,target,created_s,value,detail")
+    if profiles { rows.push_str(",home,bio,interest,first_date") }
+    rows.push_str("\n")
+    for i in 0..s.members {
+        let id = i + 1
+        rows.push_str("member,$id,0,0,${EPOCH + i},${member_name(id)},${member_age(id)}")
+        if profiles { rows.push_str(",${profile_fields(id)}") }
+        rows.push_str("\n")
+    }
+    for i in 0..s.related {
+        let row = related_row(app, s, i)
+        if profiles {
+            rows.push_str(row[0..row.len() - 1])
+            rows.push_str(",,,,\n")
+        } else { rows.push_str(row) }
+    }
+    rows.into_str_lossy()
+}

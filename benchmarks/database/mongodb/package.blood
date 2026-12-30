@@ -1,0 +1,8 @@
+Package {
+    name: "mongo_probe"
+    version: "0.0.1"
+    caps: []
+    test_caps: [.Env, .Scheduler, .Clock, .Random]
+    ffi: Ffi { symbols: [] }
+    deps: [Dep { name: "vamp_mongodb", caps: [], allow_ffi: true }]
+}

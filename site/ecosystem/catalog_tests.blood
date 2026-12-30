@@ -28,6 +28,23 @@ test "one catalog entry produces a directory link and a matching package guide" 
     }
 }
 
+test "the Hemocortex package guide grants both dependencies before installation" {
+    provide { std.sys.SystemFs } {
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let adapter = for item in items {
+            if item.name == "hemocortex" { break item.clone() }
+        } else { fail std.sys.io(.Invalid, "missing Hemocortex guide") }
+        let page = guide(adapter, items)
+        let command = "blood pkg add github:maplepreneur/vamp_hemocortex@v0.0.1 --caps Clock,Fs,Net"
+        assert page.count(command) == 1
+        let before = page.split(command)[0]
+        assert before.contains("workspace.blood")
+        assert before.contains(escape(r#"Grant { via: ["vamp_hemocortex", "hemocortex"], caps: [.Clock, .Fs] }"#))
+        assert before.contains(escape(r#"Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] }"#))
+        assert page.contains("vamp_hemocortex.Open(path)") && page.contains("hc://127.0.0.1:PORT")
+    }
+}
+
 test "catalog rejects missing keys, extra keys and wrong types" {
     let values: Vec<Extension> = [sample()]
     let text = std.json.encode(values)

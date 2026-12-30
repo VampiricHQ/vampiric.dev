@@ -71,11 +71,15 @@ Run `python3 tools/art.py` from the repository root with Python 3, `rsvg-convert
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 178 originals include 26 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons. The two [Hemocortex marks](library/marks/) use a pink drop around a lilac database. Choose `hemocortex` for a transparent background or `hemocortex-icon` for the Night tile. Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
+The 180 originals include 28 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+
+The [Vampiric Tech mark](library/marks/vampiric-tech.svg) pairs the wings with a North Star. Choose `vampiric-tech` for a transparent background or `vampiric-tech-icon` for the Night tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
+
+The [Hemocortex mark](library/marks/hemocortex.svg) uses a pink drop around a lilac database. Choose `hemocortex` for a transparent background or `hemocortex-icon` for the Night tile. Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 
 Adapted designs include 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons. Alternate names for identical imported drawings are kept as search terms. Keep the [Lucide and Feather](library/LUCIDE.txt), [Tabler](library/TABLER.txt), [Pictogrammers](library/MDI.txt) and [Apache](library/APACHE-2.0.txt) notices supplied in the downloads.
 
-Run `python3 site/library.py` to generate the [release downloads](library/releases/) with the installable CSS, npm package and offline picker. The [site build](../site/README.md) publishes them with [the icon browser](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/). See [installation instructions](library/README.md). Use still icons in lists and toolbars. The animated files lift or pulse over 2.4 seconds and respect reduced motion.
+Run `python3 site/library.py` to generate the [release downloads](library/releases/) with the installable CSS, npm package and offline picker. The [site build](../site/README.md) publishes them with [the icon browser](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/). See [installation instructions](library/README.md). Use still icons in lists and toolbars. The animated files respect reduced motion.
 
 ```html
 <a href="/docs/journal/"><img src="/assets/still/night-journal.svg" width="24" height="24" alt=""> Night Journal</a>

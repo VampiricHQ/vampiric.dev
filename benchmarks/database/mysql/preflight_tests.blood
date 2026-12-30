@@ -1,0 +1,74 @@
+namespace mysql_probe
+
+test "the ordered plan rejects checksum drift and out-of-order history offline" {
+    let steps = schema()
+    assert steps.len() == 8
+    let row = Applied { version: 1, label: "members", checksum: sql.Migration.checksum(steps[0].up) }
+    check_history(steps, [row.clone()])?
+    row.checksum = "broken"
+    assert (try check_history(steps, [row.clone()])) is .Err(.MigrationMismatch { version: 1 })
+    row.checksum = sql.Migration.checksum(steps[0].up)
+    row.version = 2
+    assert (try check_history(steps, [row.clone()])) is .Err(.MigrationMismatch { version: 1 })
+}
+
+test "MySQL 8.4 resumes DDL and persists all three relational examples" {
+    provide { std.sys.SystemEnv, std.sys.SystemStdio, vamp_mysql.Native } {
+        if std.sys.Env.var("HC_MYSQL_LIVE") != .Some("1") {
+            std.r#test.skip("requires an explicitly selected disposable MySQL socket")
+        }
+        let socket = std.sys.Env.var("HC_MYSQL_SOCKET") ?? fail sql.Error.Usage
+        let password = std.sys.Env.var("HC_MYSQL_PASSWORD") ?? fail sql.Error.Usage
+        if !socket.starts_with("/") || password.is_empty() { fail sql.Error.Usage }
+        let config = vamp_mysql.Config {
+            endpoint: .Socket(socket), user: "preflight", database: "hc_preflight", password,
+        }
+        provide { vamp_mysql.Open(config) } {
+            assert sql.Db.dialect() == .Mysql
+            assert sql"SELECT VERSION()".scalar<str>()?.starts_with("8.4.")
+            assert sql"SELECT @@global.skip_networking".scalar<i64>()? == 1
+            assert sql"SELECT @@innodb_flush_log_at_trx_commit".scalar<i64>()? == 1
+            assert sql"SELECT @@sync_binlog".scalar<i64>()? == 1
+            assert sql"SELECT @@foreign_key_checks".scalar<i64>()? == 1
+            assert sql"SELECT @@autocommit".scalar<i64>()? == 1
+            assert sql"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()".scalar<i64>()? == 0
+            let done = try { prepare(3)? } catch {
+                reason => { std.sys.Stdio.eprintln("first migration failed ($reason)"); fail reason },
+            }
+            assert done == 2
+            assert exists("votes")? && history()?.len() == 2
+        }
+        provide { vamp_mysql.Open(config) } {
+            // A table left behind by an interruption must match the intended
+            // schema exactly before the missing receipt can be recorded.
+            sql.Db.exec_script("ALTER TABLE votes ADD COLUMN unexpected BIGINT NULL")?
+            assert (try prepare()) is .Err(.MigrationMismatch { version: 3 })
+            assert history()?.len() == 2 && !exists("friendships")?
+            sql.Db.exec_script("ALTER TABLE votes DROP COLUMN unexpected")?
+            let pending = try { prepare()? } catch {
+                reason => { std.sys.Stdio.eprintln("resumed migration failed ($reason)"); fail reason },
+            }
+            assert pending == 6
+            assert prepare()? == 0
+            seed()?
+            nightwire()?
+            coven()?
+            fangmates()?
+        }
+        provide { vamp_mysql.Open(config) } {
+            after_rollback()?
+        }
+        provide { vamp_mysql.Open(config) } {
+            persisted()?
+            assert prepare()? == 0
+            let _ = sql"UPDATE probe_history SET checksum = 'invalid' WHERE version = 1".exec()?
+            assert (try prepare()) is .Err(.MigrationMismatch { version: 1 })
+            let original = sql.Migration.checksum(schema()[0].up)
+            let _ = sql"UPDATE probe_history SET checksum = $original WHERE version = 1".exec()?
+            sql.Db.exec_script("ALTER TABLE stories ADD COLUMN unexpected BIGINT NULL")?
+            assert (try prepare()) is .Err(.MigrationMismatch { version: 2 })
+            assert history()?.len() == 8
+            persisted()?
+        }
+    }
+}

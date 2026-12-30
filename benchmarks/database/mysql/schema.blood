@@ -1,0 +1,75 @@
+namespace mysql_probe
+
+// The probe checks this restricted DDL against information_schema on MySQL 8.4.
+priv fn table(version: i64, name: str, fields: str) -> sql.Migration {
+    let up = "CREATE TABLE `$name` (
+  $fields
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci"
+    sql.Migration { version, name: name.clone(), up }
+}
+
+priv fn ledger() -> sql.Migration {
+    table(0, "probe_history", "`version` bigint NOT NULL,
+  `label` varchar(40) NOT NULL,
+  `checksum` char(64) NOT NULL,
+  PRIMARY KEY (`version`)")
+}
+
+priv fn schema() -> Vec<sql.Migration> {
+    [
+        table(1, "members", "`id` bigint NOT NULL,
+  `name` varchar(40) NOT NULL,
+  `age` bigint NOT NULL,
+  `note` varchar(160) DEFAULT NULL,
+  PRIMARY KEY (`id`)"),
+        table(2, "stories", "`id` bigint NOT NULL,
+  `author` bigint NOT NULL,
+  `title` varchar(160) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `by_story_author` (`author`),
+  CONSTRAINT `story_member` FOREIGN KEY (`author`) REFERENCES `members` (`id`)"),
+        table(3, "votes", "`story` bigint NOT NULL,
+  `actor` bigint NOT NULL,
+  PRIMARY KEY (`story`,`actor`),
+  KEY `by_voter` (`actor`),
+  CONSTRAINT `vote_member` FOREIGN KEY (`actor`) REFERENCES `members` (`id`),
+  CONSTRAINT `vote_story` FOREIGN KEY (`story`) REFERENCES `stories` (`id`)"),
+        table(4, "friendships", "`lo` bigint NOT NULL,
+  `hi` bigint NOT NULL,
+  `accepted` tinyint NOT NULL,
+  PRIMARY KEY (`lo`,`hi`),
+  KEY `by_friend` (`hi`),
+  CONSTRAINT `friend_hi` FOREIGN KEY (`hi`) REFERENCES `members` (`id`),
+  CONSTRAINT `friend_lo` FOREIGN KEY (`lo`) REFERENCES `members` (`id`),
+  CONSTRAINT `ordered_friends` CHECK ((`lo` < `hi`))"),
+        table(5, "posts", "`id` bigint NOT NULL,
+  `author` bigint NOT NULL,
+  `body` varchar(200) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `by_post_author` (`author`),
+  CONSTRAINT `post_member` FOREIGN KEY (`author`) REFERENCES `members` (`id`)"),
+        table(6, "likes", "`actor` bigint NOT NULL,
+  `target` bigint NOT NULL,
+  PRIMARY KEY (`actor`,`target`),
+  KEY `by_target` (`target`),
+  CONSTRAINT `like_actor` FOREIGN KEY (`actor`) REFERENCES `members` (`id`),
+  CONSTRAINT `like_target` FOREIGN KEY (`target`) REFERENCES `members` (`id`),
+  CONSTRAINT `distinct_members` CHECK ((`actor` <> `target`))"),
+        table(7, "matches", "`lo` bigint NOT NULL,
+  `hi` bigint NOT NULL,
+  PRIMARY KEY (`lo`,`hi`),
+  KEY `reverse_pair` (`hi`,`lo`),
+  CONSTRAINT `first_like` FOREIGN KEY (`lo`, `hi`) REFERENCES `likes` (`actor`, `target`),
+  CONSTRAINT `second_like` FOREIGN KEY (`hi`, `lo`) REFERENCES `likes` (`actor`, `target`),
+  CONSTRAINT `ordered_match` CHECK ((`lo` < `hi`))"),
+        table(8, "messages", "`id` bigint NOT NULL,
+  `lo` bigint NOT NULL,
+  `hi` bigint NOT NULL,
+  `author` bigint NOT NULL,
+  `body` varchar(200) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `by_pair` (`lo`,`hi`),
+  CONSTRAINT `message_match` FOREIGN KEY (`lo`, `hi`) REFERENCES `matches` (`lo`, `hi`),
+  CONSTRAINT `participant` CHECK (((`author` = `lo`) or (`author` = `hi`)))"),
+    ]
+}

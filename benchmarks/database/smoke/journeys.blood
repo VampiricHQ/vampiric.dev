@@ -1,0 +1,78 @@
+namespace db_smoke
+
+priv fn nightwire(mut b: Browser, restarted: bool) needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    if !restarted {
+        let home = get(mut b, "/")?
+        require(home.contains("href=\"/stories/7\""), "initial tie break")?
+        let sol = post(mut b, home, .{ path: "/viewer", fields: "actor=22" })?
+        require(sol.contains("Reading as Sol"), "Sol session")?
+        let page = get(mut b, "/page/2")?
+        require(page.contains("href=\"/stories/42\""), "second story")?
+        let vote = Form { path: "/stories/42/vote", next: "/stories/42" }
+        let first = post(mut b, page, vote)?
+        let replay = post(mut b, page, vote)?
+        require(first.contains("Upvoted · 1") && replay.contains("Upvoted · 1"), "duplicate vote")?
+        let root = post(mut b, replay, .{ path: "/stories/42/comments", fields: "parent=0&body=Moonrise", next: "/stories/42" })?
+        let _ = post(mut b, root, .{ path: "/stories/42/comments", fields: "parent=1&body=Midnight", next: "/stories/42" })?
+    }
+    let ranked = get(mut b, "/")?
+    require(ranked.contains("href=\"/stories/42\"") && ranked.contains("Upvoted · 1"), "vote and rank")?
+    require(get(mut b, "/page/2")?.contains("href=\"/stories/7\""), "second rank")?
+    let thread = get(mut b, "/stories/42")?
+    require(thread.contains("2 comments") && thread.contains("Moonrise") && thread.count("Midnight") == 1, "thread")?
+}
+
+priv fn coven(mut b: Browser, restarted: bool) needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let title = "Meet at moonrise"
+    if !restarted {
+        let home = get(mut b, "/")?
+        require(home.contains(title), "Mira feed")?
+        let pending = post(mut b, home, .{ path: "/session", fields: "action=character&who=22" })?
+        require(!pending.contains(title), "pending invitation")?
+        let _ = get(mut b, "/posts/42", 404)?
+        let accepted = post(mut b, pending, .{ path: "/friends/11", fields: "action=accept" })?
+        require(accepted.contains(title) && get(mut b, "/posts/42")?.contains(title), "accepted visibility")?
+        let mira = post(mut b, accepted, .{ path: "/session", fields: "action=character&who=11" })?
+        let removed = post(mut b, mira, .{ path: "/friends/22", fields: "action=remove" })?
+        let _ = post(mut b, removed, .{ path: "/session", fields: "action=character&who=22" })?
+    }
+    let feed = get(mut b, "/")?
+    require(!feed.contains(title) && !get(mut b, "/posts/42", 404)?.contains(title), "revoked access")?
+    let ren = post(mut b, feed, .{ path: "/session", fields: "action=character&who=33" })?
+    require(ren.contains(title) && get(mut b, "/posts/42")?.contains(title), "other friend retained access")?
+    let _ = post(mut b, ren, .{ path: "/session", fields: "action=character&who=22" })?
+}
+
+priv fn fangmates(mut b: Browser, restarted: bool) needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    if !restarted {
+        let home = get(mut b, "/")?
+        require(field(home, "target")? == "33", "first profile")?
+        let sol = post(mut b, home, .{ path: "/decisions", fields: "target=33&choice=pass" })?
+        require(field(sol, "target")? == "22", "second profile")?
+        let single = post(mut b, sol, .{ path: "/decisions", fields: "target=22&choice=like" })?
+        let _ = get(mut b, "/matches/22", 404)?
+        let other = post(mut b, single, .{ path: "/actor", fields: "actor=22" })?
+        let mira = post(mut b, other, .{ path: "/decisions", fields: "target=33&choice=pass" })?
+        require(field(mira, "target")? == "11", "Mira profile")?
+        let chat = post(mut b, mira, .{ path: "/decisions", fields: "target=11&choice=like", next: "/matches/11" })?
+        let nonce = field(chat, "nonce")?
+        for _ in 0..2 {
+            let _ = post(mut b, chat, .{ path: "/matches/11/messages", fields: "nonce=$nonce&body=Moonrise+coffee", next: "/matches/11" })?
+        }
+        let _ = post(mut b, chat, .{ path: "/actor", fields: "actor=11" })?
+    }
+    let received = get(mut b, "/matches/22")?
+    require(received.count("Moonrise coffee") == 1, "one message")?
+    let ren = post(mut b, received, .{ path: "/actor", fields: "actor=33" })?
+    let _ = get(mut b, "/matches/11", 404)?
+    let _ = post(mut b, ren, .{ path: "/actor", fields: "actor=11" })?
+}
+
+priv fn journey(mut b: Browser, restarted: bool) needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    match b.app {
+        "nightwire" => nightwire(mut b, restarted)?,
+        "coven" => coven(mut b, restarted)?,
+        "fangmates" => fangmates(mut b, restarted)?,
+        _ => fail std.sys.io(.Invalid, "unknown app"),
+    }
+}

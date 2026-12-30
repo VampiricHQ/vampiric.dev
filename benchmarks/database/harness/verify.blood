@@ -1,0 +1,87 @@
+namespace database_benchmark
+
+priv fn same_cell(actual: Cell, expected: Cell) -> bool {
+    actual.app == expected.app && actual.provider == expected.provider &&
+    actual.profile == expected.profile && actual.cores == expected.cores &&
+    actual.memory_bytes == expected.memory_bytes
+}
+
+priv fn valid_trial(t: Trial, cell: Cell, seed: u64) -> bool {
+    if !complete_window(cell.app, seed, t.offered) || t.successes > t.offered { return false }
+    // If the nearest-rank p95 timed out, fewer than that rank could
+    // possibly have succeeded before the deadline.
+    if t.p95_ns >= TIMEOUT_NS && t.successes > (95 * t.offered - 1) / 100 { return false }
+    t.budget_enforced && t.durable && t.reconciled && t.max_lag_ns <= MAX_LAG_NS &&
+    t.p95_ns > 0 && t.peak_bytes > 0 && t.peak_bytes <= cell.memory_bytes
+}
+
+// A valid overload above the boundary is required. A missing measurement,
+// failed reconciliation or violated budget can never confirm that boundary.
+priv fn passes(t: Trial) -> bool {
+    t.p95_ns <= MAX_P95_NS && (t.offered - t.successes) * 1000 <= t.offered
+}
+
+priv fn case_error(item: Case, provider: u64) -> str {
+    if !item.failure.is_empty() {
+        if item.failure.trim().is_empty() || !item.rounds.is_empty() { return "invalid failure record" }
+        return ""
+    }
+    if item.rounds.len() != ROUNDS { return "missing or extra round" }
+    for i in 0..ROUNDS {
+        let r = item.rounds[i]
+        if r.round != i + 1 || r.position != position(provider, i) + 1 || r.seed != SEED + i {
+            return "wrong round, position or seed"
+        }
+        if !valid_trial(r.common, item.cell, r.seed) || !valid_trial(r.lower, item.cell, r.seed) ||
+           !valid_trial(r.upper, item.cell, r.seed) { return "invalid trial" }
+        if !passes(r.common) || !passes(r.lower) || passes(r.upper) ||
+           r.lower.offered >= r.upper.offered || r.upper.offered * 100 > r.lower.offered * 102 {
+            return "unresolved capacity"
+        }
+        if r.lower.offered != item.rounds[0].lower.offered ||
+           r.upper.offered != item.rounds[0].upper.offered ||
+           r.common.offered != item.rounds[0].common.offered { return "changed schedule" }
+    }
+    ""
+}
+
+priv fn evidence_error(data: Evidence) -> str {
+    if data.protocol_sha256 != PROTOCOL_SHA256 { return "wrong protocol" }
+    if data.dataset != "scored" { return "wrong dataset" }
+    let cells = matrix()
+    if data.cases.len() != cells.len() { return "missing or extra case" }
+    let width = providers().len()
+    let incomplete = ""
+    for i in 0..cells.len() {
+        let item = data.cases[i]
+        if !same_cell(item.cell, cells[i]) { return "unexpected cell at index $i" }
+        let error = case_error(item, i % width)
+        if !error.is_empty() { return "case $i: $error" }
+        if !item.failure.is_empty() && incomplete.is_empty() {
+            incomplete = "incomplete at case $i: ${item.failure}"
+        }
+    }
+    if !incomplete.is_empty() { return incomplete }
+    for group in 0..(cells.len() / width) {
+        let start = group * width
+        let lowest = MAX_OFFER
+        for i in start..(start + width) {
+            lowest = std.num.min(lowest, data.cases[i].rounds[0].lower.offered)
+        }
+        let common = floor_offer(cells[start].app, lowest / 2)
+        for i in start..(start + width) {
+            if data.cases[i].rounds[0].common.offered != common { return "case $i: wrong common load" }
+        }
+    }
+    ""
+}
+
+// Check the independently supplied file digest before decoding any rows.
+// This validates normalized inputs only, never a claim of live execution.
+priv fn validate(source: str, expected_sha256: str) -> Validation {
+    if digest(source) != expected_sha256 { return Validation { status: "bad evidence digest", comparisons: [] } }
+    let data = std.json.decode<Evidence>(source) ?? return Validation { status: "invalid evidence JSON", comparisons: [] }
+    let error = evidence_error(data)
+    if !error.is_empty() { return Validation { status: error, comparisons: [] } }
+    Validation { status: "summary checks passed", comparisons: comparisons(data.cases) }
+}

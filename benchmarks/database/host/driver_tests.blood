@@ -1,0 +1,81 @@
+namespace db_host
+
+priv fn synthetic() -> Vec<Observation> {
+    let rows = Vec.new<Observation>()
+    for i in 0u64..10 {
+        let at = due("nightwire", i)
+        let kind = if i == 1 || i == 2 { "vote" } else if i == 5 { "reply" } else { "ranked" }
+        rows.push(Observation { id: i + 1, kind, due_ns: at, dispatched_ns: at + 1000,
+                                finished_ns: at + 2_000_000, status: 200, retries: 0 })
+    }
+    rows
+}
+
+test "B02 overloaded admission, missing results and late requests never improve a run" {
+    let rows = synthetic()
+    rows[0].finished_ns = 2_000_000_000
+    rows[9].finished_ns = 1_000_000_001
+    let observed = summarize("nightwire", move rows, true)?
+    assert !observed.valid && observed.errors == 1 && observed.timeouts == 1
+    assert observed.successes == 9 && observed.max_active == 3
+    assert observed.observations[9].successful
+    let lag = synthetic()
+    lag[0].dispatched_ns = 10_000_001
+    lag[0].finished_ns = 15_000_000
+    let bad = summarize("nightwire", move lag, true)?
+    assert !bad.valid && bad.errors == 0 && bad.max_lag_ns == 10_000_001
+    let duplicate = synthetic()
+    duplicate[3].id = 3
+    assert (try summarize("nightwire", move duplicate, true)) is .Err(_)
+    let missing = synthetic()
+    missing.truncate(9)
+    assert (try summarize("nightwire", move missing, true)) is .Err(_)
+    let unsafe = synthetic()
+    unsafe[1].retries = 1
+    assert (try summarize("nightwire", move unsafe, true)) is .Err(_)
+    let changed = synthetic()
+    changed[4].kind = "reply"
+    assert (try summarize("nightwire", move changed, true)) is .Err(_)
+    assert !summarize("nightwire", synthetic(), false)?.valid
+}
+
+priv fn slow_reply(port: std.sync.Channel<u16>) -> bool
+    needs { std.sys.Net, std.sys.Clock } fails { std.sys.IoError } {
+    let listener = std.sys.Net.listen(std.sys.SocketAddr.localhost(0), .{})?
+    defer std.sys.Net.close_quiet(move listener)
+    std.sys.Net.set_nonblocking(listener, true)?
+    if !(port.try_send(std.sys.Net.local_port(listener)?) is .Ok) { return false }
+    let end = std.sys.Clock.now() + 4_000_000_000
+    for code in ["503 Unavailable", "200 OK"] {
+        let socket = loop {
+            if std.sys.Clock.now() >= end { return false }
+            if (try std.sys.Net.accept_nonblocking(listener)) is .Ok(fd) { break move fd }
+            std.sys.Clock.sleep(std.time.millis(1))
+        }
+        defer std.sys.Net.close_quiet(move socket)
+        std.sys.Net.set_nonblocking(socket, false)?
+        let request = std.bytes.Bytes.new()
+        if std.sys.Net.recv_upto(socket, mut request, 4096)? == 0 { return false }
+        std.sys.Clock.sleep(std.time.millis(30))
+        std.sys.Net.send(socket, "HTTP/1.1 $code\r\nConnection: close\r\nContent-Length: 2\r\n\r\nok")?
+    }
+    true
+}
+
+test "B02 a loopback responder's delayed retry remains one action timed from its original slot" {
+    provide { std.sys.Net.Live, std.sys.Clock.Live, std.sys.Poll.Live, std.tasks.PoolTasks } {
+        let ports = std.sync.Channel.new<u16>(1)
+        defer ports.release()
+        scope {
+            let reply = fork { slow_reply(ports) ?? false }
+            let .Ok(port) = ports.recv_timeout(2_000_000_000) else { assert false; return }
+            let target = Target { app: "nightwire", unit: "control", app_pid: 1, port }
+            let command = Action { kind: "ranked", path: "/", cookie: "" }
+            let start = std.sys.Clock.now()
+            let row = request_at(target, command, 0, start)
+            assert std.tasks.Task.join_ok(move reply)
+            assert row.status == 200 && row.retries == 1
+            assert row.finished_ns >= 60_000_000 && row.dispatched_ns < row.finished_ns
+        }
+    }
+}
