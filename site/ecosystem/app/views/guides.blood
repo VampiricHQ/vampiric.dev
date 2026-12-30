@@ -23,6 +23,7 @@ priv fn write_guides(out: str) needs { std.sys.Fs } fails { std.sys.IoError, std
             links.push(nav(guide.title, docs_path(guide.file), current.file == guide.file))
         }
         links.push(nav("Example apps", "/examples/", false))
+        links.push(nav("Hemocortex adapter", "/ecosystem/hemocortex/", false))
         links.push(nav("Hemocortex", "/hemocortex/", false))
         let body = """
             <div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">$links</nav><a class="source" href="$SOURCE/blob/main/site/pages/${current.file}.html">Edit on GitHub $external</a></aside>

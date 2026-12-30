@@ -60,10 +60,21 @@ pub fn export_site() -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Stdio }
 priv fn example_apps() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let examples = fragment("examples")?
     let commands = fragment("example-commands")?
-    for item in [("nightwire", "3101"), ("coven", "3102"), ("fangmates", "3103")] {
+    // Each source tutorial uses the tested checkout. The CLI bundle has
+    // its own immutable source archive and its own database listener.
+    for item in [
+        ("nightwire", "13101", "5a010e5fbb7238973e2158aba21d5bcda0fff040", "paper", "4949"),
+        ("coven", "3000", "8388b21acce67c0015d8699b1111b36be6ccc1f8", "circle", "4950"),
+        ("fangmates", "13103", "f03d67304fb030112d0afcb934bdcb42f4c1e72d", "dates", "4951"),
+    ] {
         let app = item.0
         let snippet = commands.replace("@app", app).replace("@port", item.1)
-        examples = examples.replace("@commands($app)", snippet)
+            .replace("@revision", item.2).replace("@starter", item.3).replace("@cliport", item.4)
+            .replace("@bin", if app == "coven" { "tmp/bin" } else { "tmp" })
+            .replace("@file", if app == "coven" { "tmp/embedded.hcx" } else { "tmp/demo.hcx" })
+            .replace("@remote", if app == "coven" { "tmp/standalone.hcx" } else { "tmp/remote.hcx" })
+            .replace("@dbport", if app == "coven" { "22122" } else { "4949" })
+        examples = examples.replace("@commands($app)", snippet).replace("@rev($app)", item.2)
     }
     examples
 }

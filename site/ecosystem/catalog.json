@@ -138,7 +138,7 @@
       "Provide vamp_hemocortex.Open(path) to the code using sql.Db. Share one embedded owner per process or open one connection per server worker.",
       "Bind values and keep transaction boundaries explicit. Preserve the .hcx file and the entire .head directory when moving a closed journal."
     ],
-    "check": "Commit a row, roll back a second insert, close the owner and reopen. Check that only the committed row remains.",
+    "check": "Commit a row, roll back a second insert and reopen the database. Check that only the committed row remains. In the pinned example apps, run blood test --frozen --engine native test/tutorial_tests.blood to replay both modes.",
     "caps": ["Clock", "Fs", "Net"],
     "allow_ffi": false
   },

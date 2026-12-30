@@ -58,18 +58,26 @@ test "each local app has complete commands for both Hemocortex modes, SQLite, Po
         let examples = example_apps()?
         assert !examples.contains("@commands(") && !examples.contains("@port") && !examples.contains("@app")
         assert examples.contains("Blood 0.0.24")
-        for item in [("nightwire", "3101"), ("coven", "3102"), ("fangmates", "3103")] {
+        for item in [("nightwire", "13101"), ("coven", "3000"), ("fangmates", "13103")] {
             let app = item.0
             let port = item.1
             let section = examples.split("id=\"$app\"")[1].split("</section>")[0]
-            assert section.contains("mkdir -p tmp\nblood build $app.main -o tmp/$app")
+            let bin = if app == "coven" { "tmp/bin" } else { "tmp" }
+            let file = if app == "coven" { "tmp/embedded.hcx" } else { "tmp/demo.hcx" }
+            let remote = if app == "coven" { "tmp/standalone.hcx 22122" } else { "tmp/remote.hcx 4949" }
+            let endpoint = if app == "coven" { "hc://127.0.0.1:22122" } else { "hc://127.0.0.1:4949" }
+            assert section.contains("blood build $app.main --frozen --release -o $bin/$app")
+            for target in [file.clone(), endpoint.clone()] {
+                assert section.contains("$bin/$app db prepare --database $target")
+                assert section.contains("$bin/$app server --database $target --port $port --workers 2")
+            }
             assert section.contains("http://127.0.0.1:$port/")
-            assert section.contains("blood build demo_db.main -o tmp/demo_db\ntmp/demo_db tmp/remote.hcx 4949")
+            assert section.contains("blood build demo_db.main --frozen --release -o $bin/demo_db\n$bin/demo_db $remote")
             assert section.contains("https://github.com/VampiricHQ/$app/blob/main/POSTGRES.md")
             assert section.contains("https://github.com/VampiricHQ/$app/blob/main/MYSQL.md")
             assert section.contains("tmp/compare db prepare --database mysql:tmp/mysql.json")
             assert section.contains("tmp/compare server --database mysql:tmp/mysql.json --port $port --workers 1")
-            for target in ["tmp/demo.hcx", "tmp/demo.sqlite3", "hc://127.0.0.1:4949", "pg:tmp/pg-local.json"] {
+            for target in ["tmp/demo.sqlite3", "pg:tmp/pg-local.json"] {
                 assert section.contains("tmp/$app db prepare --database $target")
                 assert section.contains("tmp/$app server --database $target --port $port --workers 2")
             }
@@ -101,6 +109,29 @@ test "database pages separate exploratory measurements from the future full app 
         assert plan.contains("spec/benchmark-v3/protocol.json") && plan.contains("tree/main/bench/storage")
         for backend in ["PostgreSQL", "MySQL", "MongoDB", "SQLite"] {
             assert plan.contains(backend)
+        }
+    }
+}
+
+test "example walkthroughs pin the code behind both Hemocortex paths and retain a local launch" {
+    provide { std.sys.SystemFs } {
+        let page = example_apps()?
+        assert page.contains("href=\"/ecosystem/hemocortex/\"")
+        assert page.contains("vamp-0.0.2-linux-x64.tar") && page.contains("blood pkg fetch")
+        assert page.contains("vamp db prepare") && page.contains("vamp server --port 0 --workers 2")
+        for name in ["nightwire", "coven", "fangmates"] {
+            let section = page.split("id=\"$name\"")[1].split("</section>")[0]
+            assert section.contains("--example $name --database hemocortex")
+            assert section.contains("Watch live") && section.contains("test/tutorial_tests.blood")
+            let after = section.split("https://github.com/VampiricHQ/$name/blob/")
+            assert after.len() > 1
+            let revision = after[1].split("/")[0]
+            assert revision.len() == 40 && std.enc.is_lower_hex(revision)
+            for resource in ["db/migrate/", "app/controllers/", "app/models/", "test/tutorial_tests.blood"] {
+                assert section.contains("/$name/blob/$revision/$resource")
+            }
+            assert section.contains("git checkout --detach $revision")
+            assert !section.contains("https://$name.vampiric.dev")
         }
     }
 }

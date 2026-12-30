@@ -1,27 +1,66 @@
 <div class="study-run">
   <div class="editor">
-    <div class="filebar">@icon(terminal) Embedded Hemocortex @copy</div>
-    <pre class="brief"><code data-lang="shell">mkdir -p tmp
-blood build @app.main -o tmp/@app
-tmp/@app db prepare --database tmp/demo.hcx
-tmp/@app server --database tmp/demo.hcx --port @port --workers 2</code></pre>
+    <div class="filebar">@icon(terminal) Get the tested source @copy</div>
+    <pre class="brief"><code data-lang="shell">git clone https://github.com/VampiricHQ/@app.git
+cd @app
+git checkout --detach @revision
+blood pkg fetch
+git diff --exit-code -- package.lock
+mkdir -p @bin
+blood build @app.main --frozen --release -o @bin/@app</code></pre>
   </div>
-  <p>Open <code>http://127.0.0.1:@port/</code> when the app reports it’s ready.</p>
+  <div class="editor">
+    <div class="filebar">@icon(terminal) Embedded Hemocortex @copy</div>
+    <pre class="brief"><code data-lang="shell">@bin/@app db prepare --database @file
+@bin/@app server --database @file --port @port --workers 2</code></pre>
+  </div>
+  <p>Open <code>http://127.0.0.1:@port/</code> when the app reports it’s ready. To check persistence, stop the app, repeat the server command and reload using the same browser profile.</p>
   <details>
     <summary>Use a standalone Hemocortex server</summary>
-    <p>Run both terminals from the same checkout. Leave the first open. Start one database at a time on port 4949.</p>
+    <p>Stop the embedded app. Use a fresh browser profile and two terminals in the checkout. Wait for READY in the first terminal before starting the app in the second.</p>
     <div class="editor">
       <div class="filebar">@icon(terminal) 1 · Database @copy</div>
-      <pre class="brief"><code data-lang="shell">mkdir -p tmp
-blood build demo_db.main -o tmp/demo_db
-tmp/demo_db tmp/remote.hcx 4949</code></pre>
+      <pre class="brief"><code data-lang="shell">blood build demo_db.main --frozen --release -o @bin/demo_db
+@bin/demo_db @remote @dbport</code></pre>
     </div>
     <div class="editor">
       <div class="filebar">@icon(terminal) 2 · App @copy</div>
-      <pre class="brief"><code data-lang="shell">mkdir -p tmp
-blood build @app.main -o tmp/@app
-tmp/@app db prepare --database hc://127.0.0.1:4949
-tmp/@app server --database hc://127.0.0.1:4949 --port @port --workers 2</code></pre>
+      <pre class="brief"><code data-lang="shell">@bin/@app db prepare --database hc://127.0.0.1:@dbport
+@bin/@app server --database hc://127.0.0.1:@dbport --port @port --workers 2</code></pre>
+    </div>
+    <p>Repeat the walkthrough. Stop the app first, then the database. Restart the database before the app and reload. Keep the same files, ports and cookies.</p>
+  </details>
+  <details>
+    <summary>Replay both restart tests</summary>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) Disposable fixtures @copy</div>
+      <pre class="brief"><code data-lang="shell">blood test --frozen --engine native test/tutorial_tests.blood</code></pre>
+    </div>
+  </details>
+  <details>
+    <summary>Create the Vamp CLI starter instead</summary>
+    <p>Complete the <a href="#starter">one-time CLI setup</a>. From that directory, create a new project using the earlier example bundled with Vamp CLI 0.0.2. Use manual refresh in that version.</p>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) Embedded starter @copy</div>
+      <pre class="brief"><code data-lang="shell">vamp new @starter --example @app --database hemocortex
+cd @starter
+vamp db prepare
+vamp db migrate
+vamp db status
+vamp server --port 0 --workers 2</code></pre>
+    </div>
+    <p>Open the HTTP port from the ready event. For server mode, stop the app and run these commands in two terminals in <code>@starter</code> with the same CLI on PATH.</p>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) 1 · Starter database @copy</div>
+      <pre class="brief"><code data-lang="shell">blood build demo_db.main --release --frozen -o tmp/demo_db
+tmp/demo_db tmp/server.hcx @cliport</code></pre>
+    </div>
+    <div class="editor">
+      <div class="filebar">@icon(terminal) 2 · Starter app @copy</div>
+      <pre class="brief"><code data-lang="shell">vamp db prepare --database hc://127.0.0.1:@cliport
+vamp db migrate --database hc://127.0.0.1:@cliport
+vamp db status --database hc://127.0.0.1:@cliport
+vamp server --database hc://127.0.0.1:@cliport --port 0 --workers 2</code></pre>
     </div>
   </details>
   <details>
