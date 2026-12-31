@@ -47,10 +47,11 @@ test "all public pages use the Web route plan and the same catalog and report li
         let home = std.sys.Fs.read_text(dir.join("index.html")?)?
         assert home.contains("/assets/wordmark-on-dark-animated.svg") && home.contains("/assets/icon-180.png")
         let brand = std.sys.Fs.read_text(dir.join("brand/index.html")?)?
-        for mark in ["vampiric-web", "vampiric-tech", "vampiric-cloud", "original-vampiric"] {
+        for mark in ["vampiric-web", "vampiric-tech", "vampiric-cloud", "hemocortex", "original-vampiric"] {
             assert brand.contains("/icons/?icon=$mark\"") && brand.contains("/icons/?icon=$mark-icon\"")
         }
         assert brand.contains("/assets/motion/vampiric-cloud.svg")
+        assert brand.contains("/assets/motion/hemocortex.svg")
         let demo = std.sys.Fs.read_text(dir.join("demo/index.html")?)?
         assert demo.contains("vw-glint") && demo.contains("prefers-reduced-motion")
         let report = std.sys.Fs.read_text(dir.join("benchmarks/report/index.html")?)?
@@ -114,7 +115,8 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert server.contains("vamp new catalog --api --hemocortex")
         assert server.contains("vamp new garden --full-stack --hemocortex --preact --style tailwind")
         assert guide.contains("vamp db studio --mcp --database") && guide.contains("id=\"mcp\"")
-        assert std.sys.Fs.read_text(dir.join("hemocortex/index.html")?)?.contains("id=\"studio\"")
+        let database = std.sys.Fs.read_text(dir.join("hemocortex/index.html")?)?
+        assert database.contains("id=\"studio\"") && database.contains("/assets/motion/hemocortex.svg")
         assert std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?.contains("/ecosystem/hemocortex/")
         assert std.sys.Fs.exists(dir.join("benchmarks/databases/results.csv")?)?
     }

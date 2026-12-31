@@ -21,7 +21,8 @@ site, keep just the still/ files your pages use and the included notices.
 
 Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
 the 2026 team badge, `vi-vampiric-cloud` for the site builder’s lilac
-cloud with a wing-shaped cutout and `vi-hemocortex` for the database.
+cloud with a wing-shaped cutout and `vi-hemocortex` for the database’s
+Tidepool mark, a three-layer drop with a cyan North Star.
 Append `-icon` for each app tile. The former Web artwork is available as
 `vi-original-vampiric` and `vi-original-vampiric-icon`.
 Keep the corresponding motion/ files for their custom animations.

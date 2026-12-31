@@ -126,8 +126,8 @@ fn comparison(x: u64, name: str, id: str, line1: str, line2: str) -> str needs {
     let art = body("library/marks/$id")?
     """
     <g transform="translate($x 0)" text-anchor="middle">
-      <g transform="translate(-102 124) scale(8.5)">$art</g>
-      <text y="368" font-size="24" font-weight="bold" fill="#8BE9FD">Vampiric $name</text>
+      <g transform="translate(-90 135) scale(7.5)">$art</g>
+      <text y="368" font-size="24" font-weight="bold" fill="#8BE9FD">$name</text>
       <text y="402">$line1</text>
       <text y="425">$line2</text>
       <text y="466" fill="#BD93F9">$id</text>
@@ -140,15 +140,16 @@ fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, 
     for scene in ["twilight", "midnight"] {
         let _ = std.sys.Fs.copy_file("site/assets/$scene.png", "$STAGE/$scene.png")?
     }
-    let identity = comparison(224, "Web", "vampiric-web", "The framework uses open wings,", "the North Star and a pink drop.")?
-    identity.push(comparison(576, "Tech", "vampiric-tech", "The team’s round badge carries", "20 on the left and 26 on the right.")?)
-    identity.push(comparison(928, "Cloud", "vampiric-cloud", "The site builder’s lilac cloud", "has a wing-shaped cutout.")?)
+    let identity = comparison(180, "Vampiric Web", "vampiric-web", "The framework’s open", "wings frame the star.")?
+    identity.push(comparison(444, "Vampiric Tech", "vampiric-tech", "The team badge shows", "20 left and 26 right.")?)
+    identity.push(comparison(708, "Vampiric Cloud", "vampiric-cloud", "The site builder’s cloud", "has a wing cutout.")?)
+    identity.push(comparison(972, "Hemocortex", "hemocortex", "Three database layers", "form the Tidepool drop.")?)
     identity.push("""
         <path d="M48 502H1104" stroke="#44475A"/>
         <text x="48" y="538">Web minimums   /   150 px wordmark · 48 px avatar · 32 px mark · 16 px favicon</text>
         <text x="48" y="569">Leave one drop’s width clear. Find the first Web mark under <tspan fill="#BD93F9">original-vampiric</tspan>.</text>
         """)
-    sheet(1, "IDENTITY", "Web, Tech and Cloud", identity)?
+    sheet(1, "IDENTITY", "Web, Tech, Cloud and Hemocortex", identity)?
     sheet(2, "COLOUR", "Night, wings and light", palette())?
     let voice = note(172, "Dank Mono", ["Use bold 32/36 for titles, regular 16/24 for", "text and 13/20 for labels. Fall back to the", "system monospace font."])
     voice.push(note(317, "Start with the reader", ["Name the action and show the result.", "Explain the URL before introducing the", "word route."]))

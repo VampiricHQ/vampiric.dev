@@ -1,6 +1,6 @@
-# Vampiric Icons 1.5.1
+# Vampiric Icons 1.5.2
 
-This patch updates `vampiric-cloud` and `vampiric-cloud-icon` to the Cutout design. Both the still and animated SVGs show a wing-shaped opening in a lilac cloud. Motion respects reduced-motion preferences. All 15,286 identifiers remain available, including `original-vampiric` and `original-vampiric-icon` for the first Web design.
+This patch updates `hemocortex` and `hemocortex-icon` to Tidepool. The cyan North Star sits in the top of a three-layer drop. Both the transparent mark and the app tile include still and animated SVGs that respect reduced-motion preferences. All 15,286 identifiers remain available, including `original-vampiric` and `original-vampiric-icon` for the first Web design.
 
 Keep the bundled [notices](NOTICES.txt) with any redistributed set. The source drawings and family licenses are in the parent directory.
 
@@ -8,7 +8,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `16c4899eb0a482d729d065da57b24f14a2f36c6a88fb1654bef16e4bd212b7aa` |
+| `vampiric.zip` | `2e94d5a15f0b5467eaef55ebceb0f3541108743cb006da97f20489b623917474` |
+| `vampiric-icons-1.5.2.tgz` | `3308df7f1954649ba9199def3c36935665fe4a07acb5fcdd7f3160416e199dd8` |
 | `vampiric-icons-1.5.1.tgz` | `44a05bdf8700dc2eb62465e56c9a242aa4c0305ce2e7cd07aa5f5aef4590caa3` |
 | `vampiric-icons-1.5.0.tgz` | `83950fdcb27fa62de8db1866b0968ed2fa0db2589950e1f5700eff19805e494c` |
 | `vampiric-icons-1.4.0.tgz` | `12625929fb90a8b837abe3b5d620f024364f0cd6aeab8e6bf29856ced1eea222` |

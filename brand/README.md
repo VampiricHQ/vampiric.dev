@@ -4,7 +4,7 @@
 
 [Download the two-page reference](guide.pdf) · [Edit the usage sheet](previews/usage.svg) · [CSS tokens](tokens.css)
 
-Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Vampiric Cloud** for the site builder and CMS, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
+Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Vampiric Cloud** for the site builder and CMS, **Hemocortex** for the database, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
 
 ## Positioning
 
@@ -81,7 +81,7 @@ The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark 
 
 The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. Leave the wing-shaped opening transparent so the background shows through. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
 
-The [Hemocortex mark](library/marks/hemocortex.svg) uses a pink drop around a lilac database. Choose `hemocortex` for a transparent background or `hemocortex-icon` for the Night tile. Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
+The [Hemocortex Tidepool mark](library/marks/hemocortex.svg) forms a drop from three curved database layers. Keep the cyan North Star in the lilac crown, the violet middle and the pink base. Leave the gaps between layers transparent. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 
 Adapted designs include 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons. Alternate names for identical imported drawings are kept as search terms. Keep the [Lucide and Feather](library/LUCIDE.txt), [Tabler](library/TABLER.txt), [Pictogrammers](library/MDI.txt) and [Apache](library/APACHE-2.0.txt) notices supplied in the downloads.
 

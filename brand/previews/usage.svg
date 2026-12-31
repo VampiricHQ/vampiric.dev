@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="880" viewBox="0 0 1200 880" role="img">
-<title>Choosing the Vampiric Web, Tech and Cloud marks and using the Web identity</title>
+<title>Choosing the Vampiric Web, Tech, Cloud and Hemocortex marks</title>
 <rect width="1200" height="880" fill="#282A36"/>
 <g font-family="Dank Mono,monospace" font-size="22" fill="#F8F8F2">
   <text x="60" y="76" font-size="47" font-weight="bold">Choose the mark</text>
   <text x="1140" y="68" fill="#8BE9FD" font-size="23" text-anchor="end">FIELD GUIDE / 02</text>
   <path d="M60 110H1140M60 277H1140M60 439H1140M60 645H1140M60 800H1140" stroke="#44475A" stroke-width="2"/>
-  <g transform="translate(60 133) scale(5)">
+  <g transform="translate(135 122) scale(4)">
 <g transform="scale(.1875)">
 <g class="vi-svg-vw-wings">
   <path fill="#BD93F9" d="M3 13L43 26L64 58L85 26L125 13L108 50Q86 48 81 79L75 70L64 86L53 70L47 79Q42 48 20 50Z"/>
@@ -16,7 +16,7 @@
 <path class="vi-svg-vw-drop" fill="#FF79C6" d="M64 92C61 98 54 104 54 110a10 10 0 0 0 20 0C74 104 67 98 64 92Z"/>
 </g>
   </g>
-  <g transform="translate(420 133) scale(5)">
+  <g transform="translate(413 122) scale(4)">
 <g transform="scale(.1875)">
 <circle cx="64" cy="64" r="64" fill="#282A36"/>
 <circle cx="64" cy="64" r="61" fill="none" stroke="#BD93F9" stroke-width="2.4"/>
@@ -57,7 +57,7 @@
 </g>
 </g>
   </g>
-  <g transform="translate(780 133) scale(5)">
+  <g transform="translate(691 122) scale(4)">
 <g transform="scale(.1875)">
 <g class="vi-svg-vc-cloud">
 <path fill="#BD93F9" fill-rule="evenodd" d="M29 91C-7 91-8 34 28 33C38 -5 90 -5 100 33C136 34 135 91 99 91ZM17 42L48 52L64 75L80 52L111 42L98 67Q81 65 77 87L72 81L64 86L56 81L51 87Q47 65 30 67Z"/>
@@ -68,15 +68,25 @@
 <g transform="translate(64 112) scale(1)"><path class="vi-svg-vc-drop" fill="#FF79C6" d="M0 -18C-3 -12 -10 -6 -10 0a10 10 0 0 0 20 0C10 -6 3 -12 0 -18Z"/></g>
 </g>
   </g>
-  <g font-size="26" font-weight="bold">
-    <text x="203" y="185">Vampiric Web</text>
-    <text x="563" y="185">Vampiric Tech</text>
-    <text x="923" y="185">Vampiric Cloud</text>
+  <g transform="translate(969 122) scale(.75)">
+<path fill="#BD93F9" d="M64 2C58 15 32 36 19 58C31 75 97 75 109 58C96 36 70 15 64 2Z"/>
+<path fill="#DDC5FF" d="M64 2C58 15 32 36 19 58Q43 43 64 18Q85 43 109 58C96 36 70 15 64 2Z"/>
+<path fill="#372B55" d="M64 22Q67 39 84 43Q67 47 64 65Q61 47 44 43Q61 39 64 22Z"/>
+<path fill="#8BE9FD" class="vi-svg-hc-north" d="M64 29Q66 41 76 43Q66 45 64 57Q62 45 52 43Q62 41 64 29Z"/>
+<path fill="#9063D4" class="vi-svg-hc-layer" d="M15 65C34 82 94 82 113 65Q117 74 115 84C96 104 32 104 13 84Q11 74 15 65Z"/>
+<path fill="#FF79C6" class="vi-svg-hc-layer" d="M16 95C41 109 87 109 112 95C98 137 30 137 16 95Z"/>
   </g>
-  <g fill="#BD93F9">
-    <text x="203" y="221">Framework</text>
-    <text x="563" y="221">Team</text>
-    <text x="923" y="221">Site builder</text>
+  <g text-anchor="middle" font-weight="bold">
+    <text x="183" y="241">Vampiric Web</text>
+    <text x="461" y="241">Vampiric Tech</text>
+    <text x="739" y="241">Vampiric Cloud</text>
+    <text x="1017" y="241">Hemocortex</text>
+  </g>
+  <g text-anchor="middle" font-size="18" fill="#BD93F9">
+    <text x="183" y="264">Framework</text>
+    <text x="461" y="264">Team</text>
+    <text x="739" y="264">Site builder</text>
+    <text x="1017" y="264">Database</text>
   </g>
   <g fill="#8BE9FD">
     <text x="60" y="323">Clear space</text>

@@ -562,11 +562,14 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .library { padding-block:54px; border-bottom:1px solid var(--line) }
 .library :is(h2,h3,p) { margin-block:18px; max-width:78ch }
 .library p { color:#d6d1e0 }
-.brand-marks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:32px; padding-block:48px; border-bottom:1px solid var(--line) }
+.brand-marks { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:32px; padding-block:48px; border-bottom:1px solid var(--line) }
 .brand-marks article { display:flex; flex-direction:column; gap:20px; align-items:center; text-align:center; font-size:15px }
 .brand-marks img { flex:none; width:clamp(72px,10vw,112px); height:auto }
 .brand-marks h2 { font-size:24px }
 .brand-marks p { margin:8px auto 12px; color:#d6d1e0; max-width:38ch }
+@media (max-width:1120px) {
+  .brand-marks { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
 @media (max-width:840px) {
   .brand-marks { grid-template-columns:1fr; justify-items:center }
   .brand-marks article { flex-direction:row; text-align:left; width:min(100%,52ch) }
@@ -627,6 +630,8 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .benchmark-nav + .blab .blab-hero { margin-top:0 }
 .study-intro { overflow-wrap:anywhere }
 .study-intro h1 { margin-block:22px }
+.hemocortex-title { display:flex; align-items:center; gap:.2em; font-size:min(11vw,clamp(38px,5.3vw,70px)) }
+.hemocortex-title img { width:1em; height:1em; flex:none }
 .study-intro .lede { color:var(--vw-paper); line-height:1.55 }
 .study-modes { padding:clamp(22px,3.2vw,42px); background:linear-gradient(145deg,#262136,#1c1928); border:1px solid #49405e; border-radius:18px }
 .study-modes h2 { margin:0; font-size:clamp(22px,2.2vw,28px) }
