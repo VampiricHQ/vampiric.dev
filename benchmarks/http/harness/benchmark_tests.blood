@@ -96,7 +96,8 @@ test "number formatting and report rendering agree" {
     assert latency_tick(2.5) == "2.5"
     assert latency_tick(20.0) == "20"
     let data = sample_data()
-    let html = render_report(data)
+    let html = render_report(data, "<svg><title>Web mark</title></svg>")
+    assert html.contains("<svg><title>Web mark</title></svg></span>")
     assert html.contains("<!doctype html>")
     assert html.contains("JSON &amp; HTML throughput under load")
     assert html.contains("High-load throughput")

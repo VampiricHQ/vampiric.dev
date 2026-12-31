@@ -13,6 +13,7 @@ body{margin:0;color:var(--paper);font-family:"Dank Mono","JetBrains Mono",ui-mon
 .hero{padding:8px 2px 22px}
 .brandline{display:flex;align-items:center;gap:10px;color:var(--muted-foreground,#A7ABC1);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
 .mark{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:var(--panel);border:1px solid var(--edge)}
+.mark svg{width:30px;height:30px}
 .spacer{flex:1}
 .date{letter-spacing:.06em;color:var(--muted-foreground,#A7ABC1);text-transform:none}
 h1{font-size:40px;line-height:1.12;letter-spacing:-.03em;margin:24px 0 12px;font-weight:700;color:var(--paper)}
@@ -91,7 +92,38 @@ footer a{color:var(--cyan);text-decoration:none;border-bottom:1px solid var(--cy
 <body>
 <main class="page">
 <header class="hero">
-<div class="brandline"><span class="mark"><svg viewBox="0 0 128 128" width="30" height="30" aria-hidden="true"><path fill="#BD93F9" d="M4 26Q27 7 48 23L64 52 80 23Q101 7 124 26L110 56Q105 40 90 42L81 77 74 65 64 84 54 65 47 77 38 42Q23 40 18 56Z"/><path fill="#FF79C6" d="M64 91C61 97 54 104 54 109a10 10 0 0 0 20 0C74 104 67 97 64 91Z"/></svg></span><span>Vampiric Web · Benchmark report</span><span class="spacer"></span><span class="date">2026-12-27T14:36:28Z</span></div>
+<div class="brandline"><span class="mark" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img">
+<title>Vampiric Web</title>
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .vw-north { transform-origin: 64px 23px; animation: vw-glint 4.8s ease-in-out infinite }
+    .vw-wings { transform-origin: 64px 80px; animation: vw-lift 4.8s ease-in-out infinite }
+    .vw-drop { animation: vw-drip 4.8s ease-in-out infinite }
+    @keyframes vw-glint {
+      0% { transform: rotate(0); fill: #8BE9FD }
+      16% { transform: scale(.76) rotate(90deg); fill: #F8F8F2 }
+      35%, 100% { transform: rotate(180deg); fill: #8BE9FD }
+    }
+    @keyframes vw-lift {
+      0%, 45%, 100% { transform: scaleY(1) }
+      18% { transform: scaleY(.89) }
+      32% { transform: scaleY(1.04) }
+    }
+    @keyframes vw-drip {
+      0%, 20%, 56%, 100% { transform: translateY(0) }
+      36% { transform: translateY(5px) }
+    }
+  }
+</style>
+<g class="vw-wings">
+  <path fill="#BD93F9" d="M3 13L43 26L64 58L85 26L125 13L108 50Q86 48 81 79L75 70L64 86L53 70L47 79Q42 48 20 50Z"/>
+  <path fill="#9063D4" d="M3 13L39 39L53 70L47 79Q42 48 20 50ZM125 13L89 39L75 70L81 79Q86 48 108 50Z"/>
+  <path fill="#DDC5FF" d="M3 13L43 26L64 58L39 39ZM125 13L85 26L64 58L89 39Z"/>
+</g>
+<path class="vw-north" fill="#8BE9FD" d="M64 4Q66 20 79 23Q66 26 64 42Q62 26 49 23Q62 20 64 4Z"/>
+<path class="vw-drop" fill="#FF79C6" d="M64 92C61 98 54 104 54 110a10 10 0 0 0 20 0C74 104 67 98 64 92Z"/>
+</svg>
+</span><span>Vampiric Web · Benchmark report</span><span class="spacer"></span><span class="date">2026-12-27T14:36:28Z</span></div>
 <h1>JSON &amp; HTML throughput under load</h1>
 <p class="lede">Seven minimal HTTP apps, identical response bytes, measured with <strong>oha</strong> at 10–200 keep-alive connections. Each value is the median of 3 fresh-process rounds of 4 s on one shared Linux host.</p>
 <div class="chips"><span class="chip">3 rounds × 4 s</span><span class="chip">149,480,659 ok requests · 210 runs</span><span class="chip chip-good">0 failed requests</span><span class="chip">server CPUs 0-3,12-15</span><span class="chip">load generator CPUs 4-11,16-23</span></div>

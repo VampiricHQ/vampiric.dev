@@ -271,7 +271,7 @@ pub fn sweep_table(data: ResultFile, target: str) -> str {
     html
 }
 
-pub fn render_report(data: ResultFile) -> str {
+pub fn render_report(data: ResultFile, mark: str) -> str {
     let cs = connections()
     let high = cs[cs.len() - 1]
     let errors = total_errors(data)
@@ -315,7 +315,7 @@ pub fn render_report(data: ResultFile) -> str {
     page.push(report_css())
     page.push("</style>\n</head>\n<body>\n<main class=\"page\">\n")
     page.push("<header class=\"hero\">\n")
-    page.push("<div class=\"brandline\"><span class=\"mark\"><svg viewBox=\"0 0 128 128\" width=\"30\" height=\"30\" aria-hidden=\"true\"><path fill=\"#BD93F9\" d=\"M4 26Q27 7 48 23L64 52 80 23Q101 7 124 26L110 56Q105 40 90 42L81 77 74 65 64 84 54 65 47 77 38 42Q23 40 18 56Z\"/><path fill=\"#FF79C6\" d=\"M64 91C61 97 54 104 54 109a10 10 0 0 0 20 0C74 104 67 97 64 91Z\"/></svg></span>")
+    page.push("<div class=\"brandline\"><span class=\"mark\" aria-hidden=\"true\">$mark</span>")
     page.push("<span>Vampiric Web · Benchmark report</span><span class=\"spacer\"></span><span class=\"date\">${escaped(data.generated_at)}</span></div>\n")
     page.push("<h1>JSON &amp; HTML throughput under load</h1>\n")
     page.push("<p class=\"lede\">Seven minimal HTTP apps, identical response bytes, measured with <strong>oha</strong> at ${cs[0]}–${high} keep-alive connections. Each value is the median of ${data.config.rounds} fresh-process rounds of ${data.config.duration_s} s on one shared Linux host.</p>\n")
@@ -372,6 +372,7 @@ body{margin:0;color:var(--paper);font-family:"Dank Mono","JetBrains Mono",ui-mon
 .hero{padding:8px 2px 22px}
 .brandline{display:flex;align-items:center;gap:10px;color:var(--muted-foreground,#A7ABC1);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
 .mark{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:11px;background:var(--panel);border:1px solid var(--edge)}
+.mark svg{width:30px;height:30px}
 .spacer{flex:1}
 .date{letter-spacing:.06em;color:var(--muted-foreground,#A7ABC1);text-transform:none}
 h1{font-size:40px;line-height:1.12;letter-spacing:-.03em;margin:24px 0 12px;font-weight:700;color:var(--paper)}
@@ -448,9 +449,9 @@ footer a{color:var(--cyan);text-decoration:none;border-bottom:1px solid var(--cy
 "#
 }
 
-pub fn build_report(data: ResultFile) -> () needs { std.sys.Fs } fails { std.sys.IoError } {
+pub fn build_report(data: ResultFile) -> () needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let plan = Plan { rounds: data.config.rounds, duration_s: data.config.duration_s }
-    let page = render_report(data)
+    let page = render_report(data, std.sys.Fs.read_text("../../../brand/logo/mark-animated.svg")?)
     if full_sweep(plan) { std.sys.Fs.make_dir_all("../report")? }
     else {
         std.sys.Fs.make_dir_all(output_root(plan, false))?

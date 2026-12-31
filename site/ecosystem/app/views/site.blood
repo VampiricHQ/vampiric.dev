@@ -126,6 +126,6 @@ priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.
         sections, "Benchmarks")?)
     let report = std.sys.Fs.read_text("$root/report/index.html")?
         .replace("href=\"../results/raw/\"", "href=\"/assets/http-samples-2026-12-27.zip\"")
-        .replace("Vampiric Web", "Vampiric").replace("</head>", "$HIGHLIGHT</head>")
+        .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
     register_page(mut pages, "/benchmarks/report/", report)
 }

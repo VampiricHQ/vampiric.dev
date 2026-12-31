@@ -52,6 +52,8 @@ test "all public pages use the Web route plan and the same catalog and report li
         }
         let demo = std.sys.Fs.read_text(dir.join("demo/index.html")?)?
         assert demo.contains("vw-glint") && demo.contains("prefers-reduced-motion")
+        let report = std.sys.Fs.read_text(dir.join("benchmarks/report/index.html")?)?
+        assert report.contains("vw-glint") && report.contains("Vampiric Web · Benchmark report")
         for (file, anchor) in [("docs/conventions", "api"), ("docs/static", "jamstack")] {
             assert home.contains("href=\"/$file/#$anchor\"")
             assert std.sys.Fs.read_text(dir.join("$file/index.html")?)?.contains("id=\"$anchor\"")
