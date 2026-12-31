@@ -78,6 +78,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         }
         assert brand.contains("/icons/?icon=original-hemocortex-tidepool-site\"")
         assert brand.contains("/icons/?icon=original-hemocortex-skim-site\"")
+        assert brand.contains("/icons/?icon=ship-it\"")
         for project in ["vampiric-site", "vampiriccloud-site", "hemocortex-site"] {
             assert brand.contains("/icons/?icon=$project\"") && brand.contains("/assets/motion/$project.svg")
         }

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>Ship it!</title>
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .vi-svg-ship-it { animation: vi-svg-ship-cruise 4s ease-in-out infinite }
+    .vi-svg-ship-jet { transform-origin: 35px 100px; animation: vi-svg-ship-thrust .5s ease-in-out infinite }
+    .vi-svg-ship-jet-b { animation-delay: -.25s }
+    .vi-svg-ship-star { transform-origin: 64px 23px; animation: vi-svg-ship-glint 4s ease-in-out infinite }
+    .vi-svg-ship-window { animation: vi-svg-ship-light 4s ease-in-out infinite }
+    .vi-svg-ship-window:nth-child(2) { animation-delay: .2s }
+    .vi-svg-ship-window:nth-child(3) { animation-delay: .4s }
+    .vi-svg-ship-window:nth-child(4) { animation-delay: .6s }
+    @keyframes vi-svg-ship-cruise {
+      0%, 50%, 100% { transform: translateY(0) }
+      12.5%, 62.5% { transform: translateY(-5px) }
+      37.5%, 87.5% { transform: translateY(5px) }
+    }
+    @keyframes vi-svg-ship-thrust { 50% { transform: scaleX(.55) } }
+    @keyframes vi-svg-ship-glint { 26%, 50% { transform: none } 38% { transform: scale(1.2) rotate(90deg); fill: #F8F8F2 } }
+    @keyframes vi-svg-ship-light { 0%, 14%, 100% { fill: #FFB86C } 7% { fill: #FFF7D9 } }
+  }
+</style>
+<g transform="scale(.1875)">
+<g class="vi-svg-ship-it">
+  <path fill="#9063D4" d="M3 17L32 29L44 45L30 47L44 53L30 66L3 77L18 48Z"/>
+  <path fill="#DDC5FF" d="M3 17L32 29L39 40ZM3 77L26 54L38 61Z"/>
+  <path fill="#BD93F9" d="M3 17L27 37L23 48L18 44ZM3 77L18 52L25 55Z"/>
+  <path fill="#FFB86C" d="M35 62H40L46 91H41ZM61 72H66V93H61ZM92 66H97L94 91H89Z"/>
+  <path fill="#FFD38B" d="M111 37L126 47L111 56L105 48Z"/>
+  <path fill="#9063D4" d="M17 47Q22 14 70 14Q111 14 119 46Q112 78 71 78Q24 78 17 47Z"/>
+  <path fill="#613797" d="M17 47Q41 59 68 59Q103 59 119 46Q112 78 71 78Q24 78 17 47Z"/>
+  <path fill="#BD93F9" d="M19 42Q26 14 70 14Q107 14 116 37Q103 24 71 24Q41 24 19 42Z"/>
+  <path fill="#422768" d="M49 16Q68 11 89 16C101 31 101 61 89 76Q69 81 49 76C36 61 36 31 49 16Z"/>
+  <path fill="#311B50" d="M40 52Q68 59 98 52Q96 68 89 76Q69 81 49 76Q42 68 40 52Z"/>
+  <path fill="#DCC6FF" d="M21 46L44 26L35 46L44 66ZM116 46L94 26L103 46L94 66Z"/>
+  <path fill="#BD93F9" d="M21 46H35L44 66ZM116 46H103L94 66Z"/>
+  <path fill="none" stroke="#FFB86C" stroke-width="4" stroke-linecap="round" d="M50 16C37 32 37 60 50 76M88 16C101 32 101 60 88 76"/>
+  <path fill="#8BE9FD" d="M31 38L36 46L31 54L26 46ZM107 38L112 46L107 54L102 46Z"/>
+  <g transform="translate(43.4 20.4) scale(.4)">
+    <path fill="#BD93F9" d="M3 13L43 26L64 58L85 26L125 13L108 50Q86 48 81 79L75 70L64 86L53 70L47 79Q42 48 20 50Z"/>
+    <path fill="#9063D4" d="M3 13L39 39L53 70L47 79Q42 48 20 50ZM125 13L89 39L75 70L81 79Q86 48 108 50Z"/>
+    <path fill="#DDC5FF" d="M3 13L43 26L64 58L39 39ZM125 13L85 26L64 58L89 39Z"/>
+    <path class="vi-svg-ship-star" fill="#8BE9FD" d="M64 4Q66 20 79 23Q66 26 64 42Q62 26 49 23Q62 20 64 4Z"/>
+    <path fill="#FF79C6" d="M64 92C61 98 54 104 54 110a10 10 0 0 0 20 0C74 104 67 98 64 92Z"/>
+  </g>
+  <path class="vi-svg-ship-jet" fill="#FF79C6" d="M3 93L27 88H32V98H27Z"/>
+  <path class="vi-svg-ship-jet vi-svg-ship-jet-b" fill="#FF79C6" d="M3 107L27 102H32V112H27Z"/>
+  <path fill="#7445A4" d="M31 87H100L117 80L104 108L95 114H42L31 108Z"/>
+  <path fill="#43265C" d="M39 93H102L99 107H39Z"/>
+  <path fill="#FFD38B" d="M33 86H101L118 79L114 87L102 92H33ZM34 107H105L100 113L95 115H42Z"/>
+  <path fill="#BD93F9" d="M27 87H33V99H27ZM27 101H33V113H27Z"/>
+  <g fill="#FFB86C">
+    <path class="vi-svg-ship-window" d="M44 105V99Q49 91 54 99V105Z"/>
+    <path class="vi-svg-ship-window" d="M58 105V99Q63 91 68 99V105Z"/>
+    <path class="vi-svg-ship-window" d="M72 105V99Q77 91 82 99V105Z"/>
+    <path class="vi-svg-ship-window" d="M86 105V99Q91 91 96 99V105Z"/>
+  </g>
+</g>
+</g>
+</svg>

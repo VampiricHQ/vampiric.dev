@@ -12,6 +12,7 @@ Add an icon beside a text label. Set its size with font-size.
 
 ```html
 <span class="vi vi-bat" aria-hidden="true"></span> Night mode
+<span class="vi vi-ship-it" aria-hidden="true"></span> Ship it!
 <button aria-label="Search"><span class="vi vi-night-search" aria-hidden="true"></span></button>
 ```
 
@@ -25,6 +26,9 @@ cloud with a wing-shaped cutout and `vi-hemocortex` for the database’s
 Keep mark, a Gothic castle with a cyan North Star above a pink blood drop.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
+
+Choose `vi-ship-it` for Nightliner, the pixel airship from the Vampiric Web
+homepage. Use it beside a deployment button label or in a release note.
 
 Use `vi-vampiric-site` for the code brackets on vampiric.dev,
 `vi-vampiriccloud-site` for the cloud and cursor on vampiric.cloud and

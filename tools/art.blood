@@ -125,7 +125,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         index += 1
     }
     icons.push("""
-        <text x="48" y="543" fill="#BD93F9">15,303 icons   /   205 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="543" fill="#BD93F9">15,304 icons   /   206 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
         <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
         """)
     icons

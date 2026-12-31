@@ -53,7 +53,7 @@ def check_icons():
     rows = json.loads((assets / 'catalog.json').read_text())
     names = {name for name, family, tags in rows}
     marks = {'hemocortex', 'hemocortex-icon', 'vampiric-tech', 'vampiric-tech-icon', 'vampiric-cli', 'vampiric-cli-icon',
-             'vampiric-site', 'vampiriccloud-site', 'hemocortex-site',
+             'vampiric-site', 'vampiriccloud-site', 'hemocortex-site', 'ship-it',
              'original-hemocortex-tidepool', 'original-hemocortex-tidepool-icon', 'original-hemocortex-tidepool-site',
              'original-hemocortex-skim', 'original-hemocortex-skim-icon', 'original-hemocortex-skim-site',
              'vampiric-cloud', 'vampiric-cloud-icon',
@@ -62,6 +62,8 @@ def check_icons():
              'original-vampiric-cloud-sky', 'original-vampiric-cloud-sky-icon',
              'original-vampiric-tech', 'original-vampiric-tech-icon'}
     assert len(rows) == len(names) and {'bat', 'night-journal', 'vamp-cli', 'mdi-bat', 'tabler-bat', *marks} <= names
+    assert any(name == 'ship-it' and family == 'Signature' and 'ship it!' in tags and 'nightliner' in tags
+               for name, family, tags in rows)
     css = (assets / 'vampiric.css').read_text()
     references = re.findall(r'\.vi-([\w-]+)\{background-image:url\((.*?)\)', css)
     assert dict(references) == {name: f'still/{name}.svg' for name in names}

@@ -71,9 +71,11 @@ Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/a
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 205 originals include 53 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 206 originals include 54 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
+
+The [Ship it! icon](https://vampiric.dev/icons/?icon=ship-it) brings Nightliner’s airship to deployment buttons and release notes. Use `vi-ship-it` for the still or add `vi-motion` to set the engines and cabin lights in motion.
 
 The [code brackets](library/marks/vampiric-site.svg), [cloud with a pink cursor](library/marks/vampiriccloud-site.svg) and [browser window](library/marks/hemocortex-site.svg) identify website projects in the icon library. On vampiric.dev, the [browser tab](../site/assets/favicon.svg) and [touch icon](../site/assets/icon-180.png) use the winged V. The CLI landing page and reference use the terminal, and the Hemocortex page uses the Keep mark.
 

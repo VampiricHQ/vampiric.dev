@@ -1,4 +1,8 @@
-# Vampiric Icons 1.5.8
+# Vampiric Icons 1.5.9
+
+[Ship it!](https://vampiric.dev/icons/?icon=ship-it) brings the Nightliner airship to release notes and deployment buttons. Use `vi-ship-it` for the still or add `vi-motion` to animate it. Search the picker for “blimp”, “Nightliner” or “ship it!”. The library now includes 15,304 icons, with 54 in Signature.
+
+## 1.5.8
 
 The [Hemocortex mark](https://vampiric.dev/icons/?icon=hemocortex), [Night tile](https://vampiric.dev/icons/?icon=hemocortex-icon) and [website icon](https://vampiric.dev/icons/?icon=hemocortex-site) now show Keep, a pink gatehouse with lilac towers. Choose **Animate icon** or add `vi-motion` to play Beacon. Over four seconds, the blood drop falls, two windows light up in sequence and the North Star spins. Reduced motion keeps the castle still.
 
@@ -40,7 +44,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `aa2efa3f3a730990226a32c7a7b2f6218e31fdaebf0479dc2e54d63066a715b3` |
+| `vampiric.zip` | `d592bb37a362aa41d7014953d4aa34a01dc8e106f34e7725bedaa606637c1128` |
+| `vampiric-icons-1.5.9.tgz` | `796a1aed5158bf7d6284240b515d23634f7528410d342cbc028fda1d7bf42402` |
 | `vampiric-icons-1.5.8.tgz` | `1ac5748a7ef2f8dbced058a5cfeccd4bf9450940d687fc51eb4957a33af92115` |
 | `vampiric-icons-1.5.7.tgz` | `1afe5058e18e485a16a313a513d07ea9a232783ca6c62af997d1aafd3e59c693` |
 | `vampiric-icons-1.5.6.tgz` | `0d97faa44f8bd4a702104461cf46f5bf8ffdb2143233d356d6d7fd5a90b90277` |
