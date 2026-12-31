@@ -10,7 +10,7 @@
   <a href="#sign-in">Sign-in</a>
 </nav>
 <p>Work in the SQLite <a href="/docs/conventions/#scaffold">Notebook app with a Post scaffold</a>. You’ll trace the existing HTML request, add a JSON reader and test one rule against both. Stop the local server before editing. Use the generated fields <code>title:str body:str published:bool</code> so the examples match your types.</p>
-<p class="note">Use <a href="/docs/#install">Vamp CLI v0.0.5</a> to create the example app. For a quick map of the files, see <a href="/docs/structure/#folders">Pages, Actions and Data</a> or the <a href="/docs/structure/#mvc">MVC lookup</a>.</p>
+<p class="note">Use <a href="/docs/#install">Vamp CLI v0.0.8</a> to create the example app. For a quick map of the files, see <a href="/docs/structure/#folders">Pages, Actions and Data</a> or the <a href="/docs/structure/#mvc">MVC lookup</a>.</p>
 <h2 id="read">Follow GET /posts/42</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From notebook/ @copy</div><pre class="brief"><code data-lang="shell">vamp routes --resource Post
 vamp context --route 'GET /posts/42' --explain</code></pre></div>
@@ -126,12 +126,12 @@ let parent = comment_parent_post(comment)?</code></pre></div>
 <h2 id="delete">Choose what happens on delete</h2>
 <p>By default, the database rejects deleting a post that still has comments. Use that default when children must survive or when the application needs to review them first. If comments should disappear with their post, choose a cascade when creating the relationship.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Alternative to the Comment command above @copy</div><pre class="brief"><code data-lang="shell">vamp generate resource Comment post:references:cascade body:str --dry-run</code></pre></div>
-<p>Review the migration before applying it. <code>ON DELETE CASCADE</code> removes every linked child, even rows hidden from readers. It continues through downstream references that also declare a cascade. A restricted link can block the whole delete. On a join table, cascading from Post removes the matching links and leaves the tags intact. For an existing table, add a forward migration.</p>
+<p>Review the migration in <code>database/changes/</code> before applying it. <code>ON DELETE CASCADE</code> removes every linked child, even rows hidden from readers. It continues through downstream references that also declare a cascade. A restricted link can block the whole delete. On a join table, cascading from Post removes the matching links and leaves the tags intact. For an existing table, add a forward migration.</p>
 <p>For ordinary single-ID models, call <code>delete_post(id, scope)?</code> with a server-defined, nonempty write predicate without <code>WHERE</code>. Check the actor’s permission first. Reading a post gives no permission to delete it. An <a href="https://github.com/VampiricHQ/web/blob/main/framework/web/CRUD.md">owned scaffold</a> uses its own owner and version checks.</p>
 <p>A successful delete returns the removed record. An absent row or one outside the write scope gives <code>.NotFound</code>. Use <code>delete_post_with_events(id, scope)?</code> with an events provider to refresh the Post reader after a visible row is deleted and the transaction commits.</p>
 <h2 id="sign-in">Check sign-in and access</h2>
 <p>In a full-stack app, preview <code>vamp generate authentication --dry-run</code>. Applying it disables the local demo editor. The generated test supplies fake identities and sessions. The live provider stays disabled until you connect your own.</p>
-<p>In an action with the session and identity providers, pass the handle from <code>session_request</code>. Pass a boolean or an ID to the page and keep the session handle private.</p>
+<p>Keep access rules in <code>app/permissions/</code> and cover denied requests in <code>test/permissions/</code>. In an action with the session and identity providers, pass the handle from <code>session_request</code>. Pass a boolean or an ID to the page and keep the session handle private.</p>
 <div class="editor"><div class="filebar">@icon(book) Controller checks @copy</div><pre><code data-lang="blood">let show_account = vamp_web.signed_in(visit.handle)
 let viewer = vamp_web.current_user(visit.handle)
 let own_profile = vamp_web.signed_in_as(visit.handle, profile_id)</code></pre></div>

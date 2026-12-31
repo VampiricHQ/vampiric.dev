@@ -169,13 +169,14 @@ Vampiric Web</h1>
  <summary>How would I build this in Blood?</summary>
  <p>In a new Vampiric app, this command creates the starter files for posts.</p>
  <p><code data-lang="shell"><b>vamp</b> generate scaffold Post title:<i>str</i> body:<i>str</i> published:<i>bool</i></code></p>
- <p>The starter keeps every post private. To match this demo, define when readers can see a post in the model and test both addresses.</p>
+ <p>The starter keeps every post private. To match this demo, define when readers can see a post in the data file (the model) and test both addresses.</p>
  <div class="files">
-  <code>db/migrate/001_create_posts.blood</code><span>Create the table that stores posts.</span>
-  <code>app/models/post.blood</code><span>Define which posts readers can see.</span>
-  <code>app/controllers/posts.blood</code><span>Ask the model for the list or a single post.</span>
-  <code>app/views/posts.blood</code><span>Render the form, the list and the post.</span>
+  <code>database/changes/001_create_posts.blood</code><span>Create the table that stores posts.</span>
+  <code>app/data/post.blood</code><span>Define which posts readers can see.</span>
+  <code>app/actions/posts.blood</code><span>Handle a request for the list or a single post.</span>
+  <code>app/pages/posts.blood</code><span>Render the form, the list and the post.</span>
   <code>config/routes/posts.blood</code><span>Connect each address to the code that handles it.</span>
+  <code>test/sample_data/posts_tests.blood</code><span>Set up example posts for tests.</span>
   <code>test/posts_tests.blood</code><span>Check what readers see on both pages.</span>
  </div>
 </details>

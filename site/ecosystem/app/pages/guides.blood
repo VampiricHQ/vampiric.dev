@@ -10,11 +10,11 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
     let guides: Vec<Guide> = [
         .{ file: "start", title: "Getting started", summary: "Choose server mode or static generation, install Vamp CLI and try Vampiric Web with Blood 0.0.24." },
         .{ file: "modes", title: "SSG or server?", summary: "Decide when to render a page, compare the Vamp CLI starters and plan a site with both public and personalized content." },
-        .{ file: "structure", title: "Project structure", summary: "See how Vampiric Web organizes MVC into Pages, Actions and Data. Trace a URL to its code and update an older project." },
+        .{ file: "structure", title: "Project structure", summary: "Map MVC to Pages, Actions and Data. Find permissions, database changes and test data, and move an older app to the 0.0.8 layout." },
         .{ file: "static", title: "Build a static site", summary: "Render HTML in Blood, source public content from Hemocortex, publish dist to a CDN and switch to server mode." },
         .{ file: "conventions", title: "Build a server", summary: "Build a blog with an editor, follow a post through the generated files and serve JSON from the same app." },
         .{ file: "web", title: "Inside Vampiric Web", summary: "Follow an HTML request from route to response. Test a publication rule and share it with a typed JSON API." },
-        .{ file: "cli", title: "Vamp CLI", summary: "Find commands for creating projects, inspecting routes, generating code, managing data, running tests and packaging releases." },
+        .{ file: "cli", title: "Vamp CLI", summary: "Generate a project, preview a permission rule, find your development database, run tests and package a release." },
         .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
         .{ file: "contributing", title: "Contributing", summary: "Help shape Vampiric by trying the example and reporting where the workflow gets in the way." },
     ]

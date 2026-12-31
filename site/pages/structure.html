@@ -5,10 +5,10 @@
   <a href="#tree">Folder tree</a>
   <a href="#root">Startup</a>
   <a href="#app">App code</a>
-  <a href="#data">Data and tests</a>
+  <a href="#data">Database and tests</a>
   <a href="#assets">Assets</a>
   <a href="#starters">Starters</a>
-  <a href="#upgrade">Older apps</a>
+  <a href="#upgrade">Upgrade to 0.0.8</a>
   <a href="#ownership">Version control</a>
 </nav>
 <p>This tour uses <a href="/docs/conventions/#create">Notebook</a>, a full-stack SQLite app, after generating a Post scaffold. You can read along without creating it. If your tree looks smaller, check <a href="#starters">the differences between starters</a>. Generators create many folders on first use.</p>
@@ -33,7 +33,7 @@
   <dd><code>app/actions/posts.blood</code> groups the actions for a resource. HTML and JSON can share this file and the same queries.</dd>
 </dl>
 <p>Suppose you add a mobile app to your blog. One action gets a post for the website’s HTML page. Another returns the post as JSON for the mobile app. Both ask the same model which posts a reader can see. Put the “published posts only” rule in Data once, and returning a post to draft hides it in both places. You can redesign the page without touching that rule. <a href="/docs/web/#test">Test both responses with one post</a>.</p>
-<p><a href="/docs/cli/#components">Generate one part at a time</a> or <a href="/docs/conventions/#scaffold">create the whole scaffold</a>. If your project uses the older folders, <a href="#upgrade">move the files first</a>.</p>
+<p><a href="/docs/cli/#components">Generate one part at a time</a> or <a href="/docs/conventions/#scaffold">create the whole scaffold</a>. For an app built with an earlier CLI, <a href="#upgrade">review the upgrade steps</a> before generating files.</p>
 <h2 id="tree">The project at a glance</h2>
 <div class="editor"><div class="filebar">@icon(book) notebook/ · selected files</div><pre><code data-lang="text">notebook/
 ├── main.blood
@@ -53,18 +53,19 @@
 │   ├── environments/runtime.blood
 │   ├── routes.blood
 │   └── routes/posts.blood
-├── db/
-│   ├── migrate/001_create_posts.blood
+├── database/
+│   ├── changes/001_create_posts.blood
 │   ├── migrations.blood
-│   └── seeds.blood
+│   └── starting_data.blood
+├── storage/databases/development.sqlite3
 ├── test/
 │   ├── boot_tests.blood
-│   ├── fixtures/posts_tests.blood
+│   ├── sample_data/posts_tests.blood
 │   └── posts_tests.blood
 ├── shared/
 ├── clients/browser/
 ├── public/assets/
-├── vendor/
+├── framework/
 │   ├── vamp_web/
 │   └── vamp_server/
 ├── .vamp/generators/
@@ -78,8 +79,8 @@
   <dd>The package declares the app name, dependencies, capabilities and entry point, here <code>notebook.main</code>. The entry point supplies services such as the filesystem and clock. The same compiled application handles database commands and starts the HTTP listener.</dd>
   <dt>config/</dt>
   <dd><code>boot.blood</code> reads arguments such as the database path and port. <code>app.blood</code> holds the application configuration. <code>environments/runtime.blood</code> selects the profile and checks required credentials. Declare environment variable names in <code>config/credentials.json</code> and supply their values to the process.</dd>
-  <dt>vendor/</dt>
-  <dd>The CLI copies matching Web and Server packages into the workspace. Web supplies helpers such as resource routes, form controls and page layouts. Server handles the native HTTP runtime. Keep application changes in your app and use <a href="/docs/conventions/#update">the updater</a> to review library changes.</dd>
+  <dt>framework/</dt>
+  <dd>The CLI manages two local copies of the framework. <code>framework/vamp_web/</code> supplies helpers for routes, forms and page layouts. <code>framework/vamp_server/</code> runs the HTTP server. Older apps called this folder <code>vendor/</code>, a common name for dependencies copied into a project. Change your own pages in <code>app/</code> so you can <a href="/docs/conventions/#update">update the framework</a> independently.</dd>
 </dl>
 <h2 id="app">Where to make a change</h2>
 <dl>
@@ -95,10 +96,24 @@
   <dd>Run <code>vamp generate action Post --output json</code>. Open <code>app/actions/posts.blood</code> for the JSON actions and conversion from a row to a public record. In this full-stack app <code>shared/posts.blood</code> declares the fields a typed client receives. Review the <a href="/docs/web/#api">API contract</a> separately from the HTML.</dd>
   <dt>“Can a reader see this post’s comments?”</dt>
   <dd>The <a href="/docs/web/#relationships">generated relationship</a> lives in <code>app/data/comment.blood</code>. A call to <code>post_has_comments(post)?</code> checks the visibility rules for both models. The child migration sets the foreign key and deletion policy.</dd>
+  <dt>“Who can read a draft?”</dt>
+  <dd>Use <code>app/permissions/</code> for a rule such as allowing an author to open their own draft. Check that another author is denied in <code>test/permissions/</code>. Apply the rule on the server, including when someone opens a direct link.</dd>
+  <dt>“Where does a hint under the title field come from?”</dt>
+  <dd>Look in <code>app/interactions/</code> for the behavior and <code>config/interactions.blood</code> for its registration. A hint can tell the author a title is too long as they type. The server still needs to check the submitted title.</dd>
 </dl>
-<h2 id="data">Data and tests</h2>
-<p>The first migration creates the table. <code>db/migrations.blood</code> registers the migrations in order. Add a new migration when a deployed schema changes. <code>db/seeds.blood</code> is for sample data you load explicitly. The local SQLite file appears at <code>tmp/development.sqlite3</code> after <code>vamp db prepare</code>.</p>
-<p><code>test/fixtures/posts_tests.blood</code> builds sample inputs and rows. <code>test/posts_tests.blood</code> checks queries, rollback and the editor against in-memory SQLite. Adding an API creates <code>test/posts_api_tests.blood</code>. A post you saved in the editor won’t appear in these isolated tests.</p>
+<h2 id="data">Database and tests</h2>
+<p>Suppose you want to add a subtitle to a post. The Blood code for using the new field belongs in <code>app/data/post.blood</code>. The instructions to add a column belong in <code>database/</code>. Your actual posts live in the database file under <code>storage/</code>.</p>
+<dl>
+  <dt>How does a table change?</dt>
+  <dd>Each migration describes one change. <code>database/changes/001_create_posts.blood</code> creates the first table. <code>database/migrations.blood</code> lists changes in order. Once the first change has been applied, add a new migration for the subtitle. <a href="/docs/cli/#generate">Preview a field change</a> to see what else needs editing.</dd>
+  <dt>What does the table look like now?</dt>
+  <dd>The schema describes tables, columns and constraints. With SQLite, <code>vamp db schema dump</code> writes a snapshot to <code>database/schema.json</code>. You can review the new subtitle column there. The snapshot contains no posts, so keep a separate backup of your data.</dd>
+  <dt>Where did the post I saved go?</dt>
+  <dd>In a new Notebook app, <code>vamp db prepare</code> creates <code>storage/databases/development.sqlite3</code>. A new Hemocortex app uses <code>storage/databases/development.hcx</code>. Check the active path with <code>vamp db status</code>, especially in an <a href="#upgrade">older app</a>.</dd>
+  <dt>Should I use starting data or sample data?</dt>
+  <dd>To give everyone a welcome post when setting up the app, add it to <code>database/starting_data.blood</code> and run <code>vamp db seed</code>. To give a test a post with a missing subtitle, build it in <code>test/sample_data/posts_tests.blood</code>. These test helpers are also called fixtures. Running a test won’t add that post to the editor.</dd>
+</dl>
+<p><code>test/posts_tests.blood</code> checks queries, rollback and the editor against in-memory SQLite. Adding JSON creates <code>test/posts_api_tests.blood</code>. When a test uses a file, the defaults are <code>tmp/test.sqlite3</code> and <code>tmp/test.hcx</code>.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Find and test one route @copy</div><pre class="brief"><code data-lang="shell">vamp context --route 'GET /posts/42'
 vamp test test/posts_tests.blood</code></pre></div>
 <p>The ID illustrates a route match. You can find the implementation without inserting row 42 or starting the server.</p>
@@ -114,16 +129,35 @@ vamp test test/posts_tests.blood</code></pre></div>
   <dt><a href="/docs/conventions/#api">Catalog · API only</a></dt>
   <dd><code>config/api_only.blood</code> identifies this preset. It keeps boot, migrations and tests. The JSON actions and public record live in <code>app/actions/</code>. This app needs no HTML pages, editor or CSS.</dd>
 </dl>
-<h2 id="upgrade">Move an older app to 0.0.5</h2>
-<p><strong>Vampiric Web is in alpha.</strong> Even a small version change can require edits to your app. Updating the CLI leaves your files in place. Save your work and move the contents of each old folder that exists in your app before generating more code.</p>
+<h2 id="upgrade">Move an older app to 0.0.8</h2>
+<p><strong>Vampiric Web is in alpha.</strong> The CLI, package files and generator receipts all refer to project paths. Renaming folders while using an older CLI can leave those references pointing at missing files. The commands keep their names, including <code>vamp db</code>, <code>vamp generate policy</code> and <code>vamp generate behavior</code>.</p>
+<ol>
+  <li>Save your work, run <code>vamp db status</code> if you have a database and note its path. Stop the server and Studio. Back up your project and database separately, including files ignored by Git.</li>
+  <li><a href="/docs/#manual">Install Vamp CLI 0.0.8</a> and check <code>vamp version</code>. Create a fresh project in another directory with the same starter, database and frontend options. For Notebook, use <code>vamp new notebook --full-stack</code> from a different parent directory.</li>
+  <li>Port your app changes into the fresh project using the list below. Keep the new framework copies. Compare <code>workspace.blood</code>, <code>package.blood</code>, lockfiles and <code>.vamp/generators/</code> receipts before merging any customizations. Review explicit paths in scripts, tests and configuration.</li>
+</ol>
+<h3>Where the files go in 0.0.8</h3>
+<dl>
+  <dt>Framework</dt>
+  <dd>The CLI puts <code>vendor/vamp_web/</code> and <code>vendor/vamp_server/</code> under <code>framework/</code> in new projects. Review any local edits to those libraries separately.</dd>
+  <dt>Database</dt>
+  <dd>Port <code>db/migrate/</code> to <code>database/changes/</code> and <code>db/seeds.blood</code> to <code>database/starting_data.blood</code>. Keep the remaining paths relative to <code>database/</code>, so <code>db/migrations.blood</code> becomes <code>database/migrations.blood</code> and <code>db/schema.json</code> becomes <code>database/schema.json</code>. Preserve migration order and IDs.</dd>
+  <dt>Permissions and interactions</dt>
+  <dd>Move <code>app/policies/</code> to <code>app/permissions/</code> and <code>test/policies/</code> to <code>test/permissions/</code>. Move <code>app/behaviors/</code> to <code>app/interactions/</code> and its registry from <code>config/behaviors.blood</code> to <code>config/interactions.blood</code>. Keep <code>config/controllers.blood</code> in place.</dd>
+  <dt>Test data</dt>
+  <dd>Move your app’s <code>test/fixtures/</code> helpers to <code>test/sample_data/</code>.</dd>
+</dl>
+<p class="note"><strong>Keep your existing development database.</strong> If your app uses <code>tmp/development.sqlite3</code> or <code>tmp/development.hcx</code>, keep that file when upgrading. Check the path before running <code>vamp db prepare</code> or clearing <code>tmp/</code>. In a separate project, use <code>--database</code> to point at a restored copy while you test the upgrade.</p>
+<h3 id="mvc-upgrade">Projects from before 0.0.5</h3>
+<p>Version 0.0.5 introduced Pages, Actions and Data. When porting an earlier project, also make these changes.</p>
 <ul>
   <li>Move <code>app/views/</code> to <code>app/pages/</code>.</li>
   <li>Move <code>app/controllers/</code> to <code>app/actions/</code>.</li>
   <li>Move <code>app/models/</code> to <code>app/data/</code>.</li>
 </ul>
-<p>Keep the filenames and the URL definitions in <code>config/routes/</code>. Update paths in your tests, stylesheets and scripts. Preview library changes with <code>vamp web update --dry-run</code>. Run <code>vamp web update</code> to apply them.</p>
-<p>If your app runs a server, compare <code>config/controllers.blood</code> and <code>config/routes.blood</code> with a fresh 0.0.5 project. The library update leaves your route registrations and request handlers alone. Move handlers from <code>app/api/</code> into the matching files in <code>app/actions/</code>. Register those routes with JSON output and keep the same access rules and public fields. See <a href="https://github.com/VampiricHQ/cli/blob/v0.0.5/generate/README.md#add-json-output-to-a-controller">how JSON output works</a>.</p>
-<p>Run <code>vamp routes</code> to check each URL and its output, then run <code>vamp test</code>. For a static site, rebuild with <code>vamp build --release</code>.</p>
+<p>Keep the filenames and URL definitions in <code>config/routes/</code>. Review paths in stylesheets too. If your app runs a server, compare <code>config/controllers.blood</code> and <code>config/routes.blood</code> with the fresh app. Move handlers from <code>app/api/</code> into the matching files in <code>app/actions/</code>. Register those routes with JSON output and keep the same access rules and public fields. See <a href="https://github.com/VampiricHQ/cli/blob/v0.0.5/generate/README.md#add-json-output-to-a-controller">how JSON output works</a>.</p>
+<h3>Check the port before switching projects</h3>
+<p>Review the changes and run <code>vamp check</code> and <code>vamp test</code>. For a server, run <code>vamp routes</code> to check each URL and its output. Check the database path again with <code>vamp db status</code> and open a known record. For a static site, rebuild with <code>vamp build --release</code> and inspect the exported pages. Keep the original project and backup until you’ve verified the result.</p>
 <h2 id="ownership">What belongs in Git?</h2>
-<p>Commit the source, migrations, tests, vendored runtime, lockfile and <code>.vamp/generators/</code> receipts. The receipts describe which files and registrations the CLI created. Keep the <code>vamp:begin</code> and <code>vamp:end</code> markers around registrations so later generators can find them.</p>
+<p>Commit the source, migrations, tests, managed <code>framework/</code> copies, lockfile and <code>.vamp/generators/</code> receipts. The receipts describe which files and registrations the CLI created. Keep the <code>vamp:begin</code> and <code>vamp:end</code> markers around registrations so later generators can find them.</p>
 <p>Keep local databases, credential values and build output out of the source tree you share. <code>tmp/bin/</code> holds development binaries, <code>tmp/releases/</code> holds server bundles and <code>dist/</code> holds a static export. Edit the inputs and <a href="/docs/cli/#release">rebuild</a> to change the result.</p>

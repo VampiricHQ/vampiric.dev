@@ -41,7 +41,7 @@
     </ol>
     <p class="study-note">Follow the <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/PLAYGROUND.md">operator guide</a> to set <code>NIGHTWIRE_MODERATOR</code> privately, then start the server with <code>NIGHTWIRE_SHARED=1</code>. Choose <strong>Join shared board</strong> in both profiles.</p>
     <p>On the same story, choose <strong>Watch live</strong> in one profile and vote in the other. The score rises once. Private boards reset after 12 hours. The shared board resets at midnight UTC.</p>
-    <p class="study-note">Follow the request through the <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/app/controllers/stories.blood">controller</a>, <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/app/models/vote.blood">model</a>, <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/db/migrate/002_forum.blood">migration</a> and <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/test/tutorial_tests.blood">restart tests</a>.</p>
+    <p class="study-note">Follow the request through the <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/app/actions/stories.blood">action (controller)</a>, <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/app/data/vote.blood">data file (model)</a>, <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/database/changes/002_forum.blood">database change</a> and <a href="https://github.com/VampiricHQ/nightwire/blob/@rev(nightwire)/test/tutorial_tests.blood">restart tests</a>.</p>
     <a class="text-link" href="https://github.com/VampiricHQ/nightwire#run-locally">Nightwire setup on GitHub @icon(external)</a>
   </div>
   @commands(nightwire)
@@ -59,7 +59,7 @@
     </ol>
     <p class="study-note">Follow the <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/PLAYGROUND.md">operator guide</a> to set <code>COVEN_MODERATOR</code> privately, then start the server with <code>COVEN_SHARED=1</code>. Choose <strong>Join shared playground</strong> in both profiles. Send a friend request from one and accept it in the other.</p>
     <p>Choose <strong>Watch live</strong> on the feed, then publish from the other profile. Remove the friendship to close the live view. Private circles reset after one hour. The shared circle resets every 30 minutes.</p>
-    <p class="study-note">Follow the request through the <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/app/controllers/posts.blood">controller</a>, <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/app/models/friendship.blood">model</a>, <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/db/migrate/002_network.blood">migration</a> and <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/test/tutorial_tests.blood">restart tests</a>.</p>
+    <p class="study-note">Follow the request through the <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/app/actions/posts.blood">action (controller)</a>, <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/app/data/friendship.blood">data file (model)</a>, <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/database/changes/002_network.blood">database change</a> and <a href="https://github.com/VampiricHQ/coven/blob/@rev(coven)/test/tutorial_tests.blood">restart tests</a>.</p>
     <a class="text-link" href="https://github.com/VampiricHQ/coven#run-locally">Coven setup on GitHub @icon(external)</a>
   </div>
   @commands(coven)
@@ -77,7 +77,7 @@
     </ol>
     <p class="study-note">Follow the <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/PLAYGROUND.md">operator guide</a> to set <code>FANGMATES_MODERATOR</code> privately, then start the server with <code>FANGMATES_SHARED=1</code>. Choose <strong>Join shared playground</strong> in both profiles.</p>
     <p>Like each other, choose <strong>Watch live</strong> on the conversation and send a greeting from the other profile. Blocking ends the live view. Private stories reset after 12 hours. Shared seats clear after one hour.</p>
-    <p class="study-note">Follow the request through the <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/app/controllers/profiles.blood">controller</a>, <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/app/models/decision.blood">model</a>, <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/db/migrate/002_matching.blood">migration</a> and <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/test/tutorial_tests.blood">restart tests</a>.</p>
+    <p class="study-note">Follow the request through the <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/app/actions/profiles.blood">action (controller)</a>, <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/app/data/decision.blood">data file (model)</a>, <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/database/changes/002_matching.blood">database change</a> and <a href="https://github.com/VampiricHQ/fangmates/blob/@rev(fangmates)/test/tutorial_tests.blood">restart tests</a>.</p>
     <a class="text-link" href="https://github.com/VampiricHQ/fangmates#run-locally">Fangmates setup on GitHub @icon(external)</a>
   </div>
   @commands(fangmates)
@@ -87,8 +87,8 @@
   <div>
     <div class="eyebrow">@glyph(blood-lock) Optional starter</div>
     <h2>Start with Vamp CLI</h2>
-    <p>Use this route for a generated project. For the live pages described above, use the pinned Git checkouts.</p>
-    <p>Open a fresh directory with Blood 0.0.24, Git, curl, tar and sha256sum on Linux x86-64. Run the <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.5">Vamp CLI v0.0.5</a> installer once, including when upgrading from 0.0.2. Keep <code>~/.local/bin</code> on your PATH.</p>
+    <p>The CLI downloads the same revision as the Git walkthrough and configures a development database for you.</p>
+    <p>Open a fresh directory with Blood 0.0.24, Git, curl, tar and sha256sum on Linux x86-64. Run the <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.8">Vamp CLI v0.0.8</a> installer once, including when upgrading from 0.0.2. Keep <code>~/.local/bin</code> on your PATH.</p>
     <p>The CLI checks its examples before fetching missing packages. All three examples use the same lockfile. On a fresh machine, fetch once from the checked Nightwire archive. The seed directory can then be removed.</p>
     <p>Return to <a href="#nightwire">Nightwire</a>, <a href="#coven">Coven</a> or <a href="#fangmates">Fangmates</a> and open <strong>Create the Vamp CLI starter instead</strong>. Four migrations should apply. A second pass should have nothing left to do.</p>
   </div>
@@ -96,16 +96,16 @@
     <div class="editor">
       <div class="filebar">@icon(terminal) Verify and install @copy</div>
       <pre class="brief"><code data-lang="shell">mkdir cli seed
-curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.5/vamp-0.0.5-linux-x64.tar -o vamp-0.0.5-linux-x64.tar
-curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.5/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.5-linux-x64.tar -C cli &amp;&amp; (cd cli &amp;&amp; ./bin/vamp install)
+curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.8/vamp-0.0.8-linux-x64.tar -o vamp-0.0.8-linux-x64.tar
+curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.8/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.8-linux-x64.tar -C cli &amp;&amp; (cd cli &amp;&amp; ./bin/vamp install)
 export PATH="$HOME/.local/bin:$PATH"
 vamp version</code></pre>
     </div>
     <div class="editor">
       <div class="filebar">@icon(terminal) Populate an empty package cache @copy</div>
-      <pre class="brief"><code data-lang="shell">curl -fsSL https://codeload.github.com/VampiricHQ/nightwire/tar.gz/089b56ab8c0f8ffd3c5682e686ff9efc2459da26 -o src.tar.gz
-printf '%s  src.tar.gz\n' 150e6b40ce61e31f456d46150d557c358d22f1a8b75324e1fb613d6436666e6a | sha256sum -c - &amp;&amp; tar -xzf src.tar.gz -C seed --strip-components=1
+      <pre class="brief"><code data-lang="shell">curl -fsSL https://codeload.github.com/VampiricHQ/nightwire/tar.gz/804017692674a09d72fb567062d82cbd71877de9 -o src.tar.gz
+printf '%s  src.tar.gz\n' 15375edfeb601449361db9f2afae65fd9cdfb2dbb7647983ac1eae4968b41831 | sha256sum -c - &amp;&amp; tar -xzf src.tar.gz -C seed --strip-components=1
 (cd seed &amp;&amp; blood pkg fetch)</code></pre>
     </div>
   </div>
@@ -118,7 +118,7 @@ printf '%s  src.tar.gz\n' 150e6b40ce61e31f456d46150d557c358d22f1a8b75324e1fb613d
       <h2>How much work fits on a small server?</h2>
     </div>
     <div>
-      <p>We ran these checkouts on six database configurations each. All <a href="https://github.com/VampiricHQ/vampiric.dev/tree/602e1088c0b4556a87a3a7fcd63e2f37df74b763/benchmarks/database/results/qualification-v2">18 crash recovery checks</a> returned the expected records after restart.</p>
+      <p>We tested earlier versions of these apps on six database configurations each. All <a href="https://github.com/VampiricHQ/vampiric.dev/tree/602e1088c0b4556a87a3a7fcd63e2f37df74b763/benchmarks/database/results/qualification-v2">18 crash recovery checks</a> returned the expected records after restart.</p>
       <a class="text-link" href="/hemocortex/#benchmarks">Read the Hemocortex benchmark plan @icon(arrow)</a>
     </div>
   </div>

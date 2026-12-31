@@ -6,9 +6,9 @@ test "the app guide uses the released CLI and the journal builds directly with B
         let app = fragment("conventions")?
         let journal = fragment("journal")?
         assert start.contains("https://github.com/VampiricHQ/cli/releases/latest")
-        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.5")
-        assert start.contains("Vampiric Web 0.0.5") && app.contains("Vamp CLI v0.0.5")
-        assert start.contains("vamp-0.0.5-linux-x64.tar") && start.contains("./bin/vamp install")
+        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.8")
+        assert start.contains("Vampiric Web 0.0.8") && app.contains("Vamp CLI v0.0.8")
+        assert start.contains("vamp-0.0.8-linux-x64.tar") && start.contains("./bin/vamp install")
         assert start.contains(r#"$HOME/.local/bin"#) && start.contains("sha256sum -c SHA256SUMS")
         assert start.contains("git clone https://github.com/VampiricHQ/web.git")
         assert app.contains("vamp new notebook --full-stack\ncd notebook")
@@ -53,6 +53,32 @@ test "the Post guides trace the same URLs, actions, data and pages" {
     }
 }
 
+test "the project and CLI guides distinguish app files, stored records and test data" {
+    provide { std.sys.SystemFs } {
+        let structure = fragment("structure")?
+        let cli = fragment("cli")?
+        for path in ["framework/vamp_web/", "framework/vamp_server/", "database/migrations.blood",
+                     "tmp/test.sqlite3", "tmp/test.hcx", "config/controllers.blood"] {
+            assert structure.contains(path)
+        }
+        for path in ["database/changes/", "database/starting_data.blood", "database/schema.json",
+                     "app/permissions/", "test/permissions/", "app/interactions/",
+                     "config/interactions.blood", "test/sample_data/"] {
+            assert structure.contains(path) && cli.contains(path)
+        }
+        for guide in [structure.clone(), cli.clone(), fragment("conventions")?] {
+            assert guide.contains("storage/databases/development.sqlite3")
+        }
+        for guide in [structure.clone(), cli.clone(), fragment("static")?, fragment("hemocortex")?] {
+            assert guide.contains("storage/databases/development.hcx")
+        }
+        assert structure.contains("tmp/development.sqlite3") && structure.contains("tmp/development.hcx")
+        assert structure.contains("0.0.5") && structure.contains("0.0.8")
+        assert cli.contains("vamp generate policy Post") && cli.contains("vamp generate behavior TitleFeedback")
+        assert cli.contains("vamp db seed") && cli.contains("vamp db schema dump")
+    }
+}
+
 test "home and benchmarks link the database report and preserve the HTTP section links" {
     provide { std.sys.SystemFs } {
         let home = fragment("home")?
@@ -69,7 +95,7 @@ test "home and benchmarks link the database report and preserve the HTTP section
             assert plan.contains("href=\"https://github.com/VampiricHQ/$repo\"")
         }
         assert plan.contains("href=\"/benchmarks/#performance\"")
-        assert plan.contains("Vamp CLI v0.0.5") && plan.contains("vamp add hemocortex --dry-run")
+        assert plan.contains("Vamp CLI v0.0.8") && plan.contains("vamp add hemocortex --dry-run")
         assert plan.contains("<code>vamp add hemocortex</code>") && plan.contains("#released-cli")
         for page in [home, topics, plan] { assert page.contains("href=\"/benchmarks/databases/\"") }
     }
@@ -164,9 +190,9 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
     provide { std.sys.SystemFs } {
         let page = example_apps()?
         assert page.contains("href=\"/ecosystem/hemocortex/\"")
-        assert page.contains("vamp-0.0.5-linux-x64.tar") && page.contains("blood pkg fetch")
-        assert page.contains("releases/download/v0.0.5/vamp-0.0.5-linux-x64.tar")
-        assert page.contains("releases/download/v0.0.5/SHA256SUMS")
+        assert page.contains("vamp-0.0.8-linux-x64.tar") && page.contains("blood pkg fetch")
+        assert page.contains("releases/download/v0.0.8/vamp-0.0.8-linux-x64.tar")
+        assert page.contains("releases/download/v0.0.8/SHA256SUMS")
         assert page.contains("./bin/vamp install") && page.contains("sha256sum -c SHA256SUMS")
         assert page.contains("vamp db prepare") && page.contains("vamp server --port 0 --workers 2")
         for name in ["nightwire", "coven", "fangmates"] {
@@ -177,7 +203,7 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
             assert after.len() > 1
             let revision = after[1].split("/")[0]
             assert revision.len() == 40 && std.enc.is_lower_hex(revision)
-            for resource in ["db/migrate/", "app/controllers/", "app/models/", "test/tutorial_tests.blood", "POSTGRES.md", "MYSQL.md"] {
+            for resource in ["database/changes/", "app/actions/", "app/data/", "test/tutorial_tests.blood", "POSTGRES.md", "MYSQL.md"] {
                 assert section.contains("/$name/blob/$revision/$resource")
             }
             assert section.contains("git checkout --detach $revision")

@@ -1,7 +1,7 @@
 <p class="lede">Build a blog called Notebook, save a post in SQLite and see what readers can open. For a mobile or browser client, <a href="#api">add JSON to the same app</a>.</p>
 <p>In server mode, Blood compiles your routes, actions, data and pages into a native HTTP server. If everyone can read the same published files until the next build, <a href="/docs/modes/">consider static generation</a>.</p>
 <h2 id="create">Create Notebook</h2>
-<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. Vamp CLI v0.0.5 includes the Web runtime and generates the app files used in this guide. Choose a new app name if <code>notebook</code> already exists.</p>
+<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. Vamp CLI v0.0.8 includes the Web runtime and generates the app files used in this guide. Choose a new app name if <code>notebook</code> already exists.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">vamp version
 vamp new notebook --full-stack
 cd notebook</code></pre></div>
@@ -12,6 +12,7 @@ cd notebook</code></pre></div>
 <div class="editor"><div class="filebar">@icon(terminal) Add a post editor @copy</div><pre class="brief"><code data-lang="shell">vamp generate scaffold Post title:str body:str published:bool
 vamp db prepare
 vamp test test/posts_tests.blood</code></pre></div>
+<p>The scaffold writes a migration to <code>database/changes/001_create_posts.blood</code>. Running <code>vamp db prepare</code> applies that change to <code>storage/databases/development.sqlite3</code>. The tests build their own posts with <code>test/sample_data/posts_tests.blood</code>. <a href="/docs/structure/#data">See how the two databases stay separate</a>.</p>
 <p>Check that all the generated tests pass. To see which files handle posts and start the local server, run the following commands.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Inspect and run @copy</div><pre><code data-lang="shell">vamp context Post
 vamp server --editor --port 0</code></pre></div>
@@ -55,7 +56,8 @@ curl -i 'http://127.0.0.1:3000/api/v1/posts?limit=0'</code></pre></div>
 <p>To edit the records, stop the server and open <a href="/hemocortex/#studio">Studio</a> with <code>vamp db studio</code>. Pass Studio’s live <code>hc://</code> address to <code>vamp server --database</code>. For SQLite, omit <code>--hemocortex</code> at creation.</p>
 <p>How fast is the server? Our <a href="/benchmarks/#performance">local HTTP benchmark</a> measures fixed HTML and JSON responses. Measure your own routes with realistic queries and permission checks to see how those affect response time.</p>
 <h2 id="update">Update Notebook</h2>
-<p>For a project created before 0.0.5, <a href="/docs/structure/#upgrade">move the old folders</a> before generating features. With <a href="/cli/#install">Vamp CLI v0.0.5</a>, use <code>vamp web update</code> inside a project to refresh its framework libraries. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
+<p>For a project created before 0.0.8, <a href="/docs/structure/#upgrade">back up your database and port the app to the new layout</a> first. Updating a library won’t move your application files.</p>
+<p>In the new Notebook project, use <code>vamp web update</code> to refresh the libraries in <code>framework/</code>. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Update this project @copy</div><pre><code data-lang="shell">vamp web update --dry-run
 vamp web update
 vamp test</code></pre></div>

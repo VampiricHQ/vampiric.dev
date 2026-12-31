@@ -1,4 +1,4 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.5 with Blood 0.0.24.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.8 with Blood 0.0.24.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
@@ -37,13 +37,17 @@ vamp doctor</code></pre></div>
 vamp generate scaffold Trail name:str --dry-run</code></pre></div>
 <dl>
   <dt>resource</dt>
-  <dd>Creates data and action files, a migration, a fixture and tests. Reader queries start private. To add a related record, declare a reference on the child. See <a href="/docs/web/#relationships">one-to-many and one-to-one relationships</a>.</dd>
+  <dd>Creates data and action files, a migration, sample data for tests and the tests themselves. Reader queries start private. To add a related record, declare a reference on the child. See <a href="/docs/web/#relationships">one-to-many and one-to-one relationships</a>.</dd>
   <dt>scaffold</dt>
   <dd>Adds reader routes, HTML pages and a local editor alongside the resource. Readers initially see no rows.</dd>
   <dt>action</dt>
   <dd>Run <code>vamp generate action Trail --output json</code> after either generator to add <a href="/docs/web/#api">JSON actions</a> in <code>app/actions/trails.blood</code>. Use <code>--output json</code> for the response format and <code>--dry-run --json</code> for a machine-readable preview. The older <code>vamp generate api Trail</code> spelling remains a shortcut.</dd>
   <dt>authentication</dt>
   <dd>Generates session forms and a private policy in a full-stack app. Review the <a href="/docs/web/#sign-in">sign-in and access checks</a> before wiring a provider. This turns off the local demo editor.</dd>
+  <dt>policy</dt>
+  <dd>Try <code>vamp generate policy Post --dry-run</code> in Notebook. Review the reader rule under <code>app/permissions/</code> and the denial test under <code>test/permissions/</code> before enabling access.</dd>
+  <dt>behavior</dt>
+  <dd>Preview an editor hint with <code>vamp generate behavior TitleFeedback --resource Post --dry-run</code>. Look for the code under <code>app/interactions/</code> and the registration in <code>config/interactions.blood</code>.</dd>
   <dt>field</dt>
   <dd>Preview a later change in Notebook with <code>vamp generate field Post subtitle:str=none --dry-run</code>. This plans a new migration with a default. The lines marked <code>review</code> are edits for you to make, including the row, SQL projections, inputs, pages and tests.</dd>
   <dt>destroy</dt>
@@ -72,13 +76,15 @@ vamp initializers</code></pre></div>
 <div class="editor"><div class="filebar">@icon(terminal) Development database @copy</div><pre class="brief"><code data-lang="shell">vamp db status
 vamp db prepare
 vamp db status</code></pre></div>
-<p>Check the environment and path. The first status can show pending migrations even if the file is absent. Prepare creates a missing database and applies pending migrations. The second status should show them as applied. Use <code>vamp db migrate</code> for pending changes on an existing database and <code>vamp db seed</code> when you want the app’s sample data.</p>
+<p>Check the environment and path. The first status can show pending migrations even if the file is absent. Prepare creates a missing database and applies pending changes from <code>database/changes/</code>. The second status should show them as applied. Use <code>vamp db migrate</code> for pending changes on an existing database.</p>
+<p>Use <code>vamp db seed</code> to load the starting records defined in <code>database/starting_data.blood</code>. Tests use their own examples in <code>test/sample_data/</code>. <a href="/docs/structure/#data">Compare starting data and test data</a>.</p>
 <dl>
   <dt>SQLite</dt>
-  <dd>Notebook uses <code>tmp/development.sqlite3</code>. Use <code>vamp db verify</code> to compare the live schema and migration history with a fresh replay. <code>vamp db schema dump</code> writes <code>db/schema.json</code>. Keep the original migrations too. A schema snapshot doesn’t contain your rows.</dd>
+  <dd>A new Notebook project uses <code>storage/databases/development.sqlite3</code>. Use <code>vamp db verify</code> to compare the live schema and migration history with a fresh replay. <code>vamp db schema dump</code> writes <code>database/schema.json</code>. Keep the original migrations too. A schema snapshot doesn’t contain your rows.</dd>
   <dt>Hemocortex</dt>
-  <dd>Field Notes and the Hemocortex API use <code>tmp/development.hcx</code>. Only one process can own the embedded file. When <code>vamp db studio</code> has it open, pass Studio’s <a href="/docs/static/#jamstack">live address</a> to other commands or stop Studio first.</dd>
+  <dd>New Field Notes and Hemocortex API projects use <code>storage/databases/development.hcx</code>. Only one process can own the embedded file. When <code>vamp db studio</code> has it open, pass Studio’s <a href="/docs/static/#jamstack">live address</a> to other commands or stop Studio first.</dd>
 </dl>
+<p>An upgraded app may still use its development database in <code>tmp/</code>. Check <code>vamp db status</code> before preparing another file or removing anything from that directory.</p>
 <p><strong>“Database missing or stale”</strong> usually means the server opened a different file or a migration is pending. If you prepared a custom database, pass the same <code>--database</code> value to status, preparation and the server.</p>
 <h2 id="dev">Run during development</h2>
 <div class="editor"><div class="filebar">@icon(terminal) Restart on edits @copy</div><pre class="brief"><code data-lang="shell">vamp dev --editor --port 0</code></pre></div>
@@ -106,7 +112,7 @@ vamp assets build --wasm</code></pre></div>
 <h2 id="release">Package and check a release</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From the app root @copy</div><pre class="brief"><code data-lang="shell">vamp build --release</code></pre></div>
 <p><strong>Static site.</strong> With <code>config/static.blood</code> present, the CLI renders the site into <code>dist/</code>. Release builds of the original Studio starter use a <a href="/docs/static/#builtin">built-in renderer</a>. For a custom site the CLI compiles the exporter and can reuse it when its inputs match. Use <code>vamp preview</code> to check the <a href="/docs/static/#exporters">output and assets</a> before deployment.</p>
-<p>Use <code>--database</code> to select a database or, in a Studio starter created with v0.0.5, <code>--feed stories.json</code> to read a local JSON file. Choose one source per build.</p>
+<p>Use <code>--database</code> to select a database or, in a Studio starter created with v0.0.8, <code>--feed stories.json</code> to read a local JSON file. Choose one source per build.</p>
 <p><strong>Native server.</strong> A regular <code>vamp build</code> produces <code>tmp/bin/notebook</code> for development. A release creates a versioned directory under <code>tmp/releases/</code>. Keep <code>bin/notebook</code>, <code>release.json</code> and <code>public/assets/</code> together. With <code>--json</code>, <code>data.binary</code> gives the relative executable path.</p>
 <p>For a local rehearsal on Linux x86-64, change into the exact directory printed after <strong>Packaged</strong>. The executable loads assets relative to that directory. Give it a disposable SQLite file outside the bundle.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Inside the Notebook release @copy</div><pre class="brief"><code data-lang="shell">db="$(mktemp -d)/notebook.sqlite3"
@@ -120,13 +126,13 @@ curl -i http://127.0.0.1:43210/posts</code></pre></div>
 <p>Expect empty 200 responses from both probes and HTML from the third request. <code>/up</code> checks that the process responds. <code>/ready</code> also checks the schema. Stop with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Release builds disable the demo editor.</p>
 <p>For a persistent installation, set <code>db</code> to the absolute path of a writable database that survives releases. Check required environment names with <code>vamp credentials check</code> in the project. Back up the database and run <code>./bin/notebook db migrate --database "$db"</code> once from the new bundle before starting the server with the same path. The build does not migrate data or deploy the bundle.</p>
 <h2 id="update">Update the right component</h2>
-<p>Commit or back up the project first. Preview with <code>--dry-run</code>, review conflicts, then repeat the selected command without the flag.</p>
+<p>Commit or back up the project first. For projects built before 0.0.8, <a href="/docs/structure/#upgrade">review the folder changes and protect your database</a>. For a project already using the current layout, preview with <code>--dry-run</code>, review conflicts, then repeat the selected command without the flag.</p>
 <dl>
   <dt>vamp web update --dry-run</dt>
-  <dd>Refresh the project’s Web runtime while keeping the CLI and templates in place. Add <code>--offline</code> to use the installed runtime.</dd>
+  <dd>Refresh the project’s runtime under <code>framework/</code> while keeping the CLI and templates in place. Add <code>--offline</code> to use the installed runtime.</dd>
   <dt>vamp app update --dry-run</dt>
   <dd>Bring a generated app’s runtime and template up to the installed version.</dd>
   <dt>vamp update --dry-run</dt>
   <dd>Check the latest CLI release and, inside a generated project, the app update too. Use <code>--cli-only</code> to limit the change to the tool.</dd>
 </dl>
-<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands in 0.0.5. Install Blood separately and use your host’s deployment process.</p>
+<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands in 0.0.8. Install Blood separately and use your host’s deployment process.</p>

@@ -88,9 +88,9 @@ priv fn example_apps() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.
     // Each source tutorial uses the tested checkout. The CLI bundle has
     // its own immutable source archive and its own database listener.
     for item in [
-        ("nightwire", "13101", "ff27be39cc319b32bd52173f5ff9b0729e2fdfa6", "paper", "4949"),
-        ("coven", "13102", "7144c139775facdbed5b4227eb338073d9757c7d", "circle", "4950"),
-        ("fangmates", "13103", "7b1f66ffbfaf8be6d21642c2a85367036cbddf14", "dates", "4951"),
+        ("nightwire", "13101", "804017692674a09d72fb567062d82cbd71877de9", "paper", "4949"),
+        ("coven", "13102", "178ec1863ea2c3e78fa3b84052d649f71a834b44", "circle", "4950"),
+        ("fangmates", "13103", "059bd9fb71602e90596c46dee69a55c431a7e106", "dates", "4951"),
     ] {
         let app = item.0
         let snippet = commands.replace("@app", app).replace("@port", item.1)
