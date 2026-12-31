@@ -67,7 +67,16 @@ priv fn nav(label: str, href: str, selected: bool) -> str {
     "<a href=\"$href\"$active>$label</a>"
 }
 
-priv struct PageMeta { title: str, description: str }
+priv struct PageMeta { title: str, description: str, icon: str = "" }
+
+priv fn icon_links(mark: str = "") -> str {
+    let svg = if mark.is_empty() { "favicon.svg?v=2" } else { "still/$mark.svg" }
+    let png = if mark.is_empty() { "icon-180.png?v=2" } else { "$mark-180.png" }
+    """
+    <link rel="icon" href="/assets/$svg" type="image/svg+xml" sizes="any">
+    <link rel="apple-touch-icon" href="/assets/$png" sizes="180x180">
+    """
+}
 
 priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
@@ -97,8 +106,7 @@ priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
         <meta property="og:image" content="https://vampiric.dev/assets/project.png">
         <meta property="og:image:alt" content="Vampiric Web · Build web apps with Blood.">
         <meta name="generator" content="Vampiric">
-        <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-        <link rel="apple-touch-icon" href="/assets/icon-180.png">
+        ${icon_links(meta.icon)}
         <link rel="stylesheet" href="/assets/tokens.css"><link rel="stylesheet" href="/assets/site.css">
         $HIGHLIGHT
         <script defer src="/assets/site.js"></script>

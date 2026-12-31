@@ -26,9 +26,9 @@ The folded lilac wings, cyan North Star and pink drop identify Vampiric Web. Lea
 | Light header | [Wordmark SVG](logo/wordmark-on-light.svg) · [PNG](logo/wordmark-on-light.png) | 150 px |
 | Navigation or sticker | [Primary](logo/mark.svg) · [Ink](logo/ink.svg) · [Paper](logo/paper.svg) | 32 px |
 | Repository or profile | [Avatar](logo/avatar.png) · [Editable SVG](logo/avatar.svg) | 48 px |
-| Browser tab | [Small cut](logo/favicon.svg) · [16 px](logo/icon-16.png) · [32 px](logo/icon-32.png) | 16 px |
+| Browser tab | [SVG](logo/favicon.svg) · [ICO](logo/favicon.ico) · [16 px](logo/icon-16.png) · [32 px](logo/icon-32.png) | 16 px |
 
-The small version simplifies the wing folds and star. On a busy surface use the avatar with its own night background. For a README, use the [project banner](previews/project.png).
+Browser and touch icons use the transparent header mark. On a busy surface use the avatar with its own night background. For a README, use the [project banner](previews/project.png).
 
 ## Pair the logo with pixel art
 
@@ -65,7 +65,7 @@ Use the [eight SVGs](icons/) at 24 px. Each has a 24-unit view box, rounded join
 
 ## Rebuild
 
-Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/art.blood` from the repository root with Blood 0.0.24, `rsvg-convert` and Dank Mono installed to refresh the exports. The original Vampiric artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
+Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/art.blood` from the repository root with Blood 0.0.24, `rsvg-convert`, ImageMagick and Dank Mono installed to refresh the exports. The original Vampiric artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
 
 ## Icon library and motion
 
@@ -75,7 +75,7 @@ The 205 originals include 53 Signature icons, 80 [Nocturne drawings](library/noc
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
-Each website has a project icon. Use the [code brackets](library/marks/vampiric-site.svg) (`vampiric-site`) for vampiric.dev, the [cloud with a pink cursor](library/marks/vampiriccloud-site.svg) (`vampiriccloud-site`) for vampiric.cloud and the [browser window](library/marks/hemocortex-site.svg) (`hemocortex-site`) for hemocortex.com. The documentation site uses the still brackets for its [browser tab](../site/assets/favicon.svg) and [touch icon](../site/assets/icon-180.png).
+The [code brackets](library/marks/vampiric-site.svg), [cloud with a pink cursor](library/marks/vampiriccloud-site.svg) and [browser window](library/marks/hemocortex-site.svg) identify website projects in the icon library. On vampiric.dev, the [browser tab](../site/assets/favicon.svg) and [touch icon](../site/assets/icon-180.png) use the winged V. The CLI landing page and reference use the terminal, and the Hemocortex page uses the Keep mark.
 
 The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. In the four-second loop, the terminal lights up and types `>_`. The vampire winks and leaps for a bite. A pink drop falls as the star spins. The mark stays still when the viewer prefers reduced motion.
 

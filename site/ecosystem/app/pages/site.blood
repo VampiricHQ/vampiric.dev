@@ -55,9 +55,9 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     register_page(mut pages, "/", move front)
     std.sys.Fs.make_dir_all("$out/cli")?
     std.sys.Fs.write("$out/cli/install.sh", std.sys.Fs.read("../install.sh")?)?
-    register_page(mut pages, "/cli/", layout(.{ title: "Vamp CLI · Vampiric",
+    register_page(mut pages, "/cli/", layout(.{ title: "Vamp CLI · Vampiric", icon: "vampiric-cli",
         description: "Install Vamp CLI for Linux x86-64. Create a Vampiric Web app, generate a post editor, run tests or preview a static site with the vamp command." }, fragment("cli-home")?, "CLI")?)
-    register_page(mut pages, "/hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
+    register_page(mut pages, "/hemocortex/", layout(.{ title: "Hemocortex · Vampiric", icon: "hemocortex",
         description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?)
     register_page(mut pages, "/examples/", layout(.{ title: "Example apps · Vampiric",
         description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?)
@@ -74,7 +74,7 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     let demo = std.sys.Fs.read_text("../../demo/index.html")?
         .replace("<main>", "<main><a href=\"/docs/journal/\" style=\"color:#8be9fd;display:inline-block;margin:8px 0 22px\">← Back to the guide</a>")
         .replace("</footer>", "<span style=\"display:block;color:#8be9fd\">$CREDIT</span></footer>")
-        .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
+        .replace("</head>", "${icon_links()}$HIGHLIGHT</head>")
     register_page(mut pages, "/demo/", highlight_blood(demo)?)
     let missing = r#"<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>"#
     register_page(mut pages, "/404.html", layout(.{ title: "Page missing · Vampiric", description: "This page is missing." }, missing)?)
@@ -132,6 +132,6 @@ priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.
     let report = std.sys.Fs.read_text("$root/report/index.html")?
         .replace("href=\"../results/raw/\"", "href=\"/assets/http-samples-2026-12-27.zip\"")
         .replace("</footer>", "<span style=\"display:block;color:#8be9fd\">$CREDIT</span></footer>")
-        .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
+        .replace("</head>", "${icon_links()}$HIGHLIGHT</head>")
     register_page(mut pages, "/benchmarks/report/", report)
 }

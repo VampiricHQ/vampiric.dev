@@ -39,14 +39,19 @@ test "all public pages use the Web route plan and the same catalog and report li
         for page in plan {
             let body = std.sys.Fs.read_text(dir.join(page.file)?)?
             assert body == pages.documents[page.id.to_u64() - 1] && body.contains("<title>")
+            let icon = if page.url == "/cli/" || page.url == "/docs/cli/" { "vampiric-cli" }
+                else if page.url == "/hemocortex/" { "hemocortex" } else { "" }
+            let svg = if icon.is_empty() { "favicon.svg" } else { "still/$icon.svg" }
+            let png = if icon.is_empty() { "icon-180.png" } else { "$icon-180.png" }
+            assert body.contains("rel=\"icon\" href=\"/assets/$svg")
+            assert body.contains("rel=\"apple-touch-icon\" href=\"/assets/$png")
             urls.push(page.url.clone())
         }
         for url in expected { std.r#test.assert_eq(url, urls.contains(url), true) }
         assert std.sys.Fs.read_text(dir.join("404.html")?)?.contains("Page missing")
         assert std.sys.Fs.read_text(dir.join("docs/journal/index.html")?)?.contains("/demo/")
         let home = std.sys.Fs.read_text(dir.join("index.html")?)?
-        assert home.contains("/assets/wordmark-on-dark-animated.svg") && home.contains("/assets/icon-180.png")
-        assert home.contains("/assets/favicon.svg")
+        assert home.contains("/assets/wordmark-on-dark-animated.svg")
         let brand = std.sys.Fs.read_text(dir.join("brand/index.html")?)?
         for mark in ["vampiric-web", "vampiric-tech", "vampiric-cloud", "hemocortex", "vampiric-cli",
                      "original-vampiric", "original-hemocortex", "original-hemocortex-tidepool", "original-hemocortex-skim",

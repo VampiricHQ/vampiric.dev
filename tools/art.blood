@@ -18,8 +18,16 @@ pub fn main() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std
     for name in ["wordmark-on-dark", "wordmark-on-light"] {
         png("logo/$name", 1216, "logo/$name")?
     }
+    // Browser and touch icons share the transparent header mark at every size.
+    let _ = std.sys.Fs.copy_file("brand/logo/mark.svg", "brand/logo/favicon.svg")?
     for size in [16u64, 32, 48, 180, 512] {
-        png(if size <= 32 { "logo/favicon" } else { "logo/avatar" }, size, "logo/icon-$size")?
+        png("logo/mark", size, "logo/icon-$size")?
+    }
+    let ico = std.sys.command("magick")
+    ico.args = ["brand/logo/icon-16.png", "brand/logo/icon-32.png", "brand/logo/icon-48.png", "brand/logo/favicon.ico"]
+    let _ = std.sys.Process.run(ico)?
+    for name in ["vampiric-cli", "hemocortex"] {
+        render(["-w", "180", "-o", "site/assets/$name-180.png", "brand/library/marks/$name.svg"])?
     }
     for asset in ["favicon.svg", "icon-180.png"] {
         let _ = std.sys.Fs.copy_file("brand/logo/$asset", "site/assets/$asset")?
