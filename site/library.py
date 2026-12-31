@@ -13,7 +13,7 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.5.5'
+VERSION = '1.5.6'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
 MARKS = {
     'vampiric-web': 'brand logo framework blood north star drop wings transparent mark',
@@ -24,8 +24,10 @@ MARKS = {
     'vampiric-cloud-icon': 'brand logo site builder cms cutout lilac cloud north star drop bat wings flap soar glide flight app icon night tile',
     'vampiric-cli': 'brand logo vamp cli terminal command line toolkit fangs agent north star vampire wink chomp bite drip leap prompt transparent mark',
     'vampiric-cli-icon': 'brand logo vamp cli terminal command line toolkit fangs agent north star vampire wink chomp bite drip leap prompt app icon night tile',
-    'hemocortex': 'brand logo tidepool blood drop lilac north star layers database relational sql storage transparent mark',
-    'hemocortex-icon': 'brand logo tidepool blood drop lilac north star layers database relational sql storage app icon night tile',
+    'hemocortex': 'brand logo tidepool blood drop lilac north star layers database relational sql storage pulse drip bounce transparent mark',
+    'hemocortex-icon': 'brand logo tidepool blood drop lilac north star layers database relational sql storage pulse drip bounce app icon night tile',
+    'vampiric-site': 'brand website project vampiric.dev dev docs code brackets star drop transparent',
+    'vampiriccloud-site': 'brand website project vampiric.cloud cloud marketing cursor pointer bat wings flight transparent',
     'original-vampiric': 'brand logo original vampiric web legacy archive fangs wings transparent mark',
     'original-vampiric-icon': 'brand logo original vampiric web legacy archive fangs wings app icon night tile',
     'original-hemocortex': 'brand logo original hemocortex database sql pink blood drop lilac cylinder storage legacy archive transparent mark',
@@ -144,11 +146,15 @@ def build(out, picker):
             if name in MARKS:
                 # Preserve the mark's own motion, including its reduced-motion fallback.
                 still = re.sub(r'<style>.*?</style>\n?', '', drawing, flags=re.S)
-                if name in {'vampiric-cloud', 'vampiric-cloud-icon'}:
+                if name in {'hemocortex', 'hemocortex-icon'}:
+                    # The falling drop and sparks are separate paths in the loop.
+                    # Keep the original six-path artwork in the still downloads.
+                    still = (source / 'marks' / 'still' / f'{name}.svg').read_text()
+                elif name in {'vampiric-cloud', 'vampiric-cloud-icon', 'vampiriccloud-site'}:
                     # The animated cutout has its own SVG timeline. Only the
                     # resting path belongs in the static download.
-                    still = re.sub(r'<path class="vi-svg-vc-flight".*?</path>\n?', '', still, flags=re.S)
-                    still = still.replace(' class="vi-svg-vc-rest"', '')
+                    still = re.sub(r'<path class="vi-svg-vcs?-flight".*?</path>\n?', '', still, flags=re.S)
+                    still = re.sub(r' class="vi-svg-vcs?-rest"', '', still)
                 add(f'still/{name}.svg', still)
                 add(f'motion/{name}.svg', drawing)
                 css.append(f'.vi-{name}{{background-image:url(still/{name}.svg)}}')

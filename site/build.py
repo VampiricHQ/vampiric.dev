@@ -24,7 +24,7 @@ if out.exists():
     rmtree(out)
 (out/'assets').mkdir(parents=True)
 for f in [*sorted((site/'assets').glob('*')), site/'art/castle.png',
-          root/'brand/logo/favicon.svg', root/'brand/logo/wordmark-on-dark.png', root/'brand/tokens.css']:
+          root/'brand/logo/wordmark-on-dark.png', root/'brand/tokens.css']:
     copyfile(f, out/'assets'/f.name)
 
 def write(path, html):

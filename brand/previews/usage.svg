@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="880" viewBox="0 0 1200 880" role="img">
-<title>Choosing the Vampiric Web, Tech, Cloud and Hemocortex marks</title>
+<title>Choosing the Vampiric Web, Tech, Cloud, Hemocortex and website marks</title>
 <rect width="1200" height="880" fill="#282A36"/>
 <g font-family="Dank Mono,monospace" font-size="22" fill="#F8F8F2">
   <text x="60" y="76" font-size="47" font-weight="bold">Choose the mark</text>
@@ -111,6 +111,51 @@
   <text x="340" y="728">Draft at /posts/42 · expected 404, got 200.</text>
   <text x="340" y="768">Pair a 24 px icon with a label. Use a 1.75 px stroke.</text>
   <text x="60" y="849" fill="#8BE9FD" font-size="20">github.com/VampiricHQ/web</text>
+  <g transform="translate(395 816) scale(2)">
+<g transform="scale(.1875)">
+<g class="vi-svg-vs-bracket">
+<path fill="#BD93F9" d="M5 53 37 18 47 35 24 61 47 86 37 105 5 70Z"/>
+<path fill="#e5d3ff" d="M5 53 37 18 47 35 38 32 11 60Z"/>
+<path fill="#9063d4" d="M5 70 24 61 47 86 37 105 36 88Z"/>
+</g>
+<g transform="translate(128 0) scale(-1 1)">
+<g class="vi-svg-vs-bracket">
+<path fill="#BD93F9" d="M5 53 37 18 47 35 24 61 47 86 37 105 5 70Z"/>
+<path fill="#e5d3ff" d="M5 53 37 18 47 35 38 32 11 60Z"/>
+<path fill="#9063d4" d="M5 70 24 61 47 86 37 105 36 88Z"/>
+</g>
+</g>
+<path class="vi-svg-vs-shine" fill="#8BE9FD" d="M64 8Q67 31 80 35Q67 39 64 62Q61 39 48 35Q61 31 64 8Z"/>
+<g class="vi-svg-vs-ruby">
+<path fill="#ff79c6" d="M64 70C59 80 51 89 51 98a13 13 0 0 0 26 0C77 89 69 80 64 70Z"/>
+<path fill="#ffd6eb" d="M61 88Q53 97 59 102Q58 96 61 88Z"/>
+</g>
+</g>
+  </g>
+  <text x="453" y="849" font-size="20">vampiric.dev</text>
+  <g transform="translate(677 816) scale(2)">
+<defs>
+<clipPath id="vi-svg-vcs-cut">
+<path clip-rule="evenodd" d="M0 0H128V92H0Z M70 60L128 89V92H72Z"/>
+</clipPath>
+</defs>
+<g transform="scale(.1875)">
+<g clip-path="url(#vi-svg-vcs-cut)">
+<g class="vi-svg-vcs-cloud">
+<path class="vi-svg-vcs-rest" fill="#BD93F9" fill-rule="evenodd" d="M29 91C-7 91-8 34 28 33C38 -5 90 -5 100 33C136 34 135 91 99 91ZM17 42L48 52L64 75L80 52L111 42L98 67Q81 65 77 87L72 81L64 86L56 81L51 87Q47 65 30 67Z"/>
+<path fill="#DCC2FF" d="M3 57C5 43 13 34 28 33C38 -5 90 -5 100 33C115 34 123 43 125 57Q118 36 95 38C85 5 43 5 33 38Q10 36 3 57Z"/>
+<path fill="#372B55" d="M64 13Q67 29 81 32Q67 35 64 51Q61 35 47 32Q61 29 64 13Z"/>
+<g transform="translate(64 32) scale(0.68)">
+<path class="vi-svg-vcs-north" fill="#8BE9FD" d="M0 -19Q2 -3 15 0Q2 3 0 19Q-2 3 -15 0Q-2 -3 0 -19Z"/>
+</g>
+</g>
+</g>
+<path fill="#ff79c6" d="M76 70 124 94 105 99 119 118 107 125 93 105 80 119Z"/>
+<path fill="#ffd6ee" d="M76 70 124 94 114 96 85 82 80 119Z"/>
+<path fill="#cc4d97" d="M76 70 97 100 111 122 107 125 93 105 80 119Z"/>
+</g>
+  </g>
+  <text x="735" y="849" font-size="20">vampiric.cloud</text>
   <text x="1140" y="849" fill="#BD93F9" font-size="20" text-anchor="end">Dracula palette</text>
 </g>
 </svg>

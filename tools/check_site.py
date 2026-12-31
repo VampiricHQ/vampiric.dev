@@ -49,9 +49,11 @@ def current_package(kit):
 
 
 def check_icons():
+    assert (assets / 'favicon.svg').read_bytes() == (root.parent / 'site/assets/favicon.svg').read_bytes()
     rows = json.loads((assets / 'catalog.json').read_text())
     names = {name for name, family, tags in rows}
     marks = {'hemocortex', 'hemocortex-icon', 'vampiric-tech', 'vampiric-tech-icon', 'vampiric-cli', 'vampiric-cli-icon',
+             'vampiric-site', 'vampiriccloud-site',
              'vampiric-cloud', 'vampiric-cloud-icon',
              'vampiric-web', 'vampiric-web-icon', 'original-vampiric', 'original-vampiric-icon',
              'original-hemocortex', 'original-hemocortex-icon', 'original-vampiric-cloud', 'original-vampiric-cloud-icon',
@@ -71,7 +73,8 @@ def check_icons():
             assert 'package/' + still in members, name
             assert kit.read(still) == (assets / still).read_bytes(), name
             if name in marks:
-                assert kit.read(motion) == npm.extractfile('package/' + motion).read(), name
+                source = root.parent / 'brand/library/marks' / f'{name}.svg'
+                assert source.read_bytes() == kit.read(motion) == npm.extractfile('package/' + motion).read(), name
                 assert f'url({motion})' in css, name
             if family not in ('Material', 'Tabler'):
                 assert kit.read(motion) == (assets / motion).read_bytes(), name
@@ -81,8 +84,10 @@ def check_icons():
                 assert (b'prefers-reduced-motion' in data) == (file == motion), file
                 if file == still:
                     assert b'<animate' not in data, file
-                elif name in {'vampiric-cloud', 'vampiric-cloud-icon'}:
-                    assert b'<animate attributeName="d"' in data and b'vi-svg-vc-rest' in data, file
+                elif name in {'hemocortex', 'hemocortex-icon'}:
+                    assert b'vi-svg-hc-drip 4s' in data and b'vi-svg-hc-signal 4s' in data, file
+                elif name in {'vampiric-cloud', 'vampiric-cloud-icon', 'vampiriccloud-site'}:
+                    assert b'<animate attributeName="d"' in data and re.search(rb'vi-svg-vcs?-rest', data), file
     print(f'Checked {len(rows):,} icons, static and animated SVGs, CSS, ZIP and npm package')
 
 

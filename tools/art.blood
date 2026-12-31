@@ -12,6 +12,7 @@ fn png(source: str, width: u64, dest: str) needs { std.sys.Process } fails { std
 }
 
 pub fn main() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
+    render(["-w", "180", "-o", "site/assets/icon-180.png", "site/assets/favicon.svg"])?
     for name in ["avatar", "mark", "ink", "paper"] {
         png("logo/$name", 1024, "logo/$name")?
     }
@@ -114,7 +115,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         index += 1
     }
     icons.push("""
-        <text x="48" y="543" fill="#BD93F9">15,294 icons   /   196 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="543" fill="#BD93F9">15,296 icons   /   198 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
         <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
         """)
     icons
@@ -144,10 +145,16 @@ fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, 
     identity.push(comparison(444, "Vampiric Tech", "vampiric-tech", "The team badge shows", "20 left and 26 right.")?)
     identity.push(comparison(708, "Vampiric Cloud", "vampiric-cloud", "The site builder’s cloud", "has a wing cutout.")?)
     identity.push(comparison(972, "Hemocortex", "hemocortex", "Three database layers", "form the Tidepool drop.")?)
+    let docs = body("library/marks/vampiric-site")?
+    let cloud = body("library/marks/vampiriccloud-site")?
     identity.push("""
         <path d="M48 502H1104" stroke="#44475A"/>
-        <text x="48" y="538">Web minimums   /   150 px wordmark · 48 px avatar · 32 px mark · 16 px favicon</text>
-        <text x="48" y="569">Leave one drop’s width clear. Search <tspan fill="#BD93F9">original-</tspan> in the picker for previous logos.</text>
+        <text x="48" y="538">Minimums in px   /   150 wordmark · 48 avatar · 32 mark · 16 tab</text>
+        <text x="48" y="569">Leave a drop’s width clear. Find old logos under <tspan fill="#BD93F9">original-</tspan>.</text>
+        <g transform="translate(714 528) scale(1.75)">$docs</g>
+        <text x="766" y="555">vampiric.dev</text>
+        <g transform="translate(908 528) scale(1.75)">$cloud</g>
+        <text x="960" y="555">vampiric.cloud</text>
         """)
     sheet(1, "IDENTITY", "Web, Tech, Cloud and Hemocortex", identity)?
     sheet(2, "COLOUR", "Night, wings and light", palette())?

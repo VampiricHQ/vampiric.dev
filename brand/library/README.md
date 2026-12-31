@@ -26,6 +26,15 @@ Tidepool mark, a three-layer drop with a cyan North Star.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
 
+Use `vi-vampiric-site` for the code brackets on vampiric.dev and
+`vi-vampiriccloud-site` for the cloud and cursor on vampiric.cloud.
+These website icons have transparent backgrounds.
+
+Add `vi-motion` to `vi-hemocortex` or `vi-hemocortex-icon` for the
+four-second Tidepool loop. The North Star spins and a pink drop falls
+as the database layers light up and bounce. Reduced motion keeps
+the original still.
+
 Add `vi-motion` to `vi-vampiric-cloud` or `vi-vampiric-cloud-icon` to see
 the bat beat its wings three times and glide. The opening stays transparent
 as the cloud rises. Reduced motion shows the resting silhouette.

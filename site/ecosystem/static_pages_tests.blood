@@ -46,11 +46,15 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert std.sys.Fs.read_text(dir.join("docs/journal/index.html")?)?.contains("/demo/")
         let home = std.sys.Fs.read_text(dir.join("index.html")?)?
         assert home.contains("/assets/wordmark-on-dark-animated.svg") && home.contains("/assets/icon-180.png")
+        assert home.contains("/assets/favicon.svg")
         let brand = std.sys.Fs.read_text(dir.join("brand/index.html")?)?
         for mark in ["vampiric-web", "vampiric-tech", "vampiric-cloud", "hemocortex", "vampiric-cli",
                      "original-vampiric", "original-hemocortex", "original-vampiric-cloud",
                      "original-vampiric-cloud-sky", "original-vampiric-tech"] {
             assert brand.contains("/icons/?icon=$mark\"") && brand.contains("/icons/?icon=$mark-icon\"")
+        }
+        for project in ["vampiric-site", "vampiriccloud-site"] {
+            assert brand.contains("/icons/?icon=$project\"") && brand.contains("/assets/motion/$project.svg")
         }
         assert brand.contains("/assets/motion/vampiric-cloud.svg")
         assert brand.contains("/assets/motion/hemocortex.svg")

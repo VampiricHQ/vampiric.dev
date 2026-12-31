@@ -71,9 +71,11 @@ Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/a
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 196 originals include 44 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 198 originals include 46 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
+
+The two websites have transparent project icons. Use the [code brackets](library/marks/vampiric-site.svg) (`vampiric-site`) for vampiric.dev and the [cloud with a pink cursor](library/marks/vampiriccloud-site.svg) (`vampiriccloud-site`) for vampiric.cloud. The documentation site uses the still brackets for its [browser tab](../site/assets/favicon.svg) and [touch icon](../site/assets/icon-180.png).
 
 The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. In the four-second loop, the terminal lights up and types `>_`. The vampire winks and leaps for a bite. A pink drop falls as the star spins. The mark stays still when the viewer prefers reduced motion.
 
@@ -81,7 +83,7 @@ The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark 
 
 The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. In the four-second loop, the bat beats its wings three times and glides as the cloud rises. The opening stays transparent throughout. Reduced motion shows the resting silhouette. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
 
-The [Hemocortex Tidepool mark](library/marks/hemocortex.svg) forms a drop from three curved database layers. Keep the cyan North Star in the lilac crown, the violet middle and the pink base. Leave the gaps between layers transparent. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
+The [Hemocortex Tidepool mark](library/marks/hemocortex.svg) forms a drop from three curved database layers. Keep the cyan North Star in the lilac crown, the violet middle and the pink base. Leave the gaps between layers transparent. In the four-second loop, the crown lifts and the star spins. A pink drop falls, the middle layer lights up cyan and the base bounces. Reduced motion keeps the layers at rest. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 
 Search [the archive](https://vampiric.dev/icons/?q=original-&family=Signature) for earlier artwork. Append `-icon` to any of these names for its Night tile. All versions support still and animated SVGs.
 
