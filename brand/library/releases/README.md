@@ -1,6 +1,12 @@
-# Vampiric Icons 1.5.6
+# Vampiric Icons 1.5.7
 
-The [Hemocortex mark](https://vampiric.dev/icons/?icon=hemocortex) and [Night tile](https://vampiric.dev/icons/?icon=hemocortex-icon) share a four-second loop. The North Star spins, the crown lifts and a pink drop falls through the database layers. The middle lights up cyan and the base bounces. Select **Animate icon** or add `vi-motion`. Reduced motion shows the original artwork.
+The [Hemocortex mark](https://vampiric.dev/icons/?icon=hemocortex), [Night tile](https://vampiric.dev/icons/?icon=hemocortex-icon) and [website icon](https://vampiric.dev/icons/?icon=hemocortex-site) use Skim. Choose **Animate icon** or add `vi-motion` to play Scan. The ring sweeps up the pink drop and reveals three database layers. With reduced motion, the ring stays tilted and the North Star stays centred.
+
+Search for [original-hemocortex-tidepool](https://vampiric.dev/icons/?q=original-hemocortex-tidepool) to find the previous mark, app tile and website icon with the Pulse loop. The first `original-hemocortex` and its tile remain available. The library now includes 15,300 icons, with 50 in Signature.
+
+## 1.5.6
+
+The [Tidepool mark](https://vampiric.dev/icons/?icon=original-hemocortex-tidepool) and [Night tile](https://vampiric.dev/icons/?icon=original-hemocortex-tidepool-icon) share a four-second loop. The North Star spins, the crown lifts and a pink drop falls through the database layers. The middle lights up cyan and the base bounces. Select **Animate icon** or add `vi-motion`. Reduced motion shows the original artwork.
 
 Two transparent website icons join the Signature family. Use [vampiric-site](https://vampiric.dev/icons/?icon=vampiric-site) for the brackets on vampiric.dev and [vampiriccloud-site](https://vampiric.dev/icons/?icon=vampiriccloud-site) for the cloud and cursor on vampiric.cloud. The picker, ZIP and package now include 15,296 icons, including 46 Signature designs. All previous identifiers and still drawings remain available.
 
@@ -28,7 +34,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `5020936434f71a3696131ed2596b80a51ebd1d5849dcbe5f571b88fd2bc4b34c` |
+| `vampiric.zip` | `75abf69cf29cdf2b0431de80e92e3fe36a470d8274bb300d9ab060ce8d23676d` |
+| `vampiric-icons-1.5.7.tgz` | `1afe5058e18e485a16a313a513d07ea9a232783ca6c62af997d1aafd3e59c693` |
 | `vampiric-icons-1.5.6.tgz` | `0d97faa44f8bd4a702104461cf46f5bf8ffdb2143233d356d6d7fd5a90b90277` |
 | `vampiric-icons-1.5.5.tgz` | `22a1affdd1b3be30384ea9b508dc154c05b091a577d42791ad2ad0621b6124e1` |
 | `vampiric-icons-1.5.4.tgz` | `8d3d07373520d0e6712950c509be71745ffdfeaa41c56fcd28486efbdf798c28` |

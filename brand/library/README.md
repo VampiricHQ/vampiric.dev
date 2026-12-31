@@ -22,18 +22,21 @@ site, keep just the still/ files your pages use and the included notices.
 Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
 the 2026 team badge, `vi-vampiric-cloud` for the site builder’s lilac
 cloud with a wing-shaped cutout and `vi-hemocortex` for the database’s
-Tidepool mark, a three-layer drop with a cyan North Star.
+Skim mark, a pink drop with a cyan North Star and a tilted lilac ring.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
 
-Use `vi-vampiric-site` for the code brackets on vampiric.dev and
-`vi-vampiriccloud-site` for the cloud and cursor on vampiric.cloud.
-These website icons have transparent backgrounds.
+Use `vi-vampiric-site` for the code brackets on vampiric.dev,
+`vi-vampiriccloud-site` for the cloud and cursor on vampiric.cloud and
+`vi-hemocortex-site` for the browser window on hemocortex.com.
 
-Add `vi-motion` to `vi-hemocortex` or `vi-hemocortex-icon` for the
-four-second Tidepool loop. The North Star spins and a pink drop falls
-as the database layers light up and bounce. Reduced motion keeps
-the original still.
+Add `vi-motion` to `vi-hemocortex`, `vi-hemocortex-icon` or
+`vi-hemocortex-site` for the four-second Scan loop. The ring sweeps up
+the drop, revealing three layers of stored data. Reduced motion shows
+the resting ring.
+
+For Tidepool and its Pulse animation, use `vi-original-hemocortex-tidepool`,
+`vi-original-hemocortex-tidepool-icon` or `vi-original-hemocortex-tidepool-site`.
 
 Add `vi-motion` to `vi-vampiric-cloud` or `vi-vampiric-cloud-icon` to see
 the bat beat its wings three times and glide. The opening stays transparent

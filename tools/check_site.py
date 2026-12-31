@@ -53,7 +53,8 @@ def check_icons():
     rows = json.loads((assets / 'catalog.json').read_text())
     names = {name for name, family, tags in rows}
     marks = {'hemocortex', 'hemocortex-icon', 'vampiric-tech', 'vampiric-tech-icon', 'vampiric-cli', 'vampiric-cli-icon',
-             'vampiric-site', 'vampiriccloud-site',
+             'vampiric-site', 'vampiriccloud-site', 'hemocortex-site',
+             'original-hemocortex-tidepool', 'original-hemocortex-tidepool-icon', 'original-hemocortex-tidepool-site',
              'vampiric-cloud', 'vampiric-cloud-icon',
              'vampiric-web', 'vampiric-web-icon', 'original-vampiric', 'original-vampiric-icon',
              'original-hemocortex', 'original-hemocortex-icon', 'original-vampiric-cloud', 'original-vampiric-cloud-icon',
@@ -84,7 +85,9 @@ def check_icons():
                 assert (b'prefers-reduced-motion' in data) == (file == motion), file
                 if file == still:
                     assert b'<animate' not in data, file
-                elif name in {'hemocortex', 'hemocortex-icon'}:
+                elif name in {'hemocortex', 'hemocortex-icon', 'hemocortex-site'}:
+                    assert b'storage2 4s' in data and b'tray 4s' in data, file
+                elif name in {'original-hemocortex-tidepool', 'original-hemocortex-tidepool-icon'}:
                     assert b'vi-svg-hc-drip 4s' in data and b'vi-svg-hc-signal 4s' in data, file
                 elif name in {'vampiric-cloud', 'vampiric-cloud-icon', 'vampiriccloud-site'}:
                     assert b'<animate attributeName="d"' in data and re.search(rb'vi-svg-vcs?-rest', data), file
