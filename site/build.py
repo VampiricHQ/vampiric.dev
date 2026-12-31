@@ -72,7 +72,7 @@ def page(title, desc, main, current=''):
 <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">{icon('menu')}</button>
 <nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Icons','/icons/')}{nav('Roadmap','/roadmap/')}{nav('About','/about/')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
 <main id="content">{main}</main>
-<footer><div class="wrap">{logo}<a href="/about/">About</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a><div class="division">{credit} Vampiric is a division of Voxel North Technologies Inc.</div></div></footer>
+<footer><div class="wrap">{logo}<a href="/about/">About</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a><div class="division">{credit}</div></div></footer>
 </body></html>"""
 
 def copybutton(label='Copy code'):
