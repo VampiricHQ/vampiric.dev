@@ -35,6 +35,10 @@ test "the Post guides trace the same URLs, actions, data and pages" {
         for guide in [fragment("conventions")?, fragment("web")?, structure.clone(), cli.clone()] {
             assert guide.contains("vamp generate action Post --output json")
         }
+        assert structure.contains("id=\"mvc\"")
+        for guide in [fragment("start")?, fragment("home")?, fragment("doctrine")?] {
+            assert guide.contains("href=\"/docs/structure/#mvc\"")
+        }
         for mapping in ["Model → Data", "View → Pages", "Controller → Actions"] {
             assert structure.contains(mapping)
         }

@@ -1,7 +1,7 @@
 <p class="lede">Pages describe what people see. Actions handle requests. Data defines the records your app stores and who can read them. Start with the part you want to change.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#folders">Pages, Actions and Data</a>
-  <a href="#mvc">MVC lookup</a>
+  <a href="#mvc">How MVC works</a>
   <a href="#tree">Folder tree</a>
   <a href="#root">Startup</a>
   <a href="#app">App code</a>
@@ -22,7 +22,8 @@
   <dd>Want to reject a blank title or keep drafts private? Open <code>app/data/post.blood</code>. It defines a post, checks input and reads and writes the database.</dd>
 </dl>
 <p>For a URL, start in <code>config/routes.blood</code>. The route for <code>GET /posts/42</code> lives in <code>config/routes/posts.blood</code>. Adding a page alone won’t make it public. For a static build, <code>config/static.blood</code> determines which files to publish.</p>
-<h2 id="mvc">Coming from Rails or another MVC framework?</h2>
+<h2 id="mvc">How Vampiric uses Model–View–Controller (MVC)</h2>
+<p>Vampiric keeps the MVC pattern and names each folder for the work you do there. If you’re new to programming, you can find the file you need before you learn the terminology. If you’ve used Rails, the same three responsibilities will look familiar.</p>
 <dl>
   <dt>Model → Data</dt>
   <dd><code>app/data/post.blood</code> holds the record, validations, queries, visibility rules and relationships.</dd>
@@ -31,6 +32,7 @@
   <dt>Controller → Actions</dt>
   <dd><code>app/actions/posts.blood</code> groups the actions for a resource. HTML and JSON can share this file and the same queries.</dd>
 </dl>
+<p>Suppose you add a mobile app to your blog. One action gets a post for the website’s HTML page. Another returns the post as JSON for the mobile app. Both ask the same model which posts a reader can see. Put the “published posts only” rule in Data once, and returning a post to draft hides it in both places. You can redesign the page without touching that rule. <a href="/docs/web/#test">Test both responses with one post</a>.</p>
 <p><a href="/docs/cli/#components">Generate one part at a time</a> or <a href="/docs/conventions/#scaffold">create the whole scaffold</a>. If your project uses the older folders, <a href="#upgrade">move the files first</a>.</p>
 <h2 id="tree">The project at a glance</h2>
 <div class="editor"><div class="filebar">@icon(book) notebook/ · selected files</div><pre><code data-lang="text">notebook/

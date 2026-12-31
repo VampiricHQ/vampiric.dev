@@ -10,7 +10,7 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
     let guides: Vec<Guide> = [
         .{ file: "start", title: "Getting started", summary: "Choose server mode or static generation, install Vamp CLI and try Vampiric Web with Blood 0.0.24." },
         .{ file: "modes", title: "SSG or server?", summary: "Decide when to render a page, compare the Vamp CLI starters and plan a site with both public and personalized content." },
-        .{ file: "structure", title: "Project structure", summary: "Find Pages, Actions and Data in a new app. Trace a URL to its code, compare the folders with MVC and update an older project." },
+        .{ file: "structure", title: "Project structure", summary: "See how Vampiric Web organizes MVC into Pages, Actions and Data. Trace a URL to its code and update an older project." },
         .{ file: "static", title: "Build a static site", summary: "Render HTML in Blood, source public content from Hemocortex, publish dist to a CDN and switch to server mode." },
         .{ file: "conventions", title: "Build a server", summary: "Build a blog with an editor, follow a post through the generated files and serve JSON from the same app." },
         .{ file: "web", title: "Inside Vampiric Web", summary: "Follow an HTML request from route to response. Test a publication rule and share it with a typed JSON API." },

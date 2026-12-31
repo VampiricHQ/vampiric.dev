@@ -1,7 +1,8 @@
 <p class="lede">Vampiric Web is a framework for building websites and JSON services in Blood. Vamp CLI creates the project, runs your tests and builds the files or server you ship.</p>
-<p>Start with <a href="/cli/#install">the Vamp CLI installer</a> and <a href="#new">the project wizard</a>. Already have an app? Open the <a href="/docs/structure/#mvc">MVC lookup</a> or the <a href="/docs/cli/">CLI reference</a>.</p>
+<p>Start with <a href="/cli/#install">the Vamp CLI installer</a> and <a href="#new">the project wizard</a>. Already have an app? Open the <a href="/docs/cli/">CLI reference</a>.</p>
 <h2 id="app">Where does my code go?</h2>
-<p>In a blog, <strong>Pages</strong> turn posts into HTML. <strong>Actions</strong> handle requests such as saving a draft. <strong>Data</strong> defines a post and decides which posts readers can see. <a href="/docs/structure/#folders">Tour the three folders</a> or <a href="/docs/conventions/#trace">follow a post from a URL to a page</a>.</p>
+<p>If this is your first Blood app, start with what you want to change. In a blog, open <strong>Pages</strong> to move the post title, <strong>Actions</strong> to change what happens when you click Save, or <strong>Data</strong> to set a title length limit.</p>
+<p>Vampiric Web uses <a href="/docs/structure/#mvc">Model–View–Controller (MVC)</a>. Models live in <code>app/data/</code>, views in <code>app/pages/</code> and controllers in <code>app/actions/</code>. <a href="/docs/conventions/#trace">Follow a post from a URL to a page</a> to see how they work together.</p>
 <h2 id="choose">When should the page change?</h2>
 <dl>
   <dt><a href="/docs/conventions/">Server mode</a></dt>
