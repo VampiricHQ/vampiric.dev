@@ -34,6 +34,7 @@
 </dl>
 <p class="note"><strong>Why did the wizard give me a different app?</strong> Accepting every prompt or passing <code>--yes</code> selects a static Hemocortex blog with Blood WASM and daisyUI. An explicit mode has its own defaults. Use the same flags when you <a href="/docs/cli/#new">preview and create</a> a project.</p>
 <h2 id="mixed">Combine public pages and live data</h2>
+<p class="note">With the <a href="/docs/delivery/">0.0.18 development sources</a>, a single project can package a static archive and a server for live pages. The choice of which pages run browser code stays separate.</p>
 <p>For the walking guide, publish the route descriptions as files. A small server can supply the closure status and handle saved walks. Serve the files and API under the same origin, for example by routing <code>/api/</code> to the server. The generated reader rejects requests from other origins. If the status request fails, show “status unavailable” in place of an old “open” label.</p>
 <p>This split gives you two things to release. If most pages need the current status on first load, a single full-stack app is simpler. It can render the description and status together and expose the same information to a mobile client.</p>
 <h2 id="switch">Change your mind later</h2>

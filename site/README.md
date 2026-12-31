@@ -36,6 +36,8 @@ Use the same `register_page` helper for new pages and update [the route coverage
 
 ## Edit a page
 
+The [roadmap](pages/roadmap.html) separates released tools, development work and installed platform tests. Keep its mobile section in sync with the [homepage](pages/home.html) and the [reader evidence](https://github.com/VampiricHQ/web/blob/main/framework/probes/connected/MOBILE.md). The [blog index](pages/blog.html) links to the [0.0.18 development post](pages/web-0-0-18.html). Its examples are in the [delivery guide](pages/delivery.html). Add new posts to the index, register their URLs in the site pages and update the route coverage test.
+
 The [Vamp CLI page](pages/cli-home.html) serves the [installer](install.sh) at `/cli/install.sh`. It reads the latest GitHub release’s `SHA256SUMS` and downloads the matching Linux x64 archive. Test with a temporary `HOME`. The [deployment workflow](../.github/workflows/deploy.yml) pins its own version and checksum.
 
 The [homepage](pages/home.html) compares the two modes. Keep the commands in sync with the [starter comparison](pages/modes.html), [server and API tutorial](pages/conventions.html), [static guide](pages/static.html) and [CLI reference](pages/cli.html). The [folder tour](pages/structure.html) and [Web walkthrough](pages/web.html) use the same SQLite Notebook scaffold as the server tutorial. Check the examples in disposable projects. Run the visibility test before and after changing the reader rule, then run `vamp ci` in Notebook.

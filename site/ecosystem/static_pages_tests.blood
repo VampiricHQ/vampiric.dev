@@ -22,6 +22,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         let plan = vamp_web.static_pages(pages.routes)?
         let expected: Vec<str> = [
             "/", "/404.html", "/about/", "/brand/", "/cli/", "/demo/", "/doctrine/", "/examples/",
+            "/blog/", "/blog/web-0-0-18/", "/docs/delivery/",
             "/hemocortex/", "/icons/", "/roadmap/", "/team/", "/why-blood/", "/ecosystem/",
             "/docs/", "/docs/modes/", "/docs/structure/", "/docs/static/", "/docs/conventions/",
             "/docs/web/", "/docs/cli/", "/docs/journal/", "/docs/contributing/",
@@ -70,6 +71,25 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert std.sys.Fs.read_text(dir.join("docs/journal/index.html")?)?.contains("/demo/")
         let home = std.sys.Fs.read_text(dir.join("index.html")?)?
         assert home.contains("/assets/wordmark-on-dark-animated.svg")
+        let roadmap = std.sys.Fs.read_text(dir.join("roadmap/index.html")?)?
+        let blog = std.sys.Fs.read_text(dir.join("blog/index.html")?)?
+        let post = std.sys.Fs.read_text(dir.join("blog/web-0-0-18/index.html")?)?
+        let delivery = std.sys.Fs.read_text(dir.join("docs/delivery/index.html")?)?
+        assert home.contains("href=\"/blog/\"") && home.contains("href=\"/roadmap/#mobile\"")
+        for page in [home.clone(), blog, roadmap.clone()] {
+            assert page.contains("href=\"/blog/web-0-0-18/\"")
+        }
+        assert roadmap.contains("id=\"mobile\"") && roadmap.contains("Coming soon · iOS and Android")
+        assert roadmap.contains("Neither has a verified installed launch")
+        assert roadmap.contains("href=\"/blog/web-0-0-18/#benchmarks\"") && post.contains("id=\"benchmarks\"")
+        assert post.contains("href=\"/docs/delivery/\"") && post.contains("href=\"/roadmap/#mobile\"")
+        assert delivery.contains("href=\"/docs/delivery/\" aria-current=\"page\"")
+        assert delivery.contains("0.0.18 in development") && delivery.contains("downloadable 0.0.17")
+        assert delivery.contains("id=\"islands\"") && delivery.contains("--static --islands --local")
+        assert delivery.contains("field_notes.mixed.main") && delivery.contains("// vamp:mixed v1 live")
+        assert delivery.contains("id=\"hemocortex\"") && delivery.contains("test/publication_tests.blood")
+        assert post.contains("href=\"/docs/delivery/#hemocortex\"") && post.contains("href=\"/doctrine/#agents\"")
+        assert std.sys.Fs.read_text(dir.join("benchmarks/index.html")?)?.contains("href=\"/blog/web-0-0-18/#benchmarks\"")
         let brand = std.sys.Fs.read_text(dir.join("brand/index.html")?)?
         for mark in ["vampiric-web", "vampiric-tech", "vampiric-cloud", "hemocortex", "vampiric-cli",
                      "original-vampiric", "original-hemocortex", "original-hemocortex-tidepool", "original-hemocortex-skim",

@@ -1,9 +1,23 @@
 <div class="wrap reading roadmap">
   <div class="eyebrow">@glyph(night-keep) Project status</div>
   <h1>The Vampiric Web <em>roadmap</em></h1>
-  <p class="lede">Can you build a real app in Blood, hand it to someone else and still make changes confidently? The first phase tested that question with a working blog.</p>
-  <p>The <a href="@repo/blob/main/ROADMAP.md#verified-work">first 94 engineering tasks</a> passed their checks on Linux x86-64 with Blood 0.0.24. That covers the development tools and example apps. Production hosting and support for other platforms remain open.</p>
-  <h2>What you can run today</h2>
+  <p class="lede">Today you can publish a site or run a native Blood server. We’re working on a reader that follows the same story from a browser to an iPhone or Android phone.</p>
+  <p>As of <time datetime="2026-12-31">31 December 2026</time>, <a href="@repo/blob/main/ROADMAP.md">111 of 112 engineering tasks</a> have passed their stated checks. Those checks include experiments on Linux. The last open task is to run the readers on both mobile platforms.</p>
+  <h2 id="mobile">Coming soon · iOS and Android</h2>
+  <p>Imagine opening a story on your phone, switching apps and returning after the editor has taken the story down. The old story should disappear, even if a slow request finishes just as you come back.</p>
+  <dl>
+    <dt>Tested on Linux</dt>
+    <dd>Two experimental Blood UI readers and Chromium read from one local service. They followed an edit and a withdrawal, retried after a dropped connection and cleared the screen on sign-out. The same change to a display rule reached all three.</dd>
+    <dt>Next on iOS</dt>
+    <dd>Launch the reader in the iOS Simulator on a Mac with Xcode. Leave the app during a read and check that coming back starts one fresh request.</dd>
+    <dt>Next on Android</dt>
+    <dd>Install a development APK on an emulator or device. Recreate the screen while a story is open, reconnect and check that Back closes the story before leaving the list.</dd>
+  </dl>
+  <p>Both targets are experimental. Neither has a verified installed launch or a release date. Follow the <a href="@repo/blob/main/framework/probes/connected/MOBILE.md">reader trials</a> and the <a href="@repo/blob/main/framework/probes/connected/clients/ABI.md">platform callbacks</a>.</p>
+  <h2 id="development">In development · Web 0.0.18</h2>
+  <p>A single build can pair static pages with a native server. Keep the archive as a file, check access on each private preview and choose which public stories need a live read. Add an optional WebAssembly control only where it helps.</p>
+  <p><a href="/blog/web-0-0-18/">What happens when you unpublish a story?</a> · <a href="/docs/delivery/">Try the examples</a></p>
+  <h2 id="today">What you can run today</h2>
   <ol class="milestones">
     <li><h3>Generate a static site</h3><p>Build HTML from Blood views and upload <code>dist/</code> to a static host. This site uses that workflow for its guides, benchmark reports and extension directory.</p><a href="/docs/static/">Build a two-page site @icon(arrow)</a></li>
     <li><h3>Build a local app</h3><p><a href="/cli/">Vamp CLI</a> creates a Web project, generates forms and sets up a database. On Linux x86-64, <a href="/docs/conventions/#update"><code>vamp update</code></a> upgrades the CLI and your generated app.</p><a href="/docs/conventions/">Create your first app @icon(arrow)</a></li>
@@ -15,18 +29,11 @@
   <h2>What still needs evidence</h2>
   <dl>
     <dt>Does the workflow help coding agents?</dt><dd>We have tasks and a scoring system. A fair comparison still needs the same models, budgets and tests run against each implementation. <a href="/benchmarks/#ai">How scoring works</a></dd>
-    <dt>How fast is a complete app?</dt><dd>The headline numbers cover small, fixed responses. A blog also reads data, checks permissions and renders a page. The server benchmark can’t predict that entire experience.</dd>
+    <dt>How fast is a complete app?</dt><dd>The <a href="/blog/web-0-0-18/#benchmarks">Blood Web comparison</a> covers a full static export and a SQLite article read. A signed-in editor, concurrent writes and a network between client and server would change the workload.</dd>
     <dt>When can I use it in production?</dt><dd>There’s no announced date. Blood is in pre-alpha and the framework is a local experiment. Review the <a href="@repo/blob/main/roadmap/PROGRESS.md">verified limits</a> before choosing it for a project.</dd>
   </dl>
-  <h2>One story, three screens</h2>
-  <p>Publish a story on a laptop. Watch it appear on a phone, turn off the network, then reconnect after an edit. Four <a href="@repo/blob/main/roadmap/12-connected-apps.md">long-term experiments</a> will test how far a single Blood project can take that workflow.</p>
-  <dl>
-    <dt>Live subscriptions</dt><dd>Inspired by <a href="https://guide.meteor.com/data-loading.html">Meteor</a>, a server would publish a named collection. Each reader would receive only the records and fields they can see, including removals when access changes.</dd>
-    <dt>WebAssembly in the browser</dt><dd>The full-stack design uses Blood compiled to WebAssembly by default. We want subscriptions to recover missed updates while ordinary HTML and forms still work without the module. Other clients can use API mode.</dd>
-    <dt>SQLite while offline</dt><dd>Can a small local copy of public data stay useful offline and catch up safely? The experiment needs to handle two people editing the same story, interrupted writes and sign-out.</dd>
-    <dt>iOS and Android from one repository</dt><dd>Share Blood types and display rules with the web app. Each mobile target still needs an installed launch, a live update and a reconnect test on its own platform.</dd>
-  </dl>
-  <p>These experiments have no release date. Desktop clients and builds for other processors remain <a href="@repo/blob/main/IDEAS.md">ideas under consideration</a>.</p>
+  <h2>What about offline reading?</h2>
+  <p>The <a href="@repo/blob/main/framework/probes/connected/README.md">connected reader</a> asks the server what changed since its last update. A separate <a href="@repo/blob/main/framework/probes/replica/README.md">SQLite experiment</a> keeps a small copy of public records and checks for conflicts after reconnecting. A disconnected device cannot learn about a withdrawal immediately. The mobile trial keeps its data in memory.</p>
   <h2>Help decide what comes next</h2>
   <p>Try building a feature you need. Share the command you ran, what happened and what you expected. That gives us a practical test for the next change.</p>
   <div class="actions"><a class="button primary" href="/docs/contributing/">How to contribute</a><a class="button" href="@repo/blob/main/ROADMAP.md">Engineering checklist @icon(external)</a></div>
