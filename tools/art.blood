@@ -142,7 +142,7 @@ fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, 
     }
     let identity = comparison(224, "Web", "vampiric-web", "The framework uses open wings,", "the North Star and a pink drop.")?
     identity.push(comparison(576, "Tech", "vampiric-tech", "The team’s round badge carries", "20 on the left and 26 on the right.")?)
-    identity.push(comparison(928, "Cloud", "vampiric-cloud", "The site builder pairs a cyan", "cloud with wings and a pink drop.")?)
+    identity.push(comparison(928, "Cloud", "vampiric-cloud", "The site builder’s lilac cloud", "has a wing-shaped cutout.")?)
     identity.push("""
         <path d="M48 502H1104" stroke="#44475A"/>
         <text x="48" y="538">Web minimums   /   150 px wordmark · 48 px avatar · 32 px mark · 16 px favicon</text>

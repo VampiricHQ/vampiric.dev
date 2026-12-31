@@ -1,6 +1,6 @@
-# Vampiric Icons 1.5.0
+# Vampiric Icons 1.5.1
 
-The 15,286-icon release adds the Vampiric Cloud mark and app tile as `vampiric-cloud` and `vampiric-cloud-icon`. Both come in still and animated SVGs with reduced-motion support. The Web and Tech marks remain available alongside the first Web design, `original-vampiric` and `original-vampiric-icon`.
+This patch updates `vampiric-cloud` and `vampiric-cloud-icon` to the Cutout design. Both the still and animated SVGs show a wing-shaped opening in a lilac cloud. Motion respects reduced-motion preferences. All 15,286 identifiers remain available, including `original-vampiric` and `original-vampiric-icon` for the first Web design.
 
 Keep the bundled [notices](NOTICES.txt) with any redistributed set. The source drawings and family licenses are in the parent directory.
 
@@ -8,7 +8,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `5622412f6ad9deded3050aaf3de14ecb4e81fe29e1a2fb6d45ca23ea57df7049` |
+| `vampiric.zip` | `16c4899eb0a482d729d065da57b24f14a2f36c6a88fb1654bef16e4bd212b7aa` |
+| `vampiric-icons-1.5.1.tgz` | `44a05bdf8700dc2eb62465e56c9a242aa4c0305ce2e7cd07aa5f5aef4590caa3` |
 | `vampiric-icons-1.5.0.tgz` | `83950fdcb27fa62de8db1866b0968ed2fa0db2589950e1f5700eff19805e494c` |
 | `vampiric-icons-1.4.0.tgz` | `12625929fb90a8b837abe3b5d620f024364f0cd6aeab8e6bf29856ced1eea222` |
 | `vampiric-icons-1.3.0.tgz` | `af174f2094b4a0922a8a92a817decc6e9cf34c52d5a2eb7c5654b271baddb47e` |
