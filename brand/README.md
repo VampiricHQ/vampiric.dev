@@ -75,7 +75,7 @@ The 196 originals include 44 Signature icons, 80 [Nocturne drawings](library/noc
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
-The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. The star glints in the motion versions.
+The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. In the four-second loop, the terminal lights up and types `>_`. The vampire winks and leaps for a bite. A pink drop falls as the star spins. The mark stays still when the viewer prefers reduced motion.
 
 The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark with the team’s name and 20 and 26 on either side. Choose `vampiric-tech` for the badge or `vampiric-tech-icon` for the app tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
 

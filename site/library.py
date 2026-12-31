@@ -13,7 +13,7 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.5.3'
+VERSION = '1.5.4'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
 MARKS = {
     'vampiric-web': 'brand logo framework blood north star drop wings transparent mark',
@@ -22,8 +22,8 @@ MARKS = {
     'vampiric-tech-icon': 'brand logo voxel north star blood drop wings badge 2026 app icon night tile',
     'vampiric-cloud': 'brand logo site builder cms cutout lilac cloud north star drop wings transparent mark',
     'vampiric-cloud-icon': 'brand logo site builder cms cutout lilac cloud north star drop wings app icon night tile',
-    'vampiric-cli': 'vamp cli terminal command line toolkit fangs agent north star transparent mark',
-    'vampiric-cli-icon': 'vamp cli terminal command line prompt toolkit app icon night tile',
+    'vampiric-cli': 'brand logo vamp cli terminal command line toolkit fangs agent north star vampire wink chomp bite drip leap prompt transparent mark',
+    'vampiric-cli-icon': 'brand logo vamp cli terminal command line toolkit fangs agent north star vampire wink chomp bite drip leap prompt app icon night tile',
     'hemocortex': 'brand logo tidepool blood drop lilac north star layers database relational sql storage transparent mark',
     'hemocortex-icon': 'brand logo tidepool blood drop lilac north star layers database relational sql storage app icon night tile',
     'original-vampiric': 'brand logo original vampiric web legacy archive fangs wings transparent mark',

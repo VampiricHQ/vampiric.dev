@@ -1,4 +1,8 @@
-# Vampiric Icons 1.5.3
+# Vampiric Icons 1.5.4
+
+The [Vamp CLI mark](https://vampiric.dev/icons/?icon=vampiric-cli) and its [app tile](https://vampiric.dev/icons/?icon=vampiric-cli-icon) have a new four-second loop. The terminal lights up and types `>_`. The vampire winks and leaps for a bite. A pink drop falls as the North Star spins. Select **Animate icon** in the picker or add `vi-motion` to use it on your site. Reduced motion keeps the familiar still artwork.
+
+## 1.5.3
 
 Search the [Signature archive](https://vampiric.dev/icons/?q=original-&family=Signature) for earlier logos. The existing `original-vampiric` now appears alongside `original-hemocortex`, `original-vampiric-cloud`, `original-vampiric-cloud-sky` and `original-vampiric-tech`. Append `-icon` to choose a Night tile. The picker, ZIP and package contain 15,294 names, including 44 Signature designs.
 
@@ -14,7 +18,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `6763700780c1b38764717d12f7e509019ed11c1a1a26b76012a5de25d8e3f980` |
+| `vampiric.zip` | `ecdce3c69d923242de55471e55b0f0d46b44a82bcd2d015c6e90657284f69454` |
+| `vampiric-icons-1.5.4.tgz` | `8d3d07373520d0e6712950c509be71745ffdfeaa41c56fcd28486efbdf798c28` |
 | `vampiric-icons-1.5.3.tgz` | `6c77efddd593361b892f056abfa3535f95491d388b4e2c8a33b583b9b50dc328` |
 | `vampiric-icons-1.5.2.tgz` | `3308df7f1954649ba9199def3c36935665fe4a07acb5fcdd7f3160416e199dd8` |
 | `vampiric-icons-1.5.1.tgz` | `44a05bdf8700dc2eb62465e56c9a242aa4c0305ce2e7cd07aa5f5aef4590caa3` |
