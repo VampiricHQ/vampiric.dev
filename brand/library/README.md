@@ -26,6 +26,10 @@ Tidepool mark, a three-layer drop with a cyan North Star.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
 
+Add `vi-motion` to `vi-vampiric-cloud` or `vi-vampiric-cloud-icon` to see
+the bat beat its wings three times and glide. The opening stays transparent
+as the cloud rises. Reduced motion shows the resting silhouette.
+
 Search for `original-` in the picker to find earlier artwork. Use
 `vi-original-vampiric` for the first Web mark, `vi-original-hemocortex` for
 the database inside a pink drop, `vi-original-vampiric-cloud` for the

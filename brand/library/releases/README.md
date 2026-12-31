@@ -1,4 +1,8 @@
-# Vampiric Icons 1.5.4
+# Vampiric Icons 1.5.5
+
+The [Vampiric Cloud mark](https://vampiric.dev/icons/?icon=vampiric-cloud) and [app tile](https://vampiric.dev/icons/?icon=vampiric-cloud-icon) now animate the bat cutout. In a four-second loop, the bat beats its wings three times and glides as the cloud rises. Select **Animate icon** in the picker or add `vi-motion` to use it on your site. The still files and reduced-motion appearance are unchanged.
+
+## 1.5.4
 
 The [Vamp CLI mark](https://vampiric.dev/icons/?icon=vampiric-cli) and its [app tile](https://vampiric.dev/icons/?icon=vampiric-cli-icon) have a new four-second loop. The terminal lights up and types `>_`. The vampire winks and leaps for a bite. A pink drop falls as the North Star spins. Select **Animate icon** in the picker or add `vi-motion` to use it on your site. Reduced motion keeps the familiar still artwork.
 
@@ -18,7 +22,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `ecdce3c69d923242de55471e55b0f0d46b44a82bcd2d015c6e90657284f69454` |
+| `vampiric.zip` | `761ced63f3061838c7ce4541d568236c8b8e670f24b91a7c8d89d137cffa940e` |
+| `vampiric-icons-1.5.5.tgz` | `22a1affdd1b3be30384ea9b508dc154c05b091a577d42791ad2ad0621b6124e1` |
 | `vampiric-icons-1.5.4.tgz` | `8d3d07373520d0e6712950c509be71745ffdfeaa41c56fcd28486efbdf798c28` |
 | `vampiric-icons-1.5.3.tgz` | `6c77efddd593361b892f056abfa3535f95491d388b4e2c8a33b583b9b50dc328` |
 | `vampiric-icons-1.5.2.tgz` | `3308df7f1954649ba9199def3c36935665fe4a07acb5fcdd7f3160416e199dd8` |

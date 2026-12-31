@@ -79,6 +79,10 @@ def check_icons():
                 data = kit.read(file)
                 assert ElementTree.fromstring(data).get('viewBox') == '0 0 24 24', file
                 assert (b'prefers-reduced-motion' in data) == (file == motion), file
+                if file == still:
+                    assert b'<animate' not in data, file
+                elif name in {'vampiric-cloud', 'vampiric-cloud-icon'}:
+                    assert b'<animate attributeName="d"' in data and b'vi-svg-vc-rest' in data, file
     print(f'Checked {len(rows):,} icons, static and animated SVGs, CSS, ZIP and npm package')
 
 

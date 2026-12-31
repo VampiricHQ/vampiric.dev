@@ -79,7 +79,7 @@ The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and 
 
 The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark with the team’s name and 20 and 26 on either side. Choose `vampiric-tech` for the badge or `vampiric-tech-icon` for the app tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
 
-The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. Leave the wing-shaped opening transparent so the background shows through. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
+The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. In the four-second loop, the bat beats its wings three times and glides as the cloud rises. The opening stays transparent throughout. Reduced motion shows the resting silhouette. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
 
 The [Hemocortex Tidepool mark](library/marks/hemocortex.svg) forms a drop from three curved database layers. Keep the cyan North Star in the lilac crown, the violet middle and the pink base. Leave the gaps between layers transparent. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 
