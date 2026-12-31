@@ -287,6 +287,28 @@
     "allow_ffi": false
   },
   {
+    "name": "image",
+    "title": "Vampiric Image",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.7",
+    "guide": {
+      "commit": "d4f9ddd77864c381df46f708aa6ccca90f7026ad",
+      "sha256": "af832c72e1b3ad49ba36b146dcd0970c5caa8252349f5e40b03bf60d096796bb"
+    },
+    "summary": "Serve responsive images on static sites and attach private uploads to records in server apps.",
+    "use_case": "Give a post a cover that loads quickly on a phone and stays sharp on a large screen.",
+    "steps": [
+      "Use Vamp CLI and Web 0.0.11 with ImageMagick 7 on the build machine.",
+      "Put a public photo in app/images/ and run vamp assets build.",
+      "Pass its relative path and the active manifest to extension_image in your page."
+    ],
+    "check": "Inspect the rendered image for srcset and sizes. Try a narrow viewport with the browser cache disabled and check which file the browser requests. For a private upload, confirm that a signed-out request returns 404.",
+    "caps": ["Fs", "Process"],
+    "allow_ffi": false
+  },
+  {
     "name": "markdown",
     "title": "Markdown",
     "category": "Publishing",

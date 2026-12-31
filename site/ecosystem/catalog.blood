@@ -2,6 +2,10 @@ namespace ecosystem
 
 @derive(std.Json)
 @std.Json(deny_unknown_fields)
+priv struct GuideSource { commit: str, sha256: str }
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
 priv struct Extension {
     name: str
     title: str
@@ -9,6 +13,7 @@ priv struct Extension {
     owner: str
     cli: bool = false
     version: str
+    guide: Option<GuideSource> = .None
     summary: str
     use_case: str
     steps: Vec<str>
@@ -50,11 +55,25 @@ priv fn valid_tag(version: str) -> bool {
     true
 }
 
+priv fn hex_pin(value: str, length: u64) -> bool {
+    if value.len() != length { return false }
+    for i in 0..length {
+        let c = value.byte(i)
+        if !std.text.is_ascii_digit(c) && (c < 'a' || c > 'f') { return false }
+    }
+    true
+}
+
 priv fn issue(item: Extension) -> str {
     if !valid_name(item.name) { return "Use a short name like events or public_events." }
     if !valid_owner(item.owner) { return "Use a GitHub owner name." }
     if item.cli && item.owner != "VampiricHQ" { return "Community packages install through Blood. Omit the cli field." }
     if !valid_tag(item.version) { return "Use a release tag like v0.0.1." }
+    if item.guide is .Some(pin) {
+        if !hex_pin(pin.commit, 40) || !hex_pin(pin.sha256, 64) {
+            return "Import GUIDE.md with a full commit and SHA-256 in lowercase hex."
+        }
+    }
     if !categories().contains(item.category) { return "Choose Access, Data, Integrations or Publishing." }
     if item.title.trim().is_empty() || item.summary.trim().is_empty() || item.use_case.trim().is_empty() ||
        item.check.trim().is_empty() || item.steps.len() != 3 { return "Supply a title, summary, use case, three steps and a check." }

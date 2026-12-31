@@ -1,0 +1,49 @@
+namespace ecosystem
+
+test "guide prose has one heading hierarchy and flat lists" {
+    let source = "## Getting started\r\n\r\nSee *small*\r\nand **large** `<photos>`.\r\n### Gallery\r\n- One\r\n- Two\r\n1. Add\r\n2. Save\r\n"
+    let result = guide_markdown(source)?
+    assert result.contains("<h2>Getting started</h2>")
+    assert result.contains("<p>See <em>small</em> and <strong>large</strong> <code>&lt;photos&gt;</code>.</p>")
+    assert result.contains("<h3>Gallery</h3>")
+    assert result.contains("<ul><li>One</li><li>Two</li></ul><ol><li>Add</li><li>Save</li></ol>")
+    assert guide_markdown("# Title\n\nAn unfinished [link and `marker")? == "<p># Title</p><p>An unfinished [link and `marker</p>"
+}
+
+test "extension links and examples cannot inject markup or make image requests" {
+    let demo = "<img src=x> ![Photo](https://static.example/x.jpg) [Docs](https://example.org/v1?x=1&y=2)"
+    let html = guide_markdown(demo)?
+    assert html.contains("&lt;img src=x&gt; Photo ")
+    assert !html.contains("static.example")
+    assert html.contains(r#"<a href="https://example.org/v1?x=1&amp;y=2">Docs</a>"#)
+    for url in ["javascript:alert", "https://name:pass@example.org", "https://user@example.org", "//cdn.example",
+                "/internal", "../README.md", "https://", "https://bad host", "https://example.org/\"onclick=x"] {
+        let page = guide_markdown("[<label>]($url)")?
+        assert page == "<p>&lt;label&gt;</p>"
+    }
+}
+
+test "guide code uses the site's copy and highlighting helpers with trusted fence labels" {
+    let code = "let x = \"</code><script>bad</script>\"\n    return x"
+    let content = guide_markdown("```blood\n$code\n```\n\n```sh\nvamp add image\n```\n```x\"onclick=run\n<&>\n```")?
+    assert content.count("aria-label=\"Copy code\"") == 3
+    assert content.contains("data-lang=\"shell\">vamp add image")
+    assert content.contains("data-lang=\"text\">&lt;&amp;&gt;")
+    assert !content.contains("onclick") && !content.contains("<script>")
+    let page = highlight_blood(content)?
+    assert page.contains(blood_highlight.render(code)) && !page.contains("<script>")
+}
+
+test "guide input is bounded and an unterminated fence fails the entire page" {
+    for bad in ["", " \t\n", "## Heading\n```blood\nunfinished", "under\0cover", std.text.repeat("x", 65_537)] {
+        assert (try guide_markdown(bad)) is .Err
+    }
+    assert guide_markdown(std.text.repeat("x", 65_536))?.len() == 65_543
+}
+
+test "malformed markers stay literal and non-ASCII labels survive escaping" {
+    let prefix = std.text.repeat("[", 4096)
+    assert guide_markdown("${prefix}[Café & 茶](https://example.org/guide)")? ==
+        "<p>$prefix<a href=\"https://example.org/guide\">Café &amp; 茶</a></p>"
+    assert guide_markdown("`[Example](https://example.org)`")? == "<p><code>[Example](https://example.org)</code></p>"
+}

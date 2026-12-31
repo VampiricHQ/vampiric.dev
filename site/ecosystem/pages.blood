@@ -63,6 +63,7 @@ priv fn contribute() -> str {
     html.push("<a class=\"text-link\" href=\"$SKILL\">Open the agent skill $ARROW</a></div>")
     html.push("<ol><li><strong>Publish a tagged Blood package.</strong> Include a license, an install command, a working example, tests and a reason for each capability.</li>")
     html.push("<li><strong>Add one entry to <a href=\"$SOURCE/edit/main/site/ecosystem/catalog.json\">catalog.json</a>.</strong> Copy an entry, remove its <code>cli</code> field and describe a use case, three steps and one way to verify the result.</li>")
+    html.push("<li><strong>Share a usage guide.</strong> Optionally add <code>GUIDE.md</code> to your repository and <a href=\"/docs/contributing/#extension-guides\">import it from a specific commit</a>. See <a href=\"/ecosystem/image/#guide\">Vampiric Image</a> for an example.</li>")
     html.push("<li><strong>Open a pull request.</strong> Include the tagged source and test results. Reviewers check for overlap, inspect permissions and try the release in a fresh app.</li></ol>")
     html.push("<a class=\"text-link\" href=\"$SOURCE/blob/main/site/ecosystem/README.md\">Read the review checklist $ARROW</a></section>")
     html
@@ -103,13 +104,17 @@ priv fn directory(items: Vec<Extension>) -> str {
     html
 }
 
-priv fn guide(item: Extension, items: Vec<Extension>) -> str {
+priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str {
     let repo = "https://github.com/${item.owner}/vamp_${item.name}/tree/${item.version}"
     let html = "<div class=\"wrap docs eco-guide\"><aside><a class=\"text-link\" href=\"/ecosystem/\">← All extensions</a>"
     html.push(links(items, item.name))
     html.push("</aside><article><div class=\"eyebrow\">${item.category} · ${item.version}</div><h1>${escape(item.title)}</h1>")
     html.push("<p class=\"lede\">${escape(item.summary)}</p><a class=\"text-link\" href=\"$repo\">${item.owner}/vamp_${item.name} $ARROW</a>")
-    html.push("<h2>Install</h2><p>Run from a generated app with Blood 0.0.24.")
+    if item.guide is .Some(pin) {
+        let source = "https://github.com/${item.owner}/vamp_${item.name}/blob/${pin.commit}/GUIDE.md"
+        html.push("<nav class=\"guide-index\" aria-label=\"On this page\"><a href=\"#install\">Install</a><a href=\"#guide\">Usage guide</a><a href=\"#verify\">Verify the result</a><a href=\"$source\">Guide source ↗</a></nav>")
+    }
+    html.push("<h2 id=\"install\">Install</h2><p>Run from a generated app with Blood 0.0.24.")
     if item.caps.is_empty() { html.push(" This package requests no Blood host capabilities.") }
     else { html.push(" Requested capabilities include <code>${std.text.join(item.caps, ", ")}</code>.") }
     if item.allow_ffi {
@@ -130,11 +135,17 @@ Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },"#, "blood
     } else {
         html.push(terminal("Blood CLI", install(item)))
     }
-    html.push("<h2>In your app</h2><p class=\"lede\">${escape(item.use_case)}</p><ol>")
+    if !documentation.is_empty() { html.push("<details><summary>Quick start</summary>") }
+    else { html.push("<h2>In your app</h2>") }
+    html.push("<p class=\"lede\">${escape(item.use_case)}</p><ol>")
     for step in item.steps { html.push("<li>${escape(step)}</li>") }
     html.push("</ol>")
+    if !documentation.is_empty() { html.push("</details>") }
     if item.name == "llm" && item.cli { html.push(draft_example(repo, item)) }
-    html.push("<h2>Verify the result</h2><p>${escape(item.check)}</p>")
+    if !documentation.is_empty() {
+        html.push("<section class=\"package-guide\" id=\"guide\" aria-labelledby=\"guide-title\"><h2 id=\"guide-title\">Usage guide</h2>$documentation</section>")
+    }
+    html.push("<h2 id=\"verify\">Verify the result</h2><p>${escape(item.check)}</p>")
     html.push(terminal("Check your app", "vamp check\nvamp test"))
     html.push("<p>Review and commit <code>package.blood</code> and <code>package.lock</code> together.</p>")
     html.push("<a class=\"next\" href=\"/ecosystem/\">Browse all extensions $ARROW</a></article></div>")

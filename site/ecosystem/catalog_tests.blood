@@ -17,7 +17,7 @@ test "one catalog entry produces a directory link and a matching package guide" 
         assert !list.contains("/ecosystem/postgres/")
         for item in items {
             assert list.contains("href=\"/ecosystem/${item.name}/\"")
-            let page = guide(item, items)
+            let page = guide(item, items, read_guide(item)?)
             assert page.contains("vamp add ${item.name} --dry-run --json") == item.cli
             assert page.contains(install(item))
             assert page.contains("https://github.com/${item.owner}/vamp_${item.name}/tree/${item.version}")
@@ -34,7 +34,7 @@ test "the Hemocortex package guide grants both dependencies before installation"
         let adapter = for item in items {
             if item.name == "hemocortex" { break item.clone() }
         } else { fail std.sys.io(.Invalid, "missing Hemocortex guide") }
-        let page = guide(adapter, items)
+        let page = guide(adapter, items, read_guide(adapter)?)
         let command = "blood pkg add github:VampiricHQ/vamp_hemocortex@v0.0.1 --caps Clock,Fs,Net"
         assert page.count(command) == 1
         let before = page.split(command)[0]
@@ -98,7 +98,7 @@ test "a community listing uses only the tagged package command and escapes all p
     item.allow_ffi = true
     item.caps = ["Clock", "Fs"]
     assert validate([item.clone()]).is_empty()
-    let page = guide(item, [item.clone()])
+    let page = guide(item, [item.clone()], "")
     assert !page.contains("vamp add events") && !page.contains("vamp docs events")
     assert page.contains("blood pkg add github:north-team/vamp_events@v1.2.3 --caps Clock,Fs --allow-ffi")
     assert page.contains("Events &amp; &lt;friends&gt;")
@@ -113,7 +113,7 @@ test "the CLI recipe needs explicit review and cannot be enabled by a third-part
     item.owner = "VampiricHQ"
     item.cli = false
     assert validate([item.clone()]).is_empty()
-    assert !guide(item, [item.clone()]).contains("vamp add events")
+    assert !guide(item, [item.clone()], "").contains("vamp add events")
     let text = std.json.encode(item).replace("\"cli\":false,", "")
     let row = decode_catalog("[$text]")?
     assert !row[0].cli
@@ -163,7 +163,16 @@ test "standalone layout publishes the directory and guides without a homepage or
     provide { std.sys.SystemFs } {
         let layout = std.sys.Fs.read_text("layout.html")?
         let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let snapshots: Vec<(str, str)> = []
+        for item in items {
+            if item.guide is .Some(_) {
+                let path = "guides/${item.name}.md"
+                snapshots.push((path.clone(), std.sys.Fs.read_text(path)?))
+            }
+        }
         provide { std.sys.MemFs } {
+            std.sys.Fs.make_dir_all("guides")?
+            for entry in snapshots { std.sys.write_text(entry.0, entry.1)? }
             std.sys.write_text("layout.html", layout)?
             assert build("/clean", items)?
             let index = std.sys.Fs.read_text("/clean/ecosystem/index.html")?
@@ -182,12 +191,61 @@ test "the LLM guide shows the hosted service and a provider switch only for the 
     item.name = "llm"
     item.owner = "VampiricHQ"
     item.cli = true
-    let page = guide(item, [item.clone()])
+    let page = guide(item, [item.clone()], "")
     assert page.contains("Draft a support reply")
     assert page.contains("extension_hosted_chat([") && page.contains("reply.content")
     assert page.contains(r#"<code data-lang="blood">priv fn draft_reply(ticket: str) -&gt; str"#)
     assert page.contains(".OpenAI") && page.contains(".Anthropic") && page.contains("vamp_llm.chat_using")
     assert page.contains("vamp_llm/blob/v1.2.3/adapter_tests.blood")
     item.cli = false
-    assert !guide(item, [item.clone()]).contains("extension_hosted_chat")
+    assert !guide(item, [item.clone()], "").contains("extension_hosted_chat")
+}
+
+test "guide provenance requires a full commit and SHA-256, never a URL or mutable branch" {
+    let item = sample()
+    let commit = std.text.repeat("b", 40)
+    let digest = std.text.repeat("0", 64)
+    item.guide = .Some(.{ commit: commit.clone(), sha256: digest.clone() })
+    assert validate([item.clone()]).is_empty()
+    for bad in ["main", "v0.1.0", "abcd", "../image.md", "https://host.example/GUIDE.md", std.text.repeat("g", 40)] {
+        item.guide = .Some(.{ commit: bad.clone(), sha256: digest.clone() })
+        assert !validate([item.clone()]).is_empty()
+    }
+    for bad in ["", commit.clone(), std.text.repeat("g", 64)] {
+        item.guide = .Some(.{ commit: commit.clone(), sha256: bad.clone() })
+        assert !validate([item.clone()]).is_empty()
+    }
+    let invalid = std.json.encode(item).replace("\"sha256\"", "\"source\"")
+    assert (try decode_catalog("[$invalid]")) is .Err(_)
+}
+
+test "only a verified, valid guide gets into the directory preview" {
+    provide { std.sys.MemFs } {
+        let item = sample()
+        assert read_guide(item)? == ""
+        let source = "## A guide\n\nTry `day` and <script>example</script>.\n\n```blood\nlet day = 2\n```"
+        let commit = std.text.repeat("a", 40)
+        item.guide = .Some(.{ commit: commit.clone(), sha256: std.enc.hex_32(std.crypto.sha256(source)) })
+        std.sys.Fs.make_dir_all("guides")?
+        let layout = Layout { start: "", menu: "", end: "" }
+        let pages = SitePages {}
+        let refused: Option<()> = try add_extensions(mut pages, layout, [item.clone()])
+        assert refused is .None
+        std.sys.write_text("guides/events.md", "different")?
+        assert (try read_guide(item)) is .Err(_)
+        std.sys.write_text("guides/events.md", source)?
+        let checked = SitePages {}
+        add_extensions(mut checked, layout, [item.clone()])?
+        let markup = checked.documents[1]
+        assert markup.contains("https://github.com/north-team/vamp_events/blob/$commit/GUIDE.md")
+        assert markup.contains("vamp_events@v1.2.3") && !markup.contains("vamp add events")
+        assert markup.contains("<h2>A guide</h2>") && markup.contains("<code>day</code>")
+        assert markup.contains("&lt;script&gt;example&lt;/script&gt;") && !markup.contains("<script>")
+        assert markup.contains("class=\"language-blood\"") && markup.contains("bh-keyword")
+        for bad in ["```blood\nunfinished", std.text.repeat("x", 65_537)] {
+            item.guide = .Some(.{ commit: commit.clone(), sha256: std.enc.hex_32(std.crypto.sha256(bad)) })
+            std.sys.write_text("guides/events.md", bad)?
+            assert (try read_guide(item)) is .Err(_)
+        }
+    }
 }

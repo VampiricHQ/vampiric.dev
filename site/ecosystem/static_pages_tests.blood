@@ -139,7 +139,19 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert guide.contains("vamp db studio --mcp --database") && guide.contains("id=\"mcp\"")
         let database = std.sys.Fs.read_text(dir.join("hemocortex/index.html")?)?
         assert database.contains("id=\"studio\"") && database.contains("/assets/motion/hemocortex.svg")
-        assert std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?.contains("/ecosystem/hemocortex/")
+        let directory_page = std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?
+        assert directory_page.contains("/ecosystem/hemocortex/") && directory_page.contains("/ecosystem/image/")
+        assert directory_page.contains("/docs/contributing/#extension-guides")
+        let submit = std.sys.Fs.read_text(dir.join("docs/contributing/index.html")?)?
+        assert submit.contains("id=\"extension-guides\"") && submit.contains("tools/extension_guide.blood")
+        let image = std.sys.Fs.read_text(dir.join("ecosystem/image/index.html")?)?
+        assert image.contains("vamp add image") && image.contains("vamp_image@v0.0.7 --caps Fs,Process")
+        assert image.contains("id=\"guide\"") && image.contains("VampiricHQ/vamp_image/blob/") && image.contains("/GUIDE.md")
+        assert image.contains("<h2>Attach uploads to records</h2>") && image.contains("<h3>Show the saved cover</h3>")
+        assert image.contains("class=\"language-blood\"") && image.contains("extension_image") && image.contains("save_record_images")
+        assert !image.contains("```") && image.count("<h1>") == 1
+        let simple = std.sys.Fs.read_text(dir.join("ecosystem/archive/index.html")?)?
+        assert simple.contains("<h2>In your app</h2>") && !simple.contains("#guide\"")
         assert std.sys.Fs.exists(dir.join("benchmarks/databases/results.csv")?)?
     }
 }

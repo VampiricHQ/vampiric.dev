@@ -67,11 +67,28 @@ priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     }
 }
 
-priv fn add_extensions(mut pages: SitePages, layout: Layout, items: Vec<Extension>) fails { std.Malformed } {
+// Only the separate import command contacts GitHub. Both site builds consume
+// the same reviewed bytes, independently of the contributor's current branch.
+priv fn read_guide(item: Extension) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let .Some(pin) = item.guide else { return "" }
+    if !issue(item).is_empty() { fail std.sys.io(.Invalid, "Invalid guide entry") }
+    let file = "guides/${item.name}.md"
+    if std.sys.Fs.lstat("guides")?.kind != .Dir { fail std.sys.io(.Invalid, "Expected a guides directory") }
+    let bytes = std.sys.Fs.read_regular_bounded_nofollow(file, 65_536)?
+    if std.enc.hex_32(std.crypto.sha256(bytes.view_of())) != pin.sha256 {
+        fail std.sys.io(.Invalid, "$file does not match the catalog. Reimport GUIDE.md from ${pin.commit}.")
+    }
+    let source = bytes.to_str() ?? fail std.sys.io(.Invalid, "Expected UTF-8 in $file")
+    guide_markdown(source) ?? fail std.sys.io(.Invalid, "Check Markdown and code fences in $file")
+}
+
+priv fn add_extensions(mut pages: SitePages, layout: Layout, items: Vec<Extension>)
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))?
     register_page(mut pages, "/ecosystem/", move guidebook, "main.blood")
     for item in items {
-        register_page(mut pages, "/ecosystem/${item.name}/", page(layout, item.title, item.summary, guide(item, items))?, "main.blood")
+        let body = guide(item, items, read_guide(item)?)
+        register_page(mut pages, "/ecosystem/${item.name}/", page(layout, item.title, item.summary, body)?, "main.blood")
     }
 }
 

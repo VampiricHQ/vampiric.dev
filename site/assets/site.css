@@ -537,6 +537,10 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .eco-guide summary { cursor:pointer; color:var(--accent); font-size:15px }
 .eco-guide summary:hover { color:var(--pink) }
 .eco-guide summary:focus-visible { outline:3px solid var(--vw-cyan); outline-offset:5px }
+.eco-guide .guide-index a:last-child { margin-left:auto }
+.eco-guide .package-guide ul { padding-left:26px }
+.eco-guide .package-guide :is(li,p) a { overflow-wrap:anywhere }
+.eco-guide :is(#install,#guide,#verify) { scroll-margin-top:28px }
 .eco-guide .copy span,.eco .copy span { background:#242130 }
 @media (max-width:900px) {
   .eco-head { grid-template-columns:minmax(0,1fr); gap:26px }

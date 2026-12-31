@@ -1,0 +1,93 @@
+namespace extension_guide
+
+// Manual import only. Neither website entry point needs network or process access.
+priv const ROOT: str = "site/ecosystem"
+
+@derive(std.Json)
+priv struct Pin { commit: str, sha256: str }
+
+@derive(std.Json)
+priv struct Listing { name: str, owner: str, guide: Option<Pin> = .None }
+
+priv fn source_url(item: Listing, commit: str) -> str fails { std.sys.IoError } {
+    // The only variable parts are GitHub path segments. Never accept a URL,
+    // repository path, local filename or executable from the catalog.
+    for value in [item.name.clone(), item.owner.clone()] {
+        if value.is_empty() || value.len() > 48 { fail std.sys.io(.Invalid, "Invalid name or owner") }
+        for i in 0..value.len() {
+            let c = value.byte(i)
+            if !std.text.is_ascii_alnum(c) && c != '-' && c != '_' {
+                fail std.sys.io(.Invalid, "Invalid name or owner")
+            }
+        }
+    }
+    let hash = std.enc.hex_decode_vec(commit) ?? fail std.sys.io(.Invalid, "Expected a hexadecimal Git commit")
+    if hash.len() != 20 || std.enc.hex_str(hash) != commit {
+        fail std.sys.io(.Invalid, "Use a full 40-character lowercase Git commit")
+    }
+    "https://raw.githubusercontent.com/${item.owner}/vamp_${item.name}/$commit/GUIDE.md"
+}
+
+priv fn fetch(url: str) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("curl")
+    cmd.args = ["--disable", "--fail", "--silent", "--proto", "=https", "--max-time", "30",
+        "--max-filesize", "65536", "--write-out", "%{http_code}", url.clone()]
+    cmd.timeout_ns = 35_000_000_000
+    let result = std.sys.Process.run(cmd) ?? fail std.sys.io(.Invalid, "Could not fetch $url (requires curl, maximum 64 KiB)")
+    let body = result.stdout.strip_suffix("200") ?? fail std.sys.io(.Invalid, "Expected HTTP 200 from $url")
+    if body.len() > 65_536 || body.trim().is_empty() || body.contains("\0") {
+        fail std.sys.io(.Invalid, "Invalid or empty GUIDE.md")
+    }
+    body.clone()
+}
+
+priv fn sync(item: Listing, revision: str) needs { std.sys.Fs, std.sys.Process, std.sys.Stdio }
+    fails { std.sys.IoError } {
+    let check = revision == "--check"
+    let commit = if check {
+        let pin = item.guide ?? fail std.sys.io(.Invalid, "Catalog entry has no guide")
+        pin.commit.clone()
+    } else { revision.clone() }
+    let source = fetch(source_url(item, commit)?)?
+    let digest = std.enc.hex_32(std.crypto.sha256(source))
+    let file = "$ROOT/guides/${item.name}.md"
+    if !check { std.sys.Fs.make_dir_all("$ROOT/guides")? }
+    if std.sys.Fs.lstat("$ROOT/guides")?.kind != .Dir { fail std.sys.io(.Invalid, "Expected a guides directory") }
+    if check {
+        let pin = item.guide ?? fail std.sys.io(.Invalid, "Catalog entry has no guide")
+        let current = std.sys.Fs.read_regular_bounded_nofollow(file, 65_536)?
+        if pin.sha256 != digest || !std.bytes.eq(current.view_of(), source) {
+            fail std.sys.io(.Invalid, "Catalog or $file does not match $commit")
+        }
+        std.sys.Stdio.write_out("Verified $file against $commit\n")?
+    } else {
+        std.sys.Fs.write_atomic(file, source)?
+        let pin = std.json.encode(Pin { commit, sha256: digest })
+        std.sys.Stdio.write_out("Saved $file. Set this field on ${item.name} in catalog.json\n\"guide\": $pin\n")?
+    }
+}
+
+priv fn run() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let args = std.os.args()
+    if args.len() != 2 {
+        std.sys.Stdio.eprintln("Usage  blood run tools/extension_guide.blood -- NAME COMMIT|--check")
+        return 2
+    }
+    let catalog = std.sys.Fs.read_text("$ROOT/catalog.json")?
+    let items = std.json.decode<Vec<Listing>>(catalog) ?? fail std.sys.io(.Invalid, "Check catalog.json")
+    for item in items {
+        if item.name == args[0] {
+            sync(item, args[1])?
+            return 0
+        }
+    }
+    std.sys.Stdio.eprintln("Add the extension to site/ecosystem/catalog.json first.")
+    1
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    try { run()? } catch {
+        std.sys.IoError { path, .. } => { std.sys.Stdio.eprintln("Guide import failed — $path"); 1 },
+        std.Malformed { .. } => { std.sys.Stdio.eprintln("Expected UTF-8 in catalog.json"); 1 },
+    }
+}

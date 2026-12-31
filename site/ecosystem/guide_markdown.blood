@@ -1,0 +1,116 @@
+namespace ecosystem
+
+// Contributor text never supplies an element name, fence label or raw HTML.
+priv fn guide_link(label: str, target: str, image: bool) -> str {
+    let text = escape(label)
+    if image || !target.starts_with("https://") || target.starts_with("https:///") || target.len() > 2048 { return text }
+    for i in 0..target.len() {
+        let c = target.byte(i)
+        if c <= 32 || c == 127 || c == '\\' || c == '"' || c == '<' || c == '>' { return text }
+    }
+    let url = std.url.parse(target) ?? return text
+    if !url.username().is_empty() || !url.password().is_empty() { return text }
+    "<a href=\"${escape(url.href())}\">$text</a>"
+}
+
+// Inline spans are single-line and non-nesting. Stop at the next opener so a
+// run of unmatched brackets never rescans the remaining line for each bracket.
+priv fn guide_span(line: str, pos: u64) -> Option<(u64, str)> {
+    let c = line.byte(pos)
+    let n = line.len()
+    if c == '[' || c == '!' {
+        let start = if c == '!' { pos + 1 } else { pos }
+        if start >= n || line.byte(start) != '[' { return .None }
+        let mid = start + 1
+        while mid < n && line.byte(mid) != ']' && line.byte(mid) != '[' { mid += 1 }
+        if mid + 1 >= n || line.byte(mid) != ']' || line.byte(mid + 1) != '(' { return .None }
+        let end = mid + 2
+        while end < n && line.byte(end) != ')' && line.byte(end) != '[' { end += 1 }
+        if end >= n || line.byte(end) != ')' { return .None }
+        return .Some((end + 1, guide_link(line[start + 1..mid].clone(), line[mid + 2..end].clone(), c == '!')))
+    }
+    if c != '`' && c != '*' { return .None }
+    let strong = c == '*' && pos + 1 < n && line.byte(pos + 1) == '*'
+    let tag = if strong { "strong" } else if c == '`' { "code" } else { "em" }
+    let width = if strong { 2u64 } else { 1u64 }
+    let start = pos + width
+    let end = std.bytes.find(line, start, n, line[pos..start])
+    if end == n || end == start { return .None }
+    .Some((end + width, "<$tag>${escape(line[start..end].clone())}</$tag>"))
+}
+
+priv fn guide_inline(line: str) -> str {
+    let out = ""
+    let start = 0u64
+    let pos = 0u64
+    while pos < line.len() {
+        let .Some((next, html)) = guide_span(line, pos) else { pos += 1; continue }
+        out.push(escape(line[start..pos].clone()))
+        out.push(html)
+        pos = next
+        start = pos
+    }
+    out.push(escape(line[start..line.len()].clone()))
+    out
+}
+
+priv fn guide_example(info: str, code: str) -> str {
+    match info {
+        "blood" => example("Blood", code, "blood"),
+        "sh" | "shell" | "bash" => terminal("Shell", code),
+        "html" => example("HTML", code, "html"),
+        "css" => example("CSS", code, "css"),
+        "js" => example("JavaScript", code, "js"),
+        _ => example("Example", code, "text"),
+    }
+}
+
+priv fn guide_block(line: str) -> (str, u64) {
+    if line.is_empty() || line.starts_with("```") { return ("", 0) }
+    if line.starts_with("## ") { return ("h2", 3) }
+    if line.starts_with("### ") { return ("h3", 4) }
+    if line.starts_with("- ") || line.starts_with("* ") { return ("ul", 2) }
+    let i = 0u64
+    while i < line.len() && std.text.is_ascii_digit(line.byte(i)) { i += 1 }
+    if i > 0 && i + 1 < line.len() && line.byte(i) == '.' && line.byte(i + 1) == ' ' { return ("ol", i + 2) }
+    ("p", 0)
+}
+
+priv fn guide_markdown(source: str) -> str fails { std.Malformed } {
+    if source.len() > 65_536 || source.trim().is_empty() || source.contains("\0") { fail std.Malformed { at: 0 } }
+    let lines = source.lines()
+    let out = ""
+    let open = ""
+    let i = 0u64
+    while i < lines.len() {
+        let line = lines[i].trim()
+        i += 1
+        let (tag, skip) = guide_block(line)
+        if open != tag && !open.is_empty() { out.push("</$open>"); open = "" }
+        if line.is_empty() { continue }
+        if line.starts_with("```") {
+            let start = i
+            let code = ""
+            while i < lines.len() && lines[i].trim() != "```" {
+                if start != i { code.push("\n") }
+                code.push(lines[i])
+                i += 1
+            }
+            if i == lines.len() { fail std.Malformed { at: source.len() } }
+            out.push(guide_example(line[3..line.len()].trim(), code))
+            i += 1
+        } else {
+            let text = guide_inline(line[skip..line.len()].trim())
+            if tag == "h2" || tag == "h3" {
+                out.push("<$tag>$text</$tag>")
+            } else {
+                if open.is_empty() { out.push("<$tag>"); open = tag.clone() }
+                else if tag == "p" { out.push(" ") }
+                if tag == "p" { out.push(text) } else { out.push("<li>$text</li>") }
+            }
+        }
+        if out.len() > 1_048_576 { fail std.Malformed { at: source.len() } }
+    }
+    if !open.is_empty() { out.push("</$open>") }
+    out
+}
