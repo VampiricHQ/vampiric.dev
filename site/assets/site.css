@@ -562,11 +562,16 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .library { padding-block:54px; border-bottom:1px solid var(--line) }
 .library :is(h2,h3,p) { margin-block:18px; max-width:78ch }
 .library p { color:#d6d1e0 }
-.brand-marks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:40px; padding-block:48px; border-bottom:1px solid var(--line) }
-.brand-marks article { display:flex; gap:clamp(18px,2vw,32px); align-items:center; font-size:15px }
-.brand-marks img { width:clamp(72px,10vw,112px); height:auto }
+.brand-marks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:32px; padding-block:48px; border-bottom:1px solid var(--line) }
+.brand-marks article { display:flex; flex-direction:column; gap:20px; align-items:center; text-align:center; font-size:15px }
+.brand-marks img { flex:none; width:clamp(72px,10vw,112px); height:auto }
 .brand-marks h2 { font-size:24px }
-.brand-marks p { margin-block:8px 12px; color:#d6d1e0; max-width:38ch }
+.brand-marks p { margin:8px auto 12px; color:#d6d1e0; max-width:38ch }
+@media (max-width:840px) {
+  .brand-marks { grid-template-columns:1fr; justify-items:center }
+  .brand-marks article { flex-direction:row; text-align:left; width:min(100%,52ch) }
+  .brand-marks p { margin-inline:0 }
+}
 .swatches { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-block:26px }
 .swatches span { background:var(--vw-night); padding:12px 16px; border-radius:6px }
 .swatches span:nth-child(2) { color:var(--vw-lilac) }

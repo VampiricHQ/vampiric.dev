@@ -1,6 +1,6 @@
-# Vampiric Icons 1.4.0
+# Vampiric Icons 1.5.0
 
-The 15,284-icon release adds the Vampiric Web mark and app tile, updates the Vampiric Tech badge and tile, and keeps the first Web design as `original-vampiric` and `original-vampiric-icon`. All six have still and animated SVGs with reduced-motion support.
+The 15,286-icon release adds the Vampiric Cloud mark and app tile as `vampiric-cloud` and `vampiric-cloud-icon`. Both come in still and animated SVGs with reduced-motion support. The Web and Tech marks remain available alongside the first Web design, `original-vampiric` and `original-vampiric-icon`.
 
 Keep the bundled [notices](NOTICES.txt) with any redistributed set. The source drawings and family licenses are in the parent directory.
 
@@ -8,7 +8,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `38f92d1c31eb2796f1b0c5d95278d26dd3921ecd0e509c0182f1a442e6a2a88d` |
+| `vampiric.zip` | `5622412f6ad9deded3050aaf3de14ecb4e81fe29e1a2fb6d45ca23ea57df7049` |
+| `vampiric-icons-1.5.0.tgz` | `83950fdcb27fa62de8db1866b0968ed2fa0db2589950e1f5700eff19805e494c` |
 | `vampiric-icons-1.4.0.tgz` | `12625929fb90a8b837abe3b5d620f024364f0cd6aeab8e6bf29856ced1eea222` |
 | `vampiric-icons-1.3.0.tgz` | `af174f2094b4a0922a8a92a817decc6e9cf34c52d5a2eb7c5654b271baddb47e` |
 | `vampiric-icons-1.2.0.tgz` | `a5f667a7ab57d50e7061064387dc337ba5d74e53bbcfc815c29d6ec17ccf2834` |

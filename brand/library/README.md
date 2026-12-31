@@ -20,7 +20,8 @@ Use a text label or an accessible name on icon-only buttons. For a small
 site, keep just the still/ files your pages use and the included notices.
 
 Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
-the 2026 team badge and `vi-hemocortex` for the database. Append `-icon`
+the 2026 team badge, `vi-vampiric-cloud` for the site builder and
+`vi-hemocortex` for the database. Append `-icon`
 for each app tile. The former Web artwork is available as
 `vi-original-vampiric` and `vi-original-vampiric-icon`.
 Keep the corresponding motion/ files for their custom animations.

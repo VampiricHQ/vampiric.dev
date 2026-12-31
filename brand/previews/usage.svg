@@ -1,1 +1,109 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="880" viewBox="0 0 1200 880"><rect width="1200" height="880" fill="#282A36"/><text x="60" y="90" fill="#F8F8F2" font-size="47" font-family="Dank Mono" font-weight="bold">Use the mark</text><text x="890" y="84" fill="#8BE9FD" font-size="23" font-family="Dank Mono" >FIELD GUIDE / 02</text><rect x="60" y="132" width="1080" height="2" fill="#44475A"/><text x="60" y="187" fill="#8BE9FD" font-size="21" font-family="Dank Mono" >Clear space</text><text x="340" y="187" fill="#F8F8F2" font-size="23" font-family="Dank Mono" >Leave a drop’s width free around the silhouette.</text><text x="60" y="234" fill="#8BE9FD" font-size="21" font-family="Dank Mono" >Minimums</text><text x="340" y="234" fill="#F8F8F2" font-size="23" font-family="Dank Mono" >150 px wordmark   /   32 px mark   /   16 px favicon</text><text x="60" y="281" fill="#8BE9FD" font-size="21" font-family="Dank Mono" >Backgrounds</text><text x="340" y="281" fill="#F8F8F2" font-size="23" font-family="Dank Mono" >Use the ink mark on paper and the paper mark on night.</text><rect x="60" y="327" width="1080" height="2" fill="#44475A"/><text x="60" y="406" fill="#BD93F9" font-size="51" font-family="Dank Mono" font-weight="bold">Vampiric Web</text><text x="640" y="398" fill="#F8F8F2" font-size="25" font-family="Dank Mono" >Dank Mono Bold · titles</text><text x="60" y="470" fill="#F8F8F2" font-size="29" font-family="Dank Mono" >Build web apps with Blood.</text><text x="640" y="470" fill="#F8F8F2" font-size="25" font-family="Dank Mono" >Dank Mono Regular · body</text><text x="60" y="536" fill="#FF79C6" font-size="32" font-family="Dank Mono" font-style="italic">First snow</text><text x="640" y="536" fill="#F8F8F2" font-size="25" font-family="Dank Mono" >Dank Mono Italic · accents</text><rect x="60" y="585" width="1080" height="2" fill="#44475A"/><text x="60" y="646" fill="#8BE9FD" font-size="21" font-family="Dank Mono" >Voice</text><text x="340" y="646" fill="#F8F8F2" font-size="23" font-family="Dank Mono" >Put the action first. Say what changed.</text><text x="60" y="698" fill="#8BE9FD" font-size="21" font-family="Dank Mono" >Example</text><text x="340" y="698" fill="#F8F8F2" font-size="23" font-family="Dank Mono" >Draft at /posts/42 · expected 404, got 200.</text><text x="60" y="750" fill="#8BE9FD" font-size="21" font-family="Dank Mono" >Icons</text><text x="340" y="750" fill="#F8F8F2" font-size="23" font-family="Dank Mono" >Pair a 24 px icon with a label. Use a 1.75 px stroke.</text><rect x="60" y="798" width="1080" height="2" fill="#44475A"/><text x="60" y="849" fill="#8BE9FD" font-size="20" font-family="Dank Mono" >github.com/VampiricHQ/web</text><text x="890" y="849" fill="#BD93F9" font-size="20" font-family="Dank Mono" >Dracula palette</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="880" viewBox="0 0 1200 880" role="img">
+<title>Choosing the Vampiric Web, Tech and Cloud marks and using the Web identity</title>
+<rect width="1200" height="880" fill="#282A36"/>
+<g font-family="Dank Mono,monospace" font-size="22" fill="#F8F8F2">
+  <text x="60" y="76" font-size="47" font-weight="bold">Choose the mark</text>
+  <text x="1140" y="68" fill="#8BE9FD" font-size="23" text-anchor="end">FIELD GUIDE / 02</text>
+  <path d="M60 110H1140M60 277H1140M60 439H1140M60 645H1140M60 800H1140" stroke="#44475A" stroke-width="2"/>
+  <g transform="translate(60 133) scale(5)">
+<g transform="scale(.1875)">
+<g class="vi-svg-vw-wings">
+  <path fill="#BD93F9" d="M3 13L43 26L64 58L85 26L125 13L108 50Q86 48 81 79L75 70L64 86L53 70L47 79Q42 48 20 50Z"/>
+  <path fill="#9063D4" d="M3 13L39 39L53 70L47 79Q42 48 20 50ZM125 13L89 39L75 70L81 79Q86 48 108 50Z"/>
+  <path fill="#DDC5FF" d="M3 13L43 26L64 58L39 39ZM125 13L85 26L64 58L89 39Z"/>
+</g>
+<path class="vi-svg-vw-north" fill="#8BE9FD" d="M64 4Q66 20 79 23Q66 26 64 42Q62 26 49 23Q62 20 64 4Z"/>
+<path class="vi-svg-vw-drop" fill="#FF79C6" d="M64 92C61 98 54 104 54 110a10 10 0 0 0 20 0C74 104 67 98 64 92Z"/>
+</g>
+  </g>
+  <g transform="translate(420 133) scale(5)">
+<g transform="scale(.1875)">
+<circle cx="64" cy="64" r="64" fill="#282A36"/>
+<circle cx="64" cy="64" r="61" fill="none" stroke="#BD93F9" stroke-width="2.4"/>
+<circle cx="64" cy="64" r="39" fill="#1B1C2A" stroke="#BD93F9" stroke-width="1.6"/>
+<g fill="#F8F8F2" fill-rule="evenodd" transform="translate(64 64)">
+  <g aria-label="Vampiric" transform="rotate(2.8)">
+    <path transform="rotate(-54) translate(0 -49.5)" d="M-6 -6H-2.6L0 2.2 2.6 -6H6L1.6 6H-1.6Z"/>
+    <path transform="rotate(-37.4) translate(0 -49.5)" d="M-6.35 6L-1.6 -6H1.6L6.35 6H3L2.15 3.6H-2.15L-3 6ZM-1.28 .95H1.28L0 -2.7Z"/>
+    <path transform="rotate(-19.5) translate(0 -49.5)" d="M-6.45 6V-6H-3.25L0 -.9 3.25 -6H6.45V6H3.4V-1.15L0 4H-.12L-3.4 -1.15V6Z"/>
+    <path transform="rotate(-2.3) translate(0 -49.5)" d="M-4.8 6V-6H.25C6.88 -6 6.5 2.7 .15 2.7H-1.6V6ZM-1.6 .02H.04C2.59 .02 2.59 -3.25 .04 -3.25H-1.6Z"/>
+    <path transform="rotate(9.9) translate(0 -49.5)" d="M-1.6 -6H1.6V6H-1.6Z"/>
+    <path transform="rotate(22.3) translate(0 -49.5)" d="M-5.05 6V-6H.3C5.77 -6 6.32 .04 2.71 1.77L5.68 6H1.94L-.51 2.27H-1.86V6ZM-1.86 -.3H.17C2.56 -.3 2.56 -3.26 .17 -3.26H-1.86Z"/>
+    <path transform="rotate(34.7) translate(0 -49.5)" d="M-1.6 -6H1.6V6H-1.6Z"/>
+    <path transform="rotate(47.9) translate(0 -49.5)" d="M5.52 -3.74L3.16 -1.94C1 -4.68 -2.67 -3.2 -2.67 0C-2.67 3.25 .98 4.7 3.31 1.86L5.62 3.62C2.1 8.65 -5.99 6.09 -5.99 0C-5.99 -6.16 2.08 -8.58 5.52 -3.74Z"/>
+  </g>
+  <g aria-label="Tech">
+    <path transform="rotate(25.5) translate(0 49.5)" d="M-5.3 -6H5.3V-3.1H1.64V6H-1.64V-3.1H-5.3Z"/>
+    <path transform="rotate(9.2) translate(0 49.5)" d="M-4.7 -6H4.7V-3.3H-1.54V-1.37H4.05V1.25H-1.54V3.28H4.77V6H-4.7Z"/>
+    <path transform="rotate(-7.8) translate(0 49.5)" d="M5.52 -3.74L3.16 -1.94C1 -4.68 -2.67 -3.2 -2.67 0C-2.67 3.25 .98 4.7 3.31 1.86L5.62 3.62C2.1 8.65 -5.99 6.09 -5.99 0C-5.99 -6.16 2.08 -8.58 5.52 -3.74Z"/>
+    <path transform="rotate(-25.5) translate(0 49.5)" d="M-5.3 -6H-2.06V-1.58H2.06V-6H5.3V6H2.06V1.37H-2.06V6H-5.3Z"/>
+  </g>
+</g>
+<g fill="#8BE9FD" fill-rule="evenodd" aria-label="20 26">
+  <path transform="translate(7.4 59.6)" d="M.1 8.8V7.1L3.6 4C5.58 2.1 3.08 1.02 1.53 3.13L0 1.83C2.74 -2.16 9.2 .49 5.89 4.55L3.42 6.9H6.8V8.8Z"/>
+  <path transform="translate(15.4 59.6)" d="M0 4.4C0 -1.73 7.54 -1.73 7.54 4.4C7.54 10.53 0 10.53 0 4.4ZM2.24 4.4C2.24 7.96 5.3 7.96 5.3 4.4C5.3 .84 2.24 .84 2.24 4.4Z"/>
+  <path transform="translate(105.2 59.6)" d="M.1 8.8V7.1L3.6 4C5.58 2.1 3.08 1.02 1.53 3.13L0 1.83C2.74 -2.16 9.2 .49 5.89 4.55L3.42 6.9H6.8V8.8Z"/>
+  <path transform="translate(113.2 59.6)" d="M6.88 .91L5.73 2.57Q2.85 .65 2.27 3.91C4.26 2.39 7.14 3.65 7.14 5.96C7.14 10.28 0 10.39 0 4.72Q.05 -2.1 6.88 .91ZM2.37 5.97C2.37 7.59 4.96 7.59 4.96 5.97C4.96 4.43 2.37 4.43 2.37 5.97Z"/>
+</g>
+<path fill="#FF79C6" d="M23 87L24.55 90.45 28 92 24.55 93.55 23 97 21.45 93.55 18 92 21.45 90.45ZM105 87L106.55 90.45 110 92 106.55 93.55 105 97 103.45 93.55 100 92 103.45 90.45Z"/>
+<g transform="translate(33 35) scale(.484375)">
+<g class="vi-svg-vt-wings">
+  <path fill="#BD93F9" d="M3 13L43 26L64 58L85 26L125 13L108 50Q86 48 81 79L75 70L64 86L53 70L47 79Q42 48 20 50Z"/>
+  <path fill="#9063D4" d="M3 13L39 39L53 70L47 79Q42 48 20 50ZM125 13L89 39L75 70L81 79Q86 48 108 50Z"/>
+  <path fill="#DDC5FF" d="M3 13L43 26L64 58L39 39ZM125 13L85 26L64 58L89 39Z"/>
+</g>
+<path class="vi-svg-vt-north" fill="#8BE9FD" d="M64 4Q66 20 79 23Q66 26 64 42Q62 26 49 23Q62 20 64 4Z"/>
+<path class="vi-svg-vt-drop" fill="#FF79C6" d="M64 92C61 98 54 104 54 110a10 10 0 0 0 20 0C74 104 67 98 64 92Z"/>
+</g>
+</g>
+  </g>
+  <g transform="translate(780 133) scale(5)">
+<g transform="scale(.1875)">
+<g class="vi-svg-vc-cloud">
+  <path fill="#8BE9FD" d="M29 91C-7 91-8 34 28 33C38 -5 90 -5 100 33C136 34 135 91 99 91H78L73 82L64 77L55 82L50 91Z"/>
+  <path fill="#C1F5FF" d="M5 76C-4 56 7 34 28 33C38 -5 90 -5 100 33Q118 34 124 53Q115 39 95 41C84 5 42 8 34 41Q7 41 5 76Z"/>
+  <path fill="#52B6DF" d="M2 63Q7 85 30 85H48L53 74L50 91H29Q4 91 2 63ZM126 63Q121 85 98 85H80L75 74L78 91H99Q124 91 126 63Z"/>
+  <path class="vi-svg-vc-north" fill="#282A36" d="M64 14Q66 32 81 35Q66 38 64 56Q62 38 47 35Q62 32 64 14Z"/>
+  <path fill="#282A36" d="M17 45L46 54L64 72L82 54L111 45L98 71Q82 69 78 91L73 83L64 94L55 83L50 91Q46 69 30 71Z"/>
+  <path fill="#BD93F9" d="M17 45L46 54L64 72L82 54L111 45L95 59L79 64L64 84L49 64L33 59Z"/>
+  <path fill="#E4CFFF" d="M17 45L46 54L64 72L39 59ZM111 45L82 54L64 72L89 59Z"/>
+</g>
+<path class="vi-svg-vc-drop" fill="#FF79C6" d="M64 96C61 102 54 108 54 114a10 10 0 0 0 20 0C74 108 67 102 64 96Z"/>
+</g>
+  </g>
+  <g font-size="26" font-weight="bold">
+    <text x="203" y="185">Vampiric Web</text>
+    <text x="563" y="185">Vampiric Tech</text>
+    <text x="923" y="185">Vampiric Cloud</text>
+  </g>
+  <g fill="#BD93F9">
+    <text x="203" y="221">Framework</text>
+    <text x="563" y="221">Team</text>
+    <text x="923" y="221">Site builder</text>
+  </g>
+  <g fill="#8BE9FD">
+    <text x="60" y="323">Clear space</text>
+    <text x="60" y="363">Web minimums</text>
+    <text x="60" y="403">Backgrounds</text>
+  </g>
+  <text x="340" y="323">Leave a drop’s width free around the silhouette.</text>
+  <text x="340" y="363">150 px wordmark   /   32 px mark   /   16 px favicon</text>
+  <text x="340" y="403">Use the ink mark on paper and the paper mark on Night.</text>
+  <text x="60" y="506" fill="#BD93F9" font-size="48" font-weight="bold">Vampiric Web</text>
+  <text x="640" y="498" font-size="25">Dank Mono Bold · titles</text>
+  <text x="60" y="558" font-size="29">Build web apps with Blood.</text>
+  <text x="640" y="558" font-size="25">Dank Mono Regular · body</text>
+  <text x="60" y="611" fill="#FF79C6" font-size="32" font-style="italic">First snow</text>
+  <text x="640" y="611" font-size="25">Dank Mono Italic · accents</text>
+  <g fill="#8BE9FD">
+    <text x="60" y="688">Voice</text>
+    <text x="60" y="728">Example</text>
+    <text x="60" y="768">Icons</text>
+  </g>
+  <text x="340" y="688">Put the action first. Say what changed.</text>
+  <text x="340" y="728">Draft at /posts/42 · expected 404, got 200.</text>
+  <text x="340" y="768">Pair a 24 px icon with a label. Use a 1.75 px stroke.</text>
+  <text x="60" y="849" fill="#8BE9FD" font-size="20">github.com/VampiricHQ/web</text>
+  <text x="1140" y="849" fill="#BD93F9" font-size="20" text-anchor="end">Dracula palette</text>
+</g>
+</svg>

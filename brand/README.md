@@ -4,7 +4,7 @@
 
 [Download the two-page reference](guide.pdf) · [Edit the usage sheet](previews/usage.svg) · [CSS tokens](tokens.css)
 
-Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
+Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Vampiric Cloud** for the site builder and CMS, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
 
 ## Positioning
 
@@ -71,13 +71,15 @@ Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/a
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 186 originals include 34 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 188 originals include 36 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
 The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. The star glints in the motion versions.
 
 The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark with the team’s name and 20 and 26 on either side. Choose `vampiric-tech` for the badge or `vampiric-tech-icon` for the app tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
+
+The [Vampiric Cloud mark](library/marks/vampiric-cloud.svg) places the wings inside a cyan cloud, with the North Star cut into its crown and a pink drop below. Keep the rounded silhouette visible at small sizes. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
 
 The [Hemocortex mark](library/marks/hemocortex.svg) uses a pink drop around a lilac database. Choose `hemocortex` for a transparent background or `hemocortex-icon` for the Night tile. Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 

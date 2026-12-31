@@ -114,7 +114,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         index += 1
     }
     icons.push("""
-        <text x="48" y="543" fill="#BD93F9">15,284 icons   /   186 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="543" fill="#BD93F9">15,286 icons   /   188 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
         <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
         """)
     icons
@@ -122,23 +122,33 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
 
 const STAGE: str = "site/ecosystem/tmp/field-guide"
 
+fn comparison(x: u64, name: str, id: str, line1: str, line2: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let art = body("library/marks/$id")?
+    """
+    <g transform="translate($x 0)" text-anchor="middle">
+      <g transform="translate(-102 124) scale(8.5)">$art</g>
+      <text y="368" font-size="24" font-weight="bold" fill="#8BE9FD">Vampiric $name</text>
+      <text y="402">$line1</text>
+      <text y="425">$line2</text>
+      <text y="466" fill="#BD93F9">$id</text>
+    </g>
+    """
+}
+
 fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
     std.sys.Fs.make_dir_all(STAGE)?
     for scene in ["twilight", "midnight"] {
         let _ = std.sys.Fs.copy_file("site/assets/$scene.png", "$STAGE/$scene.png")?
     }
-    let web = body("logo/mark")?
-    let tech = body("library/marks/vampiric-tech")?
-    let identity = note(172, "Vampiric Web", ["Use the folded wings, North Star and pink drop", "for the framework. Keep them together and", "leave a drop’s width of clear space."])
-    identity.push(note(317, "Vampiric Tech", ["The round badge identifies the team. Keep the", "year split across the ring, with 20 on the", "left and 26 on the right."]))
-    identity.push(note(462, "Minimum sizes", ["Wordmark 150 px · mark 32 px · avatar 48 px.", "Use the simplified favicon at 16 px."]))
+    let identity = comparison(224, "Web", "vampiric-web", "The framework uses open wings,", "the North Star and a pink drop.")?
+    identity.push(comparison(576, "Tech", "vampiric-tech", "The team’s round badge carries", "20 on the left and 26 on the right.")?)
+    identity.push(comparison(928, "Cloud", "vampiric-cloud", "The site builder pairs a cyan", "cloud with wings and a pink drop.")?)
     identity.push("""
-        <g transform="translate(592 218) scale(1.6)">$web</g>
-        <g transform="translate(851 200) scale(10)">$tech</g>
-        <g text-anchor="middle" fill="#BD93F9"><text x="695" y="489">vampiric-web</text><text x="971" y="489">vampiric-tech</text></g>
-        <text x="833" y="540" text-anchor="middle" font-size="15">Earlier Web artwork   /   original-vampiric</text>
+        <path d="M48 502H1104" stroke="#44475A"/>
+        <text x="48" y="538">Web minimums   /   150 px wordmark · 48 px avatar · 32 px mark · 16 px favicon</text>
+        <text x="48" y="569">Leave one drop’s width clear. Find the first Web mark under <tspan fill="#BD93F9">original-vampiric</tspan>.</text>
         """)
-    sheet(1, "IDENTITY", "The winged V", identity)?
+    sheet(1, "IDENTITY", "Web, Tech and Cloud", identity)?
     sheet(2, "COLOUR", "Night, wings and light", palette())?
     let voice = note(172, "Dank Mono", ["Use bold 32/36 for titles, regular 16/24 for", "text and 13/20 for labels. Fall back to the", "system monospace font."])
     voice.push(note(317, "Start with the reader", ["Name the action and show the result.", "Explain the URL before introducing the", "word route."]))
