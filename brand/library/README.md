@@ -19,8 +19,10 @@ Add vi-motion to animate. The CSS and animated SVGs respect reduced motion.
 Use a text label or an accessible name on icon-only buttons. For a small
 site, keep just the still/ files your pages use and the included notices.
 
-Use `vi-vampiric-tech` or `vi-hemocortex` for a transparent mark. Use
-`vi-vampiric-tech-icon` or `vi-hemocortex-icon` for the matching app tile.
+Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
+the 2026 team badge and `vi-hemocortex` for the database. Append `-icon`
+for each app tile. The former Web artwork is available as
+`vi-original-vampiric` and `vi-original-vampiric-icon`.
 Keep the corresponding motion/ files for their custom animations.
 The [Vampiric Tech brand kit](https://vampiric.tech/brand/) also includes
 the full-size animated logo and wallpaper.
@@ -30,7 +32,7 @@ the full-size animated logo and wallpaper.
 With the tarball installed, import 'vampiric-icons/vampiric.css' once in
 your entry file. If your bundler emits every image referenced by CSS,
 import a single image instead, e.g. import bat from 'vampiric-icons/still/bat.svg'.
-The package includes still SVGs, Vampiric Tech and Hemocortex motion SVGs, CSS and
+The package includes still SVGs, animated brand marks, CSS and
 a searchable catalog. The complete ZIP includes all motion SVGs and the
 offline picker.
 

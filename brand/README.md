@@ -1,10 +1,10 @@
-# Vampiric brand guide
+# Vampiric Web brand guide
 
 ![The winged V, its light and dark variants, six colours and eight developer icons](previews/identity.png)
 
 [Download the two-page reference](guide.pdf) · [Edit the usage sheet](previews/usage.svg) · [CSS tokens](tokens.css)
 
-Use **Vampiric** for the framework, **Blood** for its language and `vamp` for its command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
+Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
 
 ## Positioning
 
@@ -18,7 +18,7 @@ Keep *The lifeblood of your next app* as a secondary tagline for a sign-off or a
 
 ## Logo
 
-Two bat wings fold into a V. The gap between the fangs and the pink drop keeps the silhouette legible. Leave at least one drop’s width of space around the mark. Keep the wings, teeth and drop together. Use flat colour and the original proportions.
+The folded lilac wings, cyan North Star and pink drop identify Vampiric Web. Leave at least one drop’s width of space around the mark. Keep the shapes together and preserve their proportions. The [animated mark](logo/mark-animated.svg), [app icon](logo/avatar-animated.svg) and [dark](logo/wordmark-on-dark-animated.svg) and [light](logo/wordmark-on-light-animated.svg) wordmarks respect reduced motion.
 
 | Surface | Asset | Minimum width |
 | --- | --- | --- |
@@ -28,7 +28,7 @@ Two bat wings fold into a V. The gap between the fangs and the pink drop keeps t
 | Repository or profile | [Avatar](logo/avatar.png) · [Editable SVG](logo/avatar.svg) | 48 px |
 | Browser tab | [Small cut](logo/favicon.svg) · [16 px](logo/icon-16.png) · [32 px](logo/icon-32.png) | 16 px |
 
-The small version simplifies the inner teeth and rounds the drop. On a busy surface use the avatar with its own night background. For a README, use the [project banner](previews/project.png).
+The small version simplifies the wing folds and star. On a busy surface use the avatar with its own night background. For a README, use the [project banner](previews/project.png).
 
 ## Pair the logo with pixel art
 
@@ -55,7 +55,7 @@ The colours come from the [Dracula palette](https://draculatheme.com/contribute)
 
 Use [Dank Mono](https://philpl.gumroad.com/l/dank-mono) for headings, prose, forms, code and labels. Use bold at 32/36 for the title, regular at 16/24 for a paragraph, and 13/20 for a short label. Use sentence case for controls.
 
-The SVG wordmarks reference a local installation. Use the PNG exports where the font cannot be guaranteed. The demo falls back to the system monospace font. No font files are distributed.
+The SVG wordmarks use outlined letters. The demo falls back to the system monospace font. No font files are distributed.
 
 Name the action and show the result. A useful message reads “Draft at /posts/42 · expected 404, got 200.” A reader can see which request to fix. Keep bat imagery in the artwork and familiar words in the API.
 
@@ -65,17 +65,19 @@ Use the [eight SVGs](icons/) at 24 px. Each has a 24-unit view box, rounded join
 
 ## Rebuild
 
-Run `python3 tools/art.py` from the repository root with Python 3, `rsvg-convert` and Dank Mono installed. Editable geometry, SVG files and PNG exports are included. The original Vampiric artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
+Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/art.blood` from the repository root with Blood 0.0.24, `rsvg-convert` and Dank Mono installed to refresh the exports. The original Vampiric artwork and code are available under the [MIT License](../LICENSE). The separate Maplepreneur pixel illustrations and the Dank Mono font are outside this kit.
 
 ## Icon library and motion
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 180 originals include 28 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 186 originals include 34 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+
+The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
 The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and fangs inside a lilac terminal below the North Star. Use `vampiric-cli` or the `vampiric-cli-icon` tile. The star glints in the motion versions.
 
-The [Vampiric Tech mark](library/marks/vampiric-tech.svg) pairs the wings with a North Star. Choose `vampiric-tech` for a transparent background or `vampiric-tech-icon` for the Night tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
+The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark with the team’s name and 20 and 26 on either side. Choose `vampiric-tech` for the badge or `vampiric-tech-icon` for the app tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
 
 The [Hemocortex mark](library/marks/hemocortex.svg) uses a pink drop around a lilac database. Choose `hemocortex` for a transparent background or `hemocortex-icon` for the Night tile. Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 

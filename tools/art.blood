@@ -1,0 +1,164 @@
+namespace art
+
+// The editable SVGs are the source of truth. Export from the checkout root.
+fn render(args: Vec<str>) needs { std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero } {
+    let cmd = std.sys.command("rsvg-convert")
+    cmd.args = args.clone()
+    let _ = std.sys.Process.run(cmd)?
+}
+
+fn png(source: str, width: u64, dest: str) needs { std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero } {
+    render(["-w", "$width", "-o", "brand/$dest.png", "brand/$source.svg"])?
+}
+
+pub fn main() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
+    for name in ["avatar", "mark", "ink", "paper"] {
+        png("logo/$name", 1024, "logo/$name")?
+    }
+    for name in ["wordmark-on-dark", "wordmark-on-light"] {
+        png("logo/$name", 1216, "logo/$name")?
+    }
+    for size in [16u64, 32, 48, 180, 512] {
+        png(if size <= 32 { "logo/favicon" } else { "logo/avatar" }, size, "logo/icon-$size")?
+    }
+    for name in ["controller", "migration", "model", "route", "scaffold", "terminal", "test", "view"] {
+        png("icons/$name", 192, "icons/$name")?
+    }
+    png("previews/project", 1920, "previews/project")?
+    png("previews/identity", 1800, "previews/identity")?
+    render(["-f", "pdf", "-o", "brand/guide.pdf", "brand/previews/identity.svg", "brand/previews/usage.svg"])?
+    field_guide()?
+}
+
+// Keep the guide vector-based. Load the same artwork and local stills as the site.
+fn body(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let source = std.sys.Fs.read_text("brand/$path.svg")?
+    let art = source.split_once("</title>") ?? fail std.sys.io(.Invalid, path)
+    let drawing = art.after.split_once("</svg>") ?? fail std.sys.io(.Invalid, path)
+    drawing.before.clone()
+}
+
+fn sheet(index: u64, label: str, title: str, content: str) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let number = "0$index"
+    let header = body("logo/wordmark-on-dark")?
+    let svg = """
+        <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1152pt" height="648pt" viewBox="0 0 1152 648">
+        <rect width="1152" height="648" fill="#171521"/>
+        <g font-family="Dank Mono,monospace" fill="#F8F8F2" font-size="17">
+          <text x="48" y="40" fill="#FF79C6" font-size="14">$number   /   $label</text>
+          <text x="48" y="91" font-size="36" font-weight="bold">$title</text>
+          <g transform="translate(878 38) scale(.37)">$header</g>
+          $content
+          <path d="M48 596H1104" stroke="#44475A"/>
+          <g fill="#BD93F9" font-size="13">
+            <text x="48" y="623">VAMPIRIC WEB   /   VISUAL IDENTITY</text>
+            <text x="1104" y="623" text-anchor="end">vampiric.dev/brand/   •   $number</text>
+          </g>
+        </g></svg>
+        """
+    std.sys.write_text("$STAGE/$number.svg", svg)?
+}
+
+fn note(y: u64, title: str, lines: Vec<str>) -> str {
+    let content = "<text x=\"48\" y=\"$y\" fill=\"#8BE9FD\" font-size=\"22\">$title</text>"
+    let baseline = y + 30
+    for line in lines {
+        content.push("<text x=\"48\" y=\"$baseline\">$line</text>")
+        baseline += 23
+    }
+    content
+}
+
+fn palette() -> str {
+    let swatches = ""
+    let index = 0u64
+    for (name, hex, label) in [("Night", "#282A36", "Canvas"), ("Panel", "#44475A", "Controls"),
+                               ("Paper", "#F8F8F2", "Body text"), ("Lilac", "#BD93F9", "Wing folds"),
+                               ("Pink", "#FF79C6", "Drop and action"), ("Cyan", "#8BE9FD", "Star and focus"),
+                               ("Mint", "#50FA7B", "Passing checks"), ("Yellow", "#F1FA8C", "Warnings")] {
+        let x = 48 + (index % 4) * 268
+        let y = 138 + (index / 4) * 191
+        swatches.push("""
+            <g transform="translate($x $y)"><rect width="248" height="96" rx="8" fill="$hex"/>
+            <text y="124">$name  $hex</text><text y="150" font-size="15" fill="#BD93F9">$label</text></g>
+            """)
+        index += 1
+    }
+    swatches.push("<text x=\"48\" y=\"550\">Use Night text on bright buttons. Pair status colours with words.</text>")
+    swatches
+}
+
+fn specimen(index: u64, name: str, art: str) -> str {
+    let x = 88 + (index % 8) * 136
+    let y = 126 + (index / 8) * 96
+    """
+    <g transform="translate($x $y)">
+      <g fill="none" color="#BD93F9" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" transform="scale(2.2)">$art</g>
+      <text x="26" y="74" text-anchor="middle" font-size="13">$name</text>
+    </g>
+    """
+}
+
+fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let rows = std.sys.Fs.read_text("brand/library/signatures.txt")?
+    let icons = ""
+    let index = 0u64
+    for row in rows.trim().split("\n") {
+        let parts = row.split("|")
+        let art = "<path d=\"${parts[1]}\"/><path stroke=\"#FF79C6\" d=\"${parts[2]}\"/>"
+        icons.push(specimen(index, parts[0], art))
+        index += 1
+    }
+    for name in ["controller", "migration", "model", "route", "scaffold", "terminal", "test", "view"] {
+        icons.push(specimen(index, name, body("icons/$name")?))
+        index += 1
+    }
+    icons.push("""
+        <text x="48" y="543" fill="#BD93F9">15,284 icons   /   186 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
+        """)
+    icons
+}
+
+const STAGE: str = "site/ecosystem/tmp/field-guide"
+
+fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
+    std.sys.Fs.make_dir_all(STAGE)?
+    for scene in ["twilight", "midnight"] {
+        let _ = std.sys.Fs.copy_file("site/assets/$scene.png", "$STAGE/$scene.png")?
+    }
+    let web = body("logo/mark")?
+    let tech = body("library/marks/vampiric-tech")?
+    let identity = note(172, "Vampiric Web", ["Use the folded wings, North Star and pink drop", "for the framework. Keep them together and", "leave a drop’s width of clear space."])
+    identity.push(note(317, "Vampiric Tech", ["The round badge identifies the team. Keep the", "year split across the ring, with 20 on the", "left and 26 on the right."]))
+    identity.push(note(462, "Minimum sizes", ["Wordmark 150 px · mark 32 px · avatar 48 px.", "Use the simplified favicon at 16 px."]))
+    identity.push("""
+        <g transform="translate(592 218) scale(1.6)">$web</g>
+        <g transform="translate(851 200) scale(10)">$tech</g>
+        <g text-anchor="middle" fill="#BD93F9"><text x="695" y="489">vampiric-web</text><text x="971" y="489">vampiric-tech</text></g>
+        <text x="833" y="540" text-anchor="middle" font-size="15">Earlier Web artwork   /   original-vampiric</text>
+        """)
+    sheet(1, "IDENTITY", "The winged V", identity)?
+    sheet(2, "COLOUR", "Night, wings and light", palette())?
+    let voice = note(172, "Dank Mono", ["Use bold 32/36 for titles, regular 16/24 for", "text and 13/20 for labels. Fall back to the", "system monospace font."])
+    voice.push(note(317, "Start with the reader", ["Name the action and show the result.", "Explain the URL before introducing the", "word route."]))
+    voice.push(note(462, "Example", ["“Publish First snow. Readers can now find it", "in the list or open its link.”"]))
+    voice.push("""
+        <image x="564" y="148" width="540" height="304" xlink:href="twilight.png"/>
+        <text x="564" y="486" fill="#BD93F9">Twilight   /   Keep the tower clear.</text>
+        <text x="564" y="514">Set type against a quiet stretch of sky.</text>
+        """)
+    sheet(3, "TYPE AND VOICE", "Write for the first visit", voice)?
+    let motion = note(172, "Geometry", ["Draw on a 24 px grid with a 1.75 px stroke", "and round joins. Use lilac for outlines", "and pink for detail."])
+    motion.push(note(317, "Motion", ["Add vi-motion to animate an icon. Keep labels", "still and respect reduced motion. Choose a", "single point of attention."]))
+    motion.push(note(462, "Reuse", ["Install the stylesheet or download individual", "SVGs at /icons/. Keep NOTICES.txt with the", "icons you share."]))
+    motion.push("""
+        <image x="564" y="148" width="540" height="304" xlink:href="midnight.png"/>
+        <text x="564" y="486" fill="#BD93F9">Midnight   /   Use a still for link previews.</text>
+        <text x="564" y="514">Offer a pause button for the scene.</text>
+        """)
+    sheet(4, "ART DIRECTION", "Icons in motion", motion)?
+    sheet(5, "VAMPIRIC ICONS", "A selection of 32 originals", samples()?)?
+    render(["-f", "pdf", "-o", "site/assets/field-guide.pdf", "$STAGE/01.svg", "$STAGE/02.svg",
+            "$STAGE/03.svg", "$STAGE/04.svg", "$STAGE/05.svg"])?
+}

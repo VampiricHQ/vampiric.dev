@@ -1,4 +1,4 @@
-# [vampiric.dev](https://vampiric.dev/)
+# [<img src="brand/logo/mark-animated.svg" width="44" alt=""> vampiric.dev](https://vampiric.dev/)
 
 Website, offline demo and benchmark experiments for [Vampiric Web](https://github.com/VampiricHQ/web), the web framework for Blood.
 

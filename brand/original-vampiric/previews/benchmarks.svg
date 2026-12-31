@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 990 225" width="990" height="225" role="img" aria-labelledby="title desc">
+<title id="title">Vampiric HTTP benchmarks.</title>
+<desc id="desc">Vampiric, Rails, Express, Go, Axum, Next.js and Phoenix served the same small HTML and JSON responses.</desc>
+<defs>
+<clipPath id="window"><rect x="545" y="48" width="425" height="54"/></clipPath>
+<style>
+text{fill:#f8f8f2;font-family:'Dank Mono',monospace;font-size:27px}
+.status{fill:#ff85c7;font-size:19px}
+.meta{fill:#c6c1d7;font-size:18px}
+.pair{fill:#8be9fd}
+@media (prefers-reduced-motion:no-preference) {
+ .list{animation:stack 18s steps(6,end) infinite}
+}
+@keyframes stack{to{transform:translateY(-324px)}}
+</style>
+</defs>
+<rect width="990" height="225" rx="16" fill="#1e1b2b"/>
+<path fill="#bd93f9" d="M16 0H974Q990 0 990 14H0Q0 0 16 0"/>
+<g transform="translate(115,41) scale(.55)">
+<path fill="#bd93f9" d="M4 26Q27 7 48 23L64 52 80 23Q101 7 124 26L110 56Q105 40 90 42L81 77 74 65 64 84 54 65 47 77 38 42Q23 40 18 56Z"/>
+<path fill="#ff79c6" d="M64 91C61 97 54 104 54 109a10 10 0 0 0 20 0C74 104 67 97 64 91Z"/></g>
+<text x="212" y="84">Vampiric</text><text x="426" y="84" class="meta">vs</text>
+<g clip-path="url(#window)"><g class="list">
+<text class="pair" x="566" y="84">Ruby on Rails</text><text class="pair" x="566" y="138">Express</text>
+<text class="pair" x="566" y="192">Go · net/http</text><text class="pair" x="566" y="246">Rust · Axum</text>
+<text class="pair" x="566" y="300">Next.js</text><text class="pair" x="566" y="354">Phoenix · Elixir</text>
+</g></g>
+<text class="status" x="495" y="147" text-anchor="middle">How quickly can each server answer the same request?</text>
+<text class="meta" x="495" y="193" text-anchor="middle">7 servers   ·   27 bytes of JSON   ·   128 bytes of HTML</text>
+</svg>

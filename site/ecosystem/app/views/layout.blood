@@ -70,7 +70,7 @@ priv struct PageMeta { title: str, description: str }
 
 priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let logo = r#"<a class="logo" href="/"><img src="/assets/wordmark-on-dark.png" width="496" height="128" alt="Vampiric"></a>"#
+    let logo = r#"<a class="logo" href="/"><img src="/assets/wordmark-on-dark-animated.svg" width="608" height="128" alt="Vampiric Web"></a>"#
     let menu = symbol("menu")?
     let github = symbol("github")?
     let external = symbol("external")?
@@ -91,8 +91,11 @@ priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
         <title>$heading</title>
         <meta name="description" content="$intro"><meta name="theme-color" content="#171521">
         <meta property="og:title" content="$heading"><meta property="og:description" content="$intro">
+        <meta property="og:image" content="https://vampiric.dev/assets/project.png">
+        <meta property="og:image:alt" content="Vampiric Web · Build web apps with Blood.">
         <meta name="generator" content="Vampiric">
         <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+        <link rel="apple-touch-icon" href="/assets/icon-180.png">
         <link rel="stylesheet" href="/assets/tokens.css"><link rel="stylesheet" href="/assets/site.css">
         $HIGHLIGHT
         <script defer src="/assets/site.js"></script>

@@ -89,7 +89,7 @@ To redeploy, run **Deploy website** on `main` in GitHub Actions. The workflow us
 
 ## Artwork
 
-[The castle](art/castle.png) is drawn on a 520 × 320 grid. Regenerate it with `uv run site/art/castle.py`. The [headline](art/headline.svg) uses a local installation of Dank Mono. Run `rsvg-convert -w 2040 site/art/headline.svg -o site/art/headline.png` after editing. The site serves the rendered headline and wordmark. Other text uses Dank Mono where installed and falls back to a system monospace. Keep font binaries out of the repository.
+[The castle](art/castle.png) is drawn on a 520 × 320 grid. Regenerate it with `uv run site/art/castle.py`. The [headline](art/headline.svg) uses a local installation of Dank Mono. Run `rsvg-convert -w 2040 site/art/headline.svg -o site/art/headline.png` after editing. The site uses an [animated SVG wordmark](../brand/logo/wordmark-on-dark-animated.svg) with outlined lettering. Run `blood run tools/art.blood` at the checkout root to refresh the Web exports and guides. Other text uses Dank Mono where installed and falls back to a system monospace. Keep font binaries out of the repository.
 
 ## Refresh the Team page
 

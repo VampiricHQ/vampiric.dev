@@ -3,6 +3,8 @@ namespace ecosystem
 test "icon publishing accepts only the website subset of the release" {
     for path in ["still/bat.svg", "still/hemocortex.svg", "motion/hemocortex-icon.svg",
                  "still/vampiric-tech.svg", "motion/vampiric-tech-icon.svg",
+                 "still/vampiric-web.svg", "motion/vampiric-web-icon.svg",
+                 "still/original-vampiric.svg", "motion/original-vampiric-icon.svg",
                  "still/vampiric-cli.svg", "motion/vampiric-cli-icon.svg",
                  "still/mdi-home.svg", "still/tabler-2fa.svg",
                  "motion/bat.svg", "vampiric.css", "NOTICES.txt", "catalog.json"] {
@@ -12,7 +14,7 @@ test "icon publishing accepts only the website subset of the release" {
                  "motion/mdi-home.svg", "motion/tabler-2fa.svg", "package.json", "index.html"] {
         assert !web_icon(path)
     }
-    assert icon_count(15280) == "15,280" && icon_count(1007) == "1,007"
+    assert icon_count(15284) == "15,284" && icon_count(1007) == "1,007"
     let group = icon_group("pulse", "scale(.9)")
     assert group.contains("&lt;style&gt;") && !group.contains("\"") && group.contains("vi-svg-pulse")
 }

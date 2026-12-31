@@ -59,7 +59,9 @@ priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.Fs.make_dir_all("$path/assets")?
     for file in ["../assets/site.css", "../assets/site.js", "../assets/highlight.css",
                  "../assets/highlight.js", "../../brand/tokens.css",
-                 "../../brand/logo/favicon.svg", "../../brand/logo/wordmark-on-dark.png"] {
+                 "../../brand/logo/favicon.svg", "../../brand/logo/wordmark-on-dark.png",
+                 "../../brand/logo/wordmark-on-dark-animated.svg", "../../brand/logo/icon-180.png",
+                 "../../brand/previews/project.png"] {
         let name = file.rsplit_once("/") ?? continue
         std.sys.Fs.write("$path/assets/${name.after}", std.sys.Fs.read(file)?)?
     }
