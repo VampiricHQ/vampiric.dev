@@ -1,5 +1,13 @@
 {
   "name": "vampiric-web",
   "compatibilityDate": "2026-12-08",
-  "assets": { "notFoundHandling": "404-page" }
+  "assets": {
+    "notFoundHandling": "404-page"
+  },
+  "domains": [
+    "vampiric.dev",
+    "www.vampiric.dev"
+  ],
+  "workersDev": true,
+  "previewUrls": true
 }

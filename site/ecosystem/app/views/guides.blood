@@ -74,5 +74,5 @@ priv fn gallery(icons: IconSet) -> str needs { std.sys.Fs } fails { std.sys.IoEr
     }
     fragment("icons")?.replace("@sampler", images).replace("@count", icons.count)
         .replace("@package", icons.package_name).replace("@picker", icons.picker)
-        .replace("@origin", "https://vampiric-web.voxel-north-technologies-inc.workers.dev")
+        .replace("@origin", "https://vampiric.dev")
 }

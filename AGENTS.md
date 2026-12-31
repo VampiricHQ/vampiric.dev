@@ -21,5 +21,5 @@ Website, offline demo and benchmark experiments for Vampiric Web. Make framework
   ```
 
 - Treat `site/ecosystem/dist/` and the directory preview in `_site/` as generated output. Edit `site/` sources and rebuild.
-- A git push does not deploy. The preview is a manual `cf deploy` upload from a staging directory named `vampiric-web`; see `site/README.md`. Do not deploy unless asked.
+- Pushing to main deploys vampiric.dev via GitHub Actions. See `site/README.md` for checks. Do not deploy unless asked.
 - The offline demo is `demo/index.html` (see `demo/README.md`); the extension catalog and submission flow are in `site/ecosystem/`.

@@ -5,7 +5,7 @@ CLI from an empty cache at **252 and 1,002 pages**. It covers Studio and the
 same JSON feed used by Hugo and Eleventy. The dated measurements below
 describe earlier versions.
 
-[See the charts](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/static/#timings) · [Download the 75 raw timings](generators.csv)
+[See the charts](https://vampiric.dev/docs/static/#timings) · [Download the 75 raw timings](generators.csv)
 
 Each build starts a new process. The publication contains 250 short articles, a homepage, an archive, two shared PNGs and a stylesheet. A private draft must stay out of the output. The first run starts with a prepared project and no previous site output. We then run the command again unchanged and once more after revising the newest article.
 
@@ -116,6 +116,6 @@ Keep the results separate from `generators.csv` and `samples.csv`. Record the bi
 
 ## Publishing and history
 
-The [guide renderer](../../site/ecosystem/app/views/static_comparison.blood) validates the 15 rows in [generators.csv](generators.csv) and the 18 rows in [matched.csv](matched.csv) separately. The [unreleased CLI charts](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/static/#matched) average the middle two samples before rounding to tenths of a millisecond. When publishing another run, review the procedure, update the interpretation, table and assertions, then rebuild the site. Keep the tested toolchain and any changes to the workload with each dataset.
+The [guide renderer](../../site/ecosystem/app/views/static_comparison.blood) validates the 15 rows in [generators.csv](generators.csv) and the 18 rows in [matched.csv](matched.csv) separately. The [unreleased CLI charts](https://vampiric.dev/docs/static/#matched) average the middle two samples before rounding to tenths of a millisecond. When publishing another run, review the procedure, update the interpretation, table and assertions, then rebuild the site. Keep the tested toolchain and any changes to the workload with each dataset.
 
 [Earlier paired trials](samples.csv) used a development CLI archive with SHA-256 `0a28dbf66cd94a9c6b859bde0eac9d42bda435606603f2d280de11d314a5f5bd` and Gatsby alone. The original [two-generator driver](https://github.com/VampiricHQ/vampiric.dev/tree/193e21ef0b5552cea1c0903c56c9ee0411b2e6c9/benchmarks/static) ran six pairs with alternating order. Its CSV remains available separately at `/benchmarks/results/static-builds.csv`. None of those timings enter the new medians.

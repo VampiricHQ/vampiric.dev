@@ -8,7 +8,7 @@
 | [Coven](https://github.com/VampiricHQ/coven#run-locally) | Revoke access and check the feed and direct link | 6/6 | 6/6 |
 | [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally) | Send reciprocal likes and check for one match | 6/6 | 6/6 |
 
-The applications run locally. Each row covers embedded Hemocortex, Hemocortex server, SQLite, PostgreSQL, MySQL and MongoDB. The [protocol](../../protocol.json) fixes these six configurations. SurrealDB appears in the separate [initial comparisons](https://publish.obsidian.md/maplepreneur/blog/hemocortex-first-benchmarks). It was outside this recovery matrix.
+The applications run locally. Each row covers embedded Hemocortex, Hemocortex server, SQLite, PostgreSQL, MySQL and MongoDB. The [protocol](../../protocol.json) fixes these six configurations. SurrealDB appears in the separate [initial comparisons](https://maplepreneur.ca/blog/hemocortex-first-benchmarks). It was outside this recovery matrix.
 
 ## Evidence
 

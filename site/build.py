@@ -102,7 +102,7 @@ sampler = ''.join(f'<img src="/assets/still/{name}.svg" width="36" height="36" a
                                'vamp-agent', 'bat', 'blood-code', 'night-journal', 'vampire-cape',
                                'night-owl', 'vial', 'blood-pulse', 'fangs', 'coffin', 'blood-rose'])
 icons = fragment('icons').replace('@sampler', sampler).replace('@package', library.PACKAGE)
-icons = icons.replace('@origin', 'https://vampiric-web.voxel-north-technologies-inc.workers.dev')
+icons = icons.replace('@origin', 'https://vampiric.dev')
 write('icons/index.html', page('Vampiric Icons', f'Search {count:,} icons. Copy HTML, download SVGs or install with npm.', icons, 'Icons'))
 write('brand/index.html', page('Brand guide · Vampiric', 'Find icons, download the kit and explore the visual identity.', fragment('brand')))
 write('about/index.html', page('About · Vampiric', 'Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur.', fragment('about'), 'About'))

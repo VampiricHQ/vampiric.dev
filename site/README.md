@@ -1,6 +1,6 @@
 # Vampiric site
 
-[Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
+[Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
 
 This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) separately. Verify the Linux x64 archive against `SHA256SUMS`, extract it into an empty directory and run `./bin/vamp install` there once, including when upgrading from 0.0.2. Put `~/.local/bin` on your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
 
@@ -83,24 +83,9 @@ The demos are self-run. Link to each public repository's `#run-locally` section.
 
 ## Deploy
 
-The preview uses the static-assets Worker named `vampiric-web`. The production domains are managed separately. Run the deployment from a staging directory named `vampiric-web` so the CLI targets the existing Worker. Check the signed-in account and the Worker name before uploading.
+Every push to `main`, including a merged pull request, runs [Deploy website](../.github/workflows/deploy.yml). GitHub Actions builds [vampiric.dev](https://vampiric.dev/), checks the deployment with a dry run, uploads a version to `vampiric-web` and switches traffic to it. It checks both the root and `www` addresses. Cloudflare manages the domain assignments separately.
 
-```sh
-cf whoami
-(cd site/ecosystem && blood test --frozen --engine native && vamp build --release)
-stage=$(mktemp -d)/vampiric-web
-mkdir "$stage"
-cp -R site/ecosystem/dist "$stage/_site"
-diff -qr site/ecosystem/dist "$stage/_site"
-cp site/deploy/worker.config.json "$stage/"
-cd "$stage"
-cf deploy _site --dry-run
-cp worker.config.json .cloudflare/output/v1/workers/default/worker.config.json
-cf deploy --prebuilt --dry-run
-cf deploy --prebuilt
-```
-
-The staged directory contains only public files. The existing optional checker can be run from a scratch checkout with that directory as `_site/` and `tools/check_site.py` alongside. This is a manual upload. A Git push by itself does not deploy the preview.
+To redeploy, run **Deploy website** on `main` in GitHub Actions. The workflow uses the repository variable `CLOUDFLARE_ACCOUNT_ID` and secret `CLOUDFLARE_API_TOKEN`. To roll back, restore the previous version in Cloudflare and revert the change on `main`.
 
 ## Artwork
 

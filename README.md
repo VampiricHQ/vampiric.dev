@@ -1,4 +1,4 @@
-# vampiric.dev
+# [vampiric.dev](https://vampiric.dev/)
 
 Website, offline demo and benchmark experiments for [Vampiric Web](https://github.com/VampiricHQ/web), the web framework for Blood.
 
@@ -24,8 +24,8 @@ The [getting started guide](site/pages/start.html) covers installation and the p
 
 ## Explore the website
 
-- [Browse and install Vampiric Icons](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/) or [review the roadmap](https://vampiric-web.voxel-north-technologies-inc.workers.dev/roadmap/).
-- [Explore the benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).
+- [Browse and install Vampiric Icons](https://vampiric.dev/icons/) or [review the roadmap](https://vampiric.dev/roadmap/).
+- [Explore the benchmarks](https://vampiric.dev/benchmarks/) or [read the measured results](BENCHMARKS.md).
 - Run [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) or [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally) on your own machine. Try [Hemocortex](https://github.com/VampiricHQ/hemocortex) embedded or as a local server, then explore the [database comparison](benchmarks/database/).
 - [Reproduce the HTTP sweep](benchmarks/http/README.md) with the seven server implementations and the Blood harness.
 - [Build and deploy the site](site/README.md) or [open the offline demo](demo/README.md).

@@ -12,7 +12,7 @@ Use **Vampiric** for the framework, **Blood** for its language and `vamp` for it
 
 Vampiric turns a data model into forms, database migrations and tests. Its Rails-style layout helps people and coding agents find the files to change. Blood compiles the application to a native server.
 
-Introduce a real task before implementation details. Use [Night Journal](https://vampiric-web.voxel-north-technologies-inc.workers.dev/demo/) to show a blog changing from draft to published. Describe the current release as experimental. Tie server numbers to their local HTTP test and leave claims about coding-agent productivity for matched trials.
+Introduce a real task before implementation details. Use [Night Journal](https://vampiric.dev/demo/) to show a blog changing from draft to published. Describe the current release as experimental. Tie server numbers to their local HTTP test and leave claims about coding-agent productivity for matched trials.
 
 Keep *The lifeblood of your next app* as a secondary tagline for a sign-off or a campaign.
 
@@ -81,7 +81,7 @@ The [Hemocortex mark](library/marks/hemocortex.svg) uses a pink drop around a li
 
 Adapted designs include 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons. Alternate names for identical imported drawings are kept as search terms. Keep the [Lucide and Feather](library/LUCIDE.txt), [Tabler](library/TABLER.txt), [Pictogrammers](library/MDI.txt) and [Apache](library/APACHE-2.0.txt) notices supplied in the downloads.
 
-Run `python3 site/library.py` to generate the [release downloads](library/releases/) with the installable CSS, npm package and offline picker. The [site build](../site/README.md) publishes them with [the icon browser](https://vampiric-web.voxel-north-technologies-inc.workers.dev/icons/). See [installation instructions](library/README.md). Use still icons in lists and toolbars. The animated files respect reduced motion.
+Run `python3 site/library.py` to generate the [release downloads](library/releases/) with the installable CSS, npm package and offline picker. The [site build](../site/README.md) publishes them with [the icon browser](https://vampiric.dev/icons/). See [installation instructions](library/README.md). Use still icons in lists and toolbars. The animated files respect reduced motion.
 
 ```html
 <a href="/docs/journal/"><img src="/assets/still/night-journal.svg" width="24" height="24" alt=""> Night Journal</a>
