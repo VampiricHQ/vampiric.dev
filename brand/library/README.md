@@ -22,7 +22,7 @@ site, keep just the still/ files your pages use and the included notices.
 Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
 the 2026 team badge, `vi-vampiric-cloud` for the site builder’s lilac
 cloud with a wing-shaped cutout and `vi-hemocortex` for the database’s
-Skim mark, a pink drop with a cyan North Star and a tilted lilac ring.
+Keep mark, a Gothic castle with a cyan North Star above a pink blood drop.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
 
@@ -31,9 +31,12 @@ Use `vi-vampiric-site` for the code brackets on vampiric.dev,
 `vi-hemocortex-site` for the browser window on hemocortex.com.
 
 Add `vi-motion` to `vi-hemocortex`, `vi-hemocortex-icon` or
-`vi-hemocortex-site` for the four-second Scan loop. The ring sweeps up
-the drop, revealing three layers of stored data. Reduced motion shows
-the resting ring.
+`vi-hemocortex-site` for the four-second Beacon loop. The blood drop falls,
+the tower windows light up in turn and the North Star spins. Reduced
+motion shows the still castle.
+
+For Skim and its Scan animation, use `vi-original-hemocortex-skim`,
+`vi-original-hemocortex-skim-icon` or `vi-original-hemocortex-skim-site`.
 
 For Tidepool and its Pulse animation, use `vi-original-hemocortex-tidepool`,
 `vi-original-hemocortex-tidepool-icon` or `vi-original-hemocortex-tidepool-site`.

@@ -13,7 +13,7 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.5.7'
+VERSION = '1.5.8'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
 MARKS = {
     'vampiric-web': 'brand logo framework blood north star drop wings transparent mark',
@@ -24,9 +24,9 @@ MARKS = {
     'vampiric-cloud-icon': 'brand logo site builder cms cutout lilac cloud north star drop bat wings flap soar glide flight app icon night tile',
     'vampiric-cli': 'brand logo vamp cli terminal command line toolkit fangs agent north star vampire wink chomp bite drip leap prompt transparent mark',
     'vampiric-cli-icon': 'brand logo vamp cli terminal command line toolkit fangs agent north star vampire wink chomp bite drip leap prompt app icon night tile',
-    'hemocortex': 'brand logo skim scan pink blood drop tilted orbit ring lilac north star layers database relational sql storage transparent mark',
-    'hemocortex-icon': 'brand logo skim scan pink blood drop tilted orbit ring lilac north star layers database relational sql storage app icon night tile',
-    'hemocortex-site': 'brand website project hemocortex.com browser window skim scan pink blood drop ring north star database',
+    'hemocortex': 'brand logo keep beacon gothic castle towers gate cyan north star lilac pink blood drop database relational sql storage transparent mark',
+    'hemocortex-icon': 'brand logo keep beacon gothic castle towers gate cyan north star lilac pink blood drop database relational sql storage app icon night tile',
+    'hemocortex-site': 'brand website project hemocortex.com browser window keep beacon gothic castle towers gate pink blood drop north star database',
     'vampiric-site': 'brand website project vampiric.dev dev docs code brackets star drop transparent',
     'vampiriccloud-site': 'brand website project vampiric.cloud cloud marketing cursor pointer bat wings flight transparent',
     'original-vampiric': 'brand logo original vampiric web legacy archive fangs wings transparent mark',
@@ -36,6 +36,9 @@ MARKS = {
     'original-hemocortex-tidepool': 'brand logo original tidepool pulse blood drop lilac north star layers database sql storage drip bounce legacy archive transparent mark',
     'original-hemocortex-tidepool-icon': 'brand logo original tidepool pulse blood drop lilac north star layers database sql storage drip bounce legacy archive app icon night tile',
     'original-hemocortex-tidepool-site': 'brand website original hemocortex.com browser window tidepool pulse blood drop north star database legacy archive',
+    'original-hemocortex-skim': 'brand original archive legacy logo skim scan pink blood drop tilted orbit ring lilac north star layers database relational sql storage transparent mark',
+    'original-hemocortex-skim-icon': 'brand original archive legacy logo skim scan pink blood drop tilted orbit ring lilac north star layers database relational sql storage app icon night tile',
+    'original-hemocortex-skim-site': 'brand original archive legacy website project hemocortex.com browser window skim scan pink blood drop ring north star database',
     'original-vampiric-cloud': 'brand logo original vampiric cloud lilac bat wings drop site builder cms legacy archive transparent mark',
     'original-vampiric-cloud-icon': 'brand logo original vampiric cloud lilac bat wings drop site builder cms legacy archive app icon night tile',
     'original-vampiric-cloud-sky': 'brand logo original vampiric cloud sky cyan bat north star drop site builder cms legacy archive transparent mark',
@@ -150,10 +153,10 @@ def build(out, picker):
             if name in MARKS:
                 # Preserve the mark's own motion, including its reduced-motion fallback.
                 still = re.sub(r'<style>.*?</style>\n?', '', drawing, flags=re.S)
-                if name in {'hemocortex', 'hemocortex-icon', 'hemocortex-site', 'original-hemocortex-tidepool',
-                            'original-hemocortex-tidepool-icon', 'original-hemocortex-tidepool-site'}:
-                    # The scanning layers and Tidepool sparks only belong in motion.
-                    still = (source / 'marks' / 'still' / f'{name}.svg').read_text()
+                # Motion-only paths such as the Keep lights need a separate resting drawing.
+                resting = source / 'marks' / 'still' / f'{name}.svg'
+                if resting.is_file():
+                    still = resting.read_text()
                 elif name in {'vampiric-cloud', 'vampiric-cloud-icon', 'vampiriccloud-site'}:
                     # The animated cutout has its own SVG timeline. Only the
                     # resting path belongs in the static download.

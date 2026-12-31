@@ -55,6 +55,7 @@ def check_icons():
     marks = {'hemocortex', 'hemocortex-icon', 'vampiric-tech', 'vampiric-tech-icon', 'vampiric-cli', 'vampiric-cli-icon',
              'vampiric-site', 'vampiriccloud-site', 'hemocortex-site',
              'original-hemocortex-tidepool', 'original-hemocortex-tidepool-icon', 'original-hemocortex-tidepool-site',
+             'original-hemocortex-skim', 'original-hemocortex-skim-icon', 'original-hemocortex-skim-site',
              'vampiric-cloud', 'vampiric-cloud-icon',
              'vampiric-web', 'vampiric-web-icon', 'original-vampiric', 'original-vampiric-icon',
              'original-hemocortex', 'original-hemocortex-icon', 'original-vampiric-cloud', 'original-vampiric-cloud-icon',
@@ -86,6 +87,8 @@ def check_icons():
                 if file == still:
                     assert b'<animate' not in data, file
                 elif name in {'hemocortex', 'hemocortex-icon', 'hemocortex-site'}:
+                    assert b'lamp0 4s' in data and b'lamp1 4s' in data and b'star 4s' in data and b'drop 4s' in data, file
+                elif name in {'original-hemocortex-skim', 'original-hemocortex-skim-icon', 'original-hemocortex-skim-site'}:
                     assert b'storage2 4s' in data and b'tray 4s' in data, file
                 elif name in {'original-hemocortex-tidepool', 'original-hemocortex-tidepool-icon'}:
                     assert b'vi-svg-hc-drip 4s' in data and b'vi-svg-hc-signal 4s' in data, file

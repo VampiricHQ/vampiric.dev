@@ -1,7 +1,7 @@
 namespace ecosystem
 
 priv const ICON_RELEASES: str = "../../brand/library/releases"
-priv const ICON_PACKAGE: str = "vampiric-icons-1.5.7.tgz"
+priv const ICON_PACKAGE: str = "vampiric-icons-1.5.8.tgz"
 
 priv struct IconSet {
     count: str

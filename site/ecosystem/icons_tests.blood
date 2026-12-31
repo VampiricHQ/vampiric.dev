@@ -5,6 +5,8 @@ test "icon publishing accepts only the website subset of the release" {
                  "still/hemocortex-site.svg", "motion/hemocortex-site.svg",
                  "still/original-hemocortex-tidepool.svg", "motion/original-hemocortex-tidepool-icon.svg",
                  "still/original-hemocortex-tidepool-site.svg", "motion/original-hemocortex-tidepool-site.svg",
+                 "still/original-hemocortex-skim.svg", "motion/original-hemocortex-skim-icon.svg",
+                 "still/original-hemocortex-skim-site.svg", "motion/original-hemocortex-skim-site.svg",
                  "still/vampiric-tech.svg", "motion/vampiric-tech-icon.svg",
                  "still/vampiric-cloud.svg", "motion/vampiric-cloud-icon.svg",
                  "still/vampiric-site.svg", "motion/vampiric-site.svg",
@@ -24,7 +26,7 @@ test "icon publishing accepts only the website subset of the release" {
                  "motion/mdi-home.svg", "motion/tabler-2fa.svg", "package.json", "index.html"] {
         assert !web_icon(path)
     }
-    assert icon_count(15300) == "15,300" && icon_count(1007) == "1,007"
+    assert icon_count(15303) == "15,303" && icon_count(1007) == "1,007"
     let group = icon_group("pulse", "scale(.9)")
     assert group.contains("&lt;style&gt;") && !group.contains("\"") && group.contains("vi-svg-pulse")
 }

@@ -71,7 +71,7 @@ Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/a
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 202 originals include 50 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 205 originals include 53 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
@@ -83,7 +83,7 @@ The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark 
 
 The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. In the four-second loop, the bat beats its wings three times and glides as the cloud rises. The opening stays transparent throughout. Reduced motion shows the resting silhouette. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
 
-The [Hemocortex Skim mark](library/marks/hemocortex.svg) places the cyan North Star inside a pink blood drop. Keep the tilted lilac ring and the transparent corners. In the four-second Scan loop, the ring travels up the drop, revealing three database layers before returning to its resting angle. Reduced motion keeps the ring still. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
+The [Hemocortex Keep mark](library/marks/hemocortex.svg) pairs a pink gatehouse with two lilac towers. Keep the arch open around the blood drop and the cyan North Star visible in the upper window. In the four-second Beacon loop, the drop falls, the windows light up in turn and the star spins. Reduced motion shows the still castle. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 
 Search [the archive](https://vampiric.dev/icons/?q=original-&family=Signature) for earlier artwork. Append `-icon` to any of these names for its Night tile. All versions support still and animated SVGs.
 
@@ -92,6 +92,7 @@ Search [the archive](https://vampiric.dev/icons/?q=original-&family=Signature) f
 | Web wings and drop | [original-vampiric](library/marks/original-vampiric.svg) |
 | Hemocortex database inside a pink drop | [original-hemocortex](library/marks/original-hemocortex.svg) |
 | Hemocortex Tidepool and its [website icon](library/marks/original-hemocortex-tidepool-site.svg) | [original-hemocortex-tidepool](library/marks/original-hemocortex-tidepool.svg) |
+| Hemocortex Skim and its [website icon](library/marks/original-hemocortex-skim-site.svg) | [original-hemocortex-skim](library/marks/original-hemocortex-skim.svg) |
 | Cloud with the first lilac silhouette | [original-vampiric-cloud](library/marks/original-vampiric-cloud.svg) |
 | Cloud with the cyan sky and lilac wings | [original-vampiric-cloud-sky](library/marks/original-vampiric-cloud-sky.svg) |
 | Tech North Star before the badge | [original-vampiric-tech](library/marks/original-vampiric-tech.svg) |

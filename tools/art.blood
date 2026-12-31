@@ -115,7 +115,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         index += 1
     }
     icons.push("""
-        <text x="48" y="543" fill="#BD93F9">15,300 icons   /   202 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="543" fill="#BD93F9">15,303 icons   /   205 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
         <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
         """)
     icons
@@ -124,7 +124,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
 const STAGE: str = "site/ecosystem/tmp/field-guide"
 
 fn comparison(x: u64, name: str, id: str, line1: str, line2: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let art = body("library/marks/$id")?
+    let art = body(if id == "hemocortex" { "library/marks/still/$id" } else { "library/marks/$id" })?
     """
     <g transform="translate($x 0)" text-anchor="middle">
       <g transform="translate(-90 135) scale(7.5)">$art</g>
@@ -144,7 +144,7 @@ fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, 
     let identity = comparison(180, "Vampiric Web", "vampiric-web", "The framework’s open", "wings frame the star.")?
     identity.push(comparison(444, "Vampiric Tech", "vampiric-tech", "The team badge shows", "20 left and 26 right.")?)
     identity.push(comparison(708, "Vampiric Cloud", "vampiric-cloud", "The site builder’s cloud", "has a wing cutout.")?)
-    identity.push(comparison(972, "Hemocortex", "hemocortex", "Skim’s ring reveals", "three database layers.")?)
+    identity.push(comparison(972, "Hemocortex", "hemocortex", "The North Star shines", "above the castle gate.")?)
     let docs = body("library/marks/vampiric-site")?
     let cloud = body("library/marks/vampiriccloud-site")?
     let database = body("library/marks/still/hemocortex-site")?

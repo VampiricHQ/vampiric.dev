@@ -1,6 +1,12 @@
-# Vampiric Icons 1.5.7
+# Vampiric Icons 1.5.8
 
-The [Hemocortex mark](https://vampiric.dev/icons/?icon=hemocortex), [Night tile](https://vampiric.dev/icons/?icon=hemocortex-icon) and [website icon](https://vampiric.dev/icons/?icon=hemocortex-site) use Skim. Choose **Animate icon** or add `vi-motion` to play Scan. The ring sweeps up the pink drop and reveals three database layers. With reduced motion, the ring stays tilted and the North Star stays centred.
+The [Hemocortex mark](https://vampiric.dev/icons/?icon=hemocortex), [Night tile](https://vampiric.dev/icons/?icon=hemocortex-icon) and [website icon](https://vampiric.dev/icons/?icon=hemocortex-site) now show Keep, a pink gatehouse with lilac towers. Choose **Animate icon** or add `vi-motion` to play Beacon. Over four seconds, the blood drop falls, two windows light up in sequence and the North Star spins. Reduced motion keeps the castle still.
+
+Search for [original-hemocortex-skim](https://vampiric.dev/icons/?q=original-hemocortex-skim) to find the ringed drop, app tile and browser window with the Scan animation. The library includes 15,303 icons, with 53 in Signature.
+
+## 1.5.7
+
+The [Skim mark](https://vampiric.dev/icons/?icon=original-hemocortex-skim), [Night tile](https://vampiric.dev/icons/?icon=original-hemocortex-skim-icon) and [website icon](https://vampiric.dev/icons/?icon=original-hemocortex-skim-site) use a pink drop inside a tilted ring. Choose **Animate icon** or add `vi-motion` to play Scan. The ring sweeps up the pink drop and reveals three database layers. With reduced motion, the ring stays tilted and the North Star stays centred.
 
 Search for [original-hemocortex-tidepool](https://vampiric.dev/icons/?q=original-hemocortex-tidepool) to find the previous mark, app tile and website icon with the Pulse loop. The first `original-hemocortex` and its tile remain available. The library now includes 15,300 icons, with 50 in Signature.
 
@@ -34,7 +40,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `75abf69cf29cdf2b0431de80e92e3fe36a470d8274bb300d9ab060ce8d23676d` |
+| `vampiric.zip` | `aa2efa3f3a730990226a32c7a7b2f6218e31fdaebf0479dc2e54d63066a715b3` |
+| `vampiric-icons-1.5.8.tgz` | `1ac5748a7ef2f8dbced058a5cfeccd4bf9450940d687fc51eb4957a33af92115` |
 | `vampiric-icons-1.5.7.tgz` | `1afe5058e18e485a16a313a513d07ea9a232783ca6c62af997d1aafd3e59c693` |
 | `vampiric-icons-1.5.6.tgz` | `0d97faa44f8bd4a702104461cf46f5bf8ffdb2143233d356d6d7fd5a90b90277` |
 | `vampiric-icons-1.5.5.tgz` | `22a1affdd1b3be30384ea9b508dc154c05b091a577d42791ad2ad0621b6124e1` |
