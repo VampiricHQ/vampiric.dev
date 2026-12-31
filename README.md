@@ -10,7 +10,7 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 
 [Vamp CLI](https://github.com/VampiricHQ/cli) is a separate toolkit for Blood and Vampiric projects. Its goal is to be the [Vite+](https://viteplus.dev/guide/) of the Blood ecosystem. Today it creates, tests and builds Web apps, including this site. Blood version management and Cloud deployment are [planned](https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md).
 
-[Download Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/latest) · [Install for your user](https://github.com/VampiricHQ/cli#install-for-your-user) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
+[Download Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) · [Install for your user](https://github.com/VampiricHQ/cli#install-for-your-user) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
 
 ## Learn Vampiric Web
 
@@ -34,12 +34,17 @@ The [getting started guide](site/pages/start.html) covers installation and the p
 
 ## Measure static builds
 
-The [static benchmark](benchmarks/static/README.md) builds a 252-page
-publication with Vampiric Web, Astro, Eleventy, Hugo and Gatsby. The guide under
-`/docs/static/#timings` calculates medians from [75 saved measurements](benchmarks/static/generators.csv)
-and publishes the raw CSV. A [separate experiment](benchmarks/static/README.md#compare-json-and-studio)
-compares JSON and Hemocortex with an unreleased CLI. The charts at `/docs/static/#matched`
-use [108 additional timings](benchmarks/static/matched.csv). Rebuilding the website requires only the Blood and Vamp toolchains.
+The [built-in Studio renderer](benchmarks/static/BUILTIN.md) ships with Vamp CLI v0.0.4.
+The charts at `/docs/static/#builtin` use a development preview to publish
+[252 pages](benchmarks/static/builtin.csv) and [1,002 pages](benchmarks/static/builtin-1000.csv)
+from Hemocortex or JSON. The renderer was compiled when the CLI was built.
+
+The [original comparison](benchmarks/static/README.md) at `/docs/static/#timings`
+uses [75 measurements of CLI 0.0.3 and four other generators](benchmarks/static/generators.csv).
+The [earlier exporter experiment](benchmarks/static/README.md#compare-json-and-studio)
+at `/docs/static/#matched` uses [108 additional timings](benchmarks/static/matched.csv).
+Both studies include native compilation on the first build. The site calculates
+the medians from each CSV and publishes the raw timings.
 
 ## Verify the saved runs
 

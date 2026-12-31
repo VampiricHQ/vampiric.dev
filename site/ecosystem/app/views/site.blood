@@ -66,7 +66,7 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     register_page(mut pages, "/roadmap/", layout(.{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?, "Roadmap")?)
     register_page(mut pages, "/doctrine/", layout(.{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?)
     register_page(mut pages, "/why-blood/", layout(.{ title: "Why Blood? · Vampiric", description: "Why typed effects, generated HTTP services and incremental testing matter for a web framework." }, why_blood()?, "Why Blood?")?)
-    add_guides(mut pages)?
+    add_guides(mut pages, out)?
     let demo = std.sys.Fs.read_text("../../demo/index.html")?
         .replace("<main>", "<main><a href=\"/docs/journal/\" style=\"color:#8be9fd;display:inline-block;margin:8px 0 22px\">← Back to the guide</a>")
         .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
@@ -107,9 +107,6 @@ priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.
     fails { std.sys.IoError, std.Malformed } {
     let root = "../../benchmarks/http"
     std.sys.Fs.make_dir_all("$out/benchmarks/results")?
-    std.sys.Fs.write("$out/benchmarks/results/static-builds.csv", std.sys.Fs.read(STATIC_PAIRS)?)?
-    std.sys.Fs.write("$out/benchmarks/results/static-generators.csv", std.sys.Fs.read(STATIC_TIMES)?)?
-    std.sys.Fs.write("$out/benchmarks/results/static-matched.csv", std.sys.Fs.read(STATIC_MATCHED)?)?
     for name in ["summary.csv", "latest.json"] {
         let data = std.sys.Fs.read("$root/results/$name")?
         let digest = if name == "summary.csv" {

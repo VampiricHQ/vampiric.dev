@@ -55,11 +55,33 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert guide.contains("post_images") && guide.contains("asset_id") && guide.contains("position")
         assert guide.contains("id=\"timings\"") && guide.contains("/benchmarks/results/static-builds.csv")
         assert !guide.contains("@build-times") && !guide.contains("@matched-times")
-        assert guide.count("class=\"build-run\"") == 6
-        for name in ["vamp", "astro", "eleventy", "hugo", "gatsby"] {
-            assert guide.count("data-generator=\"$name\"") == 6
+        assert !guide.contains("@builtin-times") && !guide.contains("@large-times")
+        assert guide.count("class=\"build-run\"") == 12
+        for name in ["vamp", "eleventy", "hugo"] {
+            assert guide.count("data-generator=\"$name\"") == 12
         }
-        assert guide.count("data-generator=\"json\"") == 3
+        for name in ["json", "astro", "gatsby"] {
+            assert guide.count("data-generator=\"$name\"") == 9
+        }
+        assert home.contains("href=\"/docs/static/#builtin\"")
+        let benchmarks = std.sys.Fs.read_text(dir.join("benchmarks/index.html")?)?
+        assert benchmarks.contains("href=\"/docs/static/#builtin\"")
+        assert benchmarks.contains("href=\"/docs/static/#builtin-1000\"")
+        assert guide.contains("id=\"builtin\"") && guide.contains("id=\"builtin-1000\"")
+        assert guide.contains("VAMP_STATIC_CACHE=0") && guide.contains("Vamp CLI 0.0.3")
+        assert guide.contains("id=\"native-build\"") && guide.contains("XDG_CACHE_HOME")
+        assert guide.contains("VAMP_STATIC_CACHE=0 vamp build --release --feed stories.json")
+        assert guide.contains("Measured on a development preview") && guide.contains("Vamp CLI v0.0.4")
+        assert guide.contains("vamp build --release --feed stories.json")
+        let small = guide.split("id=\"builtin\"")[1].split("id=\"builtin-1000\"")[0]
+        let large = guide.split("id=\"builtin-1000\"")[1].split("id=\"builtin-method\"")[0]
+        assert small.contains(build_comparison(std.sys.Fs.read_text(STATIC_BUILTIN)?, .Matched)?)
+        assert large.contains(build_comparison(std.sys.Fs.read_text(STATIC_LARGE)?, .Focused)?)
+        for (source, name) in [("builtin.csv", "static-builtin.csv"), ("builtin-1000.csv", "static-builtin-1000.csv"),
+                               ("BUILTIN.md", "static-builtin-method.txt")] {
+            assert guide.contains("/benchmarks/results/$name")
+            assert std.sys.Fs.read(dir.join("benchmarks/results/$name")?)? == std.sys.Fs.read("../../benchmarks/static/$source")?
+        }
         assert guide.contains("id=\"matched\"") && guide.contains("unreleased")
         assert guide.contains("/benchmarks/results/static-matched.csv")
         assert std.sys.Fs.read(dir.join("benchmarks/results/static-matched.csv")?)? == std.sys.Fs.read(STATIC_MATCHED)?
@@ -112,15 +134,35 @@ test "comparison validates all five trials and reports each generator's median" 
 test "the unreleased exporter comparison uses six trials and averages both middle samples" {
     provide { std.sys.SystemFs } {
         let samples = std.sys.Fs.read_text(STATIC_MATCHED)?
-        let comparison = build_comparison(samples, true)?
+        let comparison = build_comparison(samples, .Matched)?
         for value in ["5710.8", "12.8", "13.5", "4577.1", "10.4", "10.6", "40.6", "39.5", "35.2"] {
             assert comparison.contains("<strong>$value ms</strong>")
         }
         assert (try build_comparison(samples)) is .Err(_)
-        assert (try build_comparison(std.sys.Fs.read_text(STATIC_TIMES)?, true)) is .Err(_)
-        assert (try build_comparison(samples.replace("6,edit,json", "6,edit,vamp"), true)) is .Err(_)
-        assert (try build_comparison(samples.replace("json_ns", "vamp_ns"), true)) is .Err(_)
+        assert (try build_comparison(std.sys.Fs.read_text(STATIC_TIMES)?, .Matched)) is .Err(_)
+        assert (try build_comparison(samples.replace("6,edit,json", "6,edit,vamp"), .Matched)) is .Err(_)
+        assert (try build_comparison(samples.replace("json_ns", "vamp_ns"), .Matched)) is .Err(_)
         let field = samples.lines()[18].split(",")[4]
-        assert (try build_comparison(samples.replace(field, "0"), true)) is .Err(_)
+        assert (try build_comparison(samples.replace(field, "0"), .Matched)) is .Err(_)
+    }
+}
+
+test "the built-in starter charts use the measured six-way and four-way rotations" {
+    provide { std.sys.SystemFs } {
+        let small = std.sys.Fs.read_text(STATIC_BUILTIN)?
+        let large = std.sys.Fs.read_text(STATIC_LARGE)?
+        let chart = build_comparison(small, .Matched)?
+        let focused = build_comparison(large, .Focused)?
+        for value in ["17.5", "11.5", "1702.2", "685.7", "76.6", "18741.6", "26.1", "17.8", "22.9", "17.6"] {
+            assert chart.contains("<strong>$value ms</strong>")
+        }
+        for value in ["104.0", "43.8", "209.3", "1226.0", "135.4", "78.5", "124.5", "74.5"] {
+            assert focused.contains("<strong>$value ms</strong>")
+        }
+        assert !focused.contains("Astro") && !focused.contains("Gatsby")
+        assert (try build_comparison(small, .Focused)) is .Err(_)
+        assert (try build_comparison(large, .Matched)) is .Err(_)
+        assert (try build_comparison(large.replace("1,edit,hugo", "1,edit,json"), .Focused)) is .Err(_)
+        assert (try build_comparison(large.replace("hugo_ns,eleventy_ns", "eleventy_ns,hugo_ns"), .Focused)) is .Err(_)
     }
 }

@@ -1,5 +1,10 @@
 # Building the same 252 pages with five static generators
 
+The [new built-in renderer comparison](BUILTIN.md) measures the development
+CLI from an empty cache at **252 and 1,002 pages**. It covers Studio and the
+same JSON feed used by Hugo and Eleventy. The dated measurements below
+describe earlier versions.
+
 [See the charts](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/static/#timings) · [Download the 75 raw timings](generators.csv)
 
 Each build starts a new process. The publication contains 250 short articles, a homepage, an archive, two shared PNGs and a stylesheet. A private draft must stay out of the output. The first run starts with a prepared project and no previous site output. We then run the command again unchanged and once more after revising the newest article.

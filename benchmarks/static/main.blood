@@ -9,9 +9,8 @@ priv fn body_at(path: str) -> str needs { std.sys.Fs } fails { std.sys.IoError }
     content[0].replace(" />", ">").replace("/>", ">")
 }
 
-priv fn verify_output(root: str, revision: u64, b: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn verify_output(root: str, rows: [Story], b: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let a = "$root/field_notes/dist"
-    let rows = stories(revision)?
     let links = Vec.new<str>()
     for i in 0..rows.len() {
         let item = rows[rows.len() - i - 1]
@@ -63,17 +62,25 @@ priv fn compare_tree(left: str, right: str) needs { std.sys.Fs } fails { std.sys
     }
 }
 
-priv fn verify(root: str, revision: u64, matched: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
-    if matched {
-        check_feeds(root, revision, true)?
+priv fn verify(root: str, revision: u64, mode: Comparison) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if !(mode is .Original) {
+        check_feeds(root, revision, mode)?
         compare_tree("$root/field_notes/dist", "$root/json/field_notes/dist")?
     }
-    for folder in ["astro/dist", "eleventy/dist", "hugo/public", "gatsby/public"] {
-        verify_output(root, revision, "$root/$folder")?
+    let rows = stories(revision, mode)?
+    let outputs: Vec<str> = if mode is .Focused(_) { ["hugo/public", "eleventy/dist"] }
+        else { ["astro/dist", "eleventy/dist", "hugo/public", "gatsby/public"] }
+    for folder in outputs {
+        verify_output(root, rows, "$root/$folder")?
     }
 }
 
-priv fn build(root: str, tool: str) -> u64 needs { std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+priv fn vamp_build_args(root: str, tool: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    if tool == "json" && matching_source(root, FEED_SOURCE)? { return ["build", "--release", "--feed", "stories.json"] }
+    ["build", "--release"]
+}
+
+priv fn build(root: str, tool: str) -> u64 needs { std.sys.Process, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError } {
     let command = if tool == "vamp" || tool == "json" {
         std.sys.command("vamp")
     } else if tool == "hugo" {
@@ -86,7 +93,7 @@ priv fn build(root: str, tool: str) -> u64 needs { std.sys.Process, std.sys.Cloc
         "json" => "$root/json/field_notes",
         _ => "$root/$tool",
     }
-    if tool == "vamp" || tool == "json" { command.args = ["build", "--release"] }
+    if tool == "vamp" || tool == "json" { command.args = vamp_build_args(root, tool)? }
     if tool == "astro" || tool == "gatsby" { command.args = ["build"] }
     command.timeout_ns = 300_000_000_000
     let start = std.sys.Clock.now()
@@ -98,27 +105,34 @@ priv fn build(root: str, tool: str) -> u64 needs { std.sys.Process, std.sys.Cloc
     elapsed
 }
 
-priv fn generators(matched: bool) -> Vec<str> {
-    if matched { ["vamp", "json", "astro", "eleventy", "hugo", "gatsby"] }
-    else { ["vamp", "astro", "eleventy", "hugo", "gatsby"] }
+priv fn generators(mode: Comparison) -> Vec<str> {
+    match mode {
+        .Original => ["vamp", "astro", "eleventy", "hugo", "gatsby"],
+        .Matched => ["vamp", "json", "astro", "eleventy", "hugo", "gatsby"],
+        .Focused(_) => ["vamp", "json", "hugo", "eleventy"],
+    }
 }
 
-priv fn round(root: str, number: u64, matched: bool) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio }
+priv fn round(root: str, number: u64, mode: Comparison) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Stdio }
     fails { std.sys.IoError } {
-    for path in ["field_notes/dist", "gatsby/public", "gatsby/.cache", "astro/dist", "astro/.astro",
-        "astro/node_modules/.astro", "astro/node_modules/.vite", "eleventy/dist", "hugo/public", "hugo/resources"] {
+    let paths: Vec<str> = ["field_notes/dist", "eleventy/dist", "hugo/public", "hugo/resources"]
+    if !(mode is .Original) { paths.push("json/field_notes/dist") }
+    if !(mode is .Focused(_)) {
+        for path in ["gatsby/public", "gatsby/.cache", "astro/dist", "astro/.astro", "astro/node_modules/.astro", "astro/node_modules/.vite"] {
+            paths.push(path.clone())
+        }
+    }
+    for path in paths {
         if std.sys.Fs.exists("$root/$path")? { fail std.sys.io(.Invalid, "expected a fresh fixture, found $path") }
     }
-    if matched && std.sys.Fs.exists("$root/json/field_notes/dist")? {
-        fail std.sys.io(.Invalid, "expected a fresh JSON fixture")
-    }
+    if mode is .Focused(_) { check_feeds(root, 0, mode)? }
     let revision = 0u64
-    let tools = generators(matched)
+    let tools = generators(mode)
     let start = number - 1
     for scenario in ["first", "unchanged", "edit"] {
         if scenario == "edit" {
             revision += 1
-            edit(root, revision, matched)?
+            edit(root, revision, mode)?
         }
         // Rotate a full cycle across the independent projects. Each tool
         // occupies every position once per scenario, including the first slot.
@@ -127,7 +141,7 @@ priv fn round(root: str, number: u64, matched: bool) needs { std.sys.Fs, std.sys
             let idx = (start + i) % tools.len()
             times[idx] = build(root, tools[idx])?
         }
-        verify(root, revision, matched)?
+        verify(root, revision, mode)?
         let line = "$number,$scenario,${tools[start]}"
         for elapsed in times { line.push(",$elapsed") }
         std.sys.Stdio.write_out("$line\n")?
@@ -138,25 +152,43 @@ priv fn round(root: str, number: u64, matched: bool) needs { std.sys.Fs, std.sys
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Clock }
     fails { std.sys.IoError } {
     let args = std.os.args()
-    if args.len() < 2 || args.len() > 3 { return 2 }
+    if args.len() < 2 || args.len() > 4 { return 2 }
     let root = std.sys.Fs.resolve(args[0])?
-    if args[1] == "prepare-matched" && args.len() == 2 { prepare(root, true)? }
+    if args[1] == "prepare-focused" || args[1] == "focused" || args[1] == "verify-focused" {
+        if args.len() != (if args[1] == "prepare-focused" { 3u64 } else { 4u64 }) { return 2 }
+        let count = args[args.len()-1].parse_u64() ?? return 2
+        // Keep a full five-item home page and fit the starter's 32 MiB feed limit.
+        if count < 5 || count > 65_536 { return 2 }
+        let mode = Comparison.Focused(count)
+        if args[1] == "prepare-focused" { prepare(root, mode)? }
+        else {
+            let value = args[2].parse_u64() ?? return 2
+            if args[1] == "verify-focused" {
+                if value > 1 { return 2 }
+                verify(root, value, mode)?
+            } else {
+                if value < 1 || value > generators(mode).len() { return 2 }
+                round(root, value, mode)?
+            }
+        }
+    }
+    else if args[1] == "prepare-matched" && args.len() == 2 { prepare(root, .Matched)? }
     else if args[1] == "prepare-json" && args.len() == 2 { prepare_json(root)? }
-    else if args[1] == "verify-matched" {
+    else if args[1] == "verify-matched" && args.len() <= 3 {
         let revision = if args.len() == 2 { 0u64 } else { args[2].parse_u64() ?? return 2 }
         if revision > 1 { return 2 }
-        verify(root, revision, true)?
+        verify(root, revision, .Matched)?
     } else if args[1] == "matched" && args.len() == 3 {
         let trial = args[2].parse_u64() ?? return 2
         if trial < 1 || trial > 6 { return 2 }
-        round(root, trial, true)?
+        round(root, trial, .Matched)?
     } else if args.len() == 2 {
-        if args[1] == "prepare" { prepare(root, false)? }
-        else if args[1] == "verify" { verify(root, 0, false)? }
+        if args[1] == "prepare" { prepare(root, .Original)? }
+        else if args[1] == "verify" { verify(root, 0, .Original)? }
         else {
             let trial = args[1].parse_u64() ?? return 2
             if trial < 1 || trial > 5 { return 2 }
-            round(root, trial, false)?
+            round(root, trial, .Original)?
         }
     } else { return 2 }
     0

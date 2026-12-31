@@ -1,0 +1,53 @@
+namespace static_bench
+
+// Confirm reporting precision and rotation without asserting a winner.
+priv fn checked_row(rows: [str], tools: [str], index: u64) -> str fails { std.Malformed } {
+    let label = match tools[index] {
+        "vamp" => "Vampiric Web · Hemocortex",
+        "json" => "Vampiric Web · JSON",
+        "hugo" => "Hugo · JSON",
+        "eleventy" => "Eleventy · JSON",
+        "astro" => "Astro · JSON",
+        "gatsby" => "Gatsby · JSON",
+        _ => fail std.Malformed { at: index },
+    }
+    let result = "| $label |"
+    let phases = ["first", "unchanged", "edit"]
+    for phase in 0..phases.len() {
+        let samples = Vec.new<u64>()
+        for trial in 0..tools.len() {
+            let position = 1 + trial * phases.len() + phase
+            let row = rows[position].split(",")
+            let invalid = std.Malformed { at: position }
+            if row.len() != tools.len() + 3 || row[0] != "${trial + 1}" ||
+               row[1] != phases[phase] || row[2] != tools[(trial + phase) % tools.len()] { fail invalid }
+            let time = row[3 + index].parse_u64() ?? fail invalid
+            if time == 0 || time > 300_000_000_000 { fail invalid }
+            samples.push(time)
+        }
+        samples.sort_by { a, b => a.cmp(b) }
+        let mid = samples.len() / 2
+        let tenths = (samples[mid - 1] + samples[mid] + 100_000) / 200_000
+        result.push(" ${tenths / 10}.${tenths % 10} |")
+    }
+    result
+}
+
+test "reported publication medians follow both complete CSV rotations" {
+    provide { std.sys.SystemFs } {
+        let report = std.sys.Fs.read_text("BUILTIN.md")?
+        let sections = report.split_once("## 1,002 pages")?
+        for large in [false, true] {
+            let tools = generators(if large { .Focused(1000) } else { .Matched })
+            let table = if large { sections.after } else { sections.before }
+            let file = if large { "builtin-1000.csv" } else { "builtin.csv" }
+            let rows = std.sys.Fs.read_text(file)?.trim().lines()
+            let header = "trial,scenario,first"
+            for name in tools { header.push(",${name}_ns") }
+            assert rows.len() == 1 + tools.len() * 3 && rows[0] == header
+            for i in 0..tools.len() {
+                assert table.lines().contains(checked_row(rows, tools, i)?)
+            }
+        }
+    }
+}

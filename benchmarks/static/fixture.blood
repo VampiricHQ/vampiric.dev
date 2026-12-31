@@ -1,5 +1,13 @@
 namespace static_bench
 
+// Counts are published articles. Every feed also has one private draft.
+@derive(Copy)
+priv enum Comparison { Original, Matched, Focused(u64) }
+
+priv fn post_count(mode: Comparison) -> u64 {
+    if mode is .Focused(count) { count } else { 250 }
+}
+
 @derive(std.Json)
 priv struct Story {
     slug: str
@@ -36,15 +44,16 @@ priv fn cover_id(filename: str) -> str needs { std.sys.Fs } fails { std.sys.IoEr
     std.enc.hex_str(std.crypto.sha256(bytes))
 }
 
-priv fn stories(revision: u64) -> Vec<Story> needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn stories(revision: u64, mode: Comparison) -> Vec<Story> needs { std.sys.Fs } fails { std.sys.IoError } {
     let photos = [cover_id("identity")?, cover_id("project")?]
     let records: Vec<Story> = [
         Story { slug: "first-frost", title: "First frost", published: true,
             body: "Before sunrise the whole garden turned silver. By breakfast only the north side of the fence still held a line of ice." },
         Story { slug: "field-draft", title: "Field notes", published: false, body: "A private draft for tomorrow." }
     ]
-    for id in 3u64..252u64 {
-        let edit = if id == 251 { revision } else { 0 }
+    let last = post_count(mode) + 1
+    for id in 3u64..(last + 1) {
+        let edit = if id == last { revision } else { 0 }
         let body = "At sunrise we returned to plot $id to record the first leaves of the season. Notebook revision $edit.\nAt the end of the path the soil was still damp. The old pear tree was the first to flower this year, two days before the row of plums."
         records.push(Story { slug: "plot-$id", title: "Plot $id", published: true, body,
             cover: photos[id % 2].clone(), alt: "Notebook plate $id" })
@@ -52,24 +61,41 @@ priv fn stories(revision: u64) -> Vec<Story> needs { std.sys.Fs } fails { std.sy
     records
 }
 
-// Keep the generated package name, lockfile and views identical. Install
-// the benchmark-only reader in an independent copy before starting a trial.
+priv const FEED_SOURCE: str = "app/models/publication_feed.blood"
+
+// Both copies must support the same input and browser modes.
+priv fn matching_source(root: str, file: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let app = "$root/field_notes/$file"
+    let project = "$root/json/field_notes/$file"
+    let present = std.sys.Fs.exists(app)?
+    if present != std.sys.Fs.exists(project)? || (present && std.sys.Fs.read(app)? != std.sys.Fs.read(project)?) {
+        fail std.sys.io(.Invalid, "expected matching generated projects: $file")
+    }
+    present
+}
+
+// Keep the package name, lockfile and views identical. Only older starters
+// need the benchmark reader and a replacement exporter entry point.
 priv fn install_feed(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let app = "$root/field_notes"
     let project = "$root/json/field_notes"
     for file in ["package.blood", "package.lock", "workspace.blood", "app/views/publication.blood",
                  "app/models/publication.blood", "config/static.blood", "public/assets/vamp.css"] {
-        if std.sys.Fs.read("$app/$file")? != std.sys.Fs.read("$project/$file")? {
-            fail std.sys.io(.Invalid, "expected matching generated projects: $file")
+        if !matching_source(root, file)? {
+            fail std.sys.io(.Invalid, "expected generated source: $file")
         }
+    }
+    for file in ["clients/browser/package.blood", "clients/browser/main.blood", "clients/browser/start.js"] {
+        matching_source(root, file)?
     }
     if std.sys.Fs.exists("$project/app/models/feed.blood")? || std.sys.Fs.exists("$project/stories.json")? {
         fail std.sys.io(.Invalid, "use a fresh copy of field_notes")
     }
-    let entry = std.sys.Fs.read("json/static.blood.in")?
-    let reader = std.sys.Fs.read("json/feed.blood.in")?
-    std.sys.Fs.write("$project/app/models/feed.blood", reader)?
-    std.sys.Fs.write("$project/config/static.blood", entry)?
+    if !matching_source(root, FEED_SOURCE)? {
+        let entry = std.sys.Fs.read("json/static.blood.in")?
+        let reader = std.sys.Fs.read("json/feed.blood.in")?
+        std.sys.Fs.write("$project/app/models/feed.blood", reader)?
+        std.sys.Fs.write("$project/config/static.blood", entry)?
+    }
     std.sys.Fs.make_dir_all("$project/public/media")?
     for photo in ["identity", "project"] {
         let bytes = std.sys.Fs.read("../../brand/previews/$photo.png")?
@@ -77,19 +103,23 @@ priv fn install_feed(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     }
 }
 
-priv fn write_feed(root: str, rows: Vec<Story>, matched: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let feed = std.json.encode(rows)
-    for folder in ["gatsby", "astro", "eleventy", "hugo/data"] {
-        std.sys.write_text("$root/$folder/stories.json", feed)?
-    }
-    if matched { std.sys.write_text("$root/json/field_notes/stories.json", feed)? }
+priv fn feed_folders(mode: Comparison) -> Vec<str> {
+    if mode is .Focused(_) { return ["json/field_notes", "hugo/data", "eleventy"] }
+    let folders: Vec<str> = ["gatsby", "astro", "eleventy", "hugo/data"]
+    if mode is .Matched { folders.push("json/field_notes") }
+    folders
 }
 
-priv fn check_feeds(root: str, revision: u64, include_vamp: bool) needs { std.sys.Fs } fails { std.sys.IoError } {
-    let feed = std.bytes.of_str(std.json.encode(stories(revision)?))
-    let folders: Vec<str> = ["gatsby", "astro", "eleventy", "hugo/data"]
-    if include_vamp { folders.push("json/field_notes") }
-    for folder in folders {
+priv fn write_feed(root: str, rows: Vec<Story>, mode: Comparison) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let feed = std.json.encode(rows)
+    for folder in feed_folders(mode) {
+        std.sys.write_text("$root/$folder/stories.json", feed)?
+    }
+}
+
+priv fn check_feeds(root: str, revision: u64, mode: Comparison) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let feed = std.bytes.of_str(std.json.encode(stories(revision, mode)?))
+    for folder in feed_folders(mode) {
         if std.sys.Fs.read("$root/$folder/stories.json")? != feed {
             fail std.sys.io(.Invalid, "different input: $folder/stories.json")
         }
@@ -98,15 +128,16 @@ priv fn check_feeds(root: str, revision: u64, include_vamp: bool) needs { std.sy
 
 // Extend an existing five-generator fixture without replaying its inserts.
 priv fn prepare_json(root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
-    check_feeds(root, 0, false)?
+    check_feeds(root, 0, .Original)?
     install_feed(root)?
     std.sys.Fs.write("$root/json/field_notes/stories.json", std.sys.Fs.read("$root/gatsby/stories.json")?)?
 }
 
-priv fn prepare(root: str, matched: bool) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
-    if matched { install_feed(root)? }
+priv fn prepare(root: str, mode: Comparison) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    if !(mode is .Original) { install_feed(root)? }
     std.sys.Fs.make_dir_all("$root/hugo/data")?
-    let assets = ["gatsby/static", "astro/public", "eleventy/public", "hugo/static"]
+    let assets: Vec<str> = if mode is .Focused(_) { ["hugo/static", "eleventy/public"] }
+        else { ["gatsby/static", "astro/public", "eleventy/public", "hugo/static"] }
     let view = std.sys.Fs.read_text("$root/field_notes/app/views/publication.blood") ?? fail std.sys.io(.Invalid, "starter view")
     let parts = view.split("\"\"\"")
     if parts.len() < 3 || !parts[1].contains(":root") { fail std.sys.io(.Invalid, "expected the starter stylesheet") }
@@ -124,7 +155,7 @@ priv fn prepare(root: str, matched: bool) needs { std.sys.Fs, std.sys.Process } 
             std.sys.Fs.write("$root/$folder/media/${cover_id(photo)?}.png", bytes)?
         }
     }
-    let rows = stories(0)?
+    let rows = stories(0, mode)?
     let inserts = Vec.new<str>()
     for i in 2..rows.len() {
         let row = rows[i]
@@ -136,16 +167,17 @@ priv fn prepare(root: str, matched: bool) needs { std.sys.Fs, std.sys.Process } 
             inserts.truncate(0)
         }
     }
-    write_feed(root, rows, matched)?
+    write_feed(root, rows, mode)?
 }
 
-priv fn edit(root: str, revision: u64, matched: bool) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
-    let before = stories(revision - 1)?
-    let after = stories(revision)?
-    let last = before[250]
-    let cells: Vec<str> = ["251", last.slug.clone(), last.title.clone(), last.body.clone(), "true", last.cover.clone(), last.alt.clone()]
+priv fn edit(root: str, revision: u64, mode: Comparison) needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let before = stories(revision - 1, mode)?
+    let after = stories(revision, mode)?
+    let index = before.len() - 1
+    let last = before[index]
+    let cells: Vec<str> = ["${index + 1}", last.slug.clone(), last.title.clone(), last.body.clone(), "true", last.cover.clone(), last.alt.clone()]
     let original = std.json.encode(cells)
-    let body = std.json.encode(after[250].body)
+    let body = std.json.encode(after[index].body)
     call(root, "save", "{\"table\":\"posts\",\"changes\":[{\"op\":\"update\",\"original\":$original,\"values\":{\"body\":$body}}]}")?
-    write_feed(root, after, matched)?
+    write_feed(root, after, mode)?
 }

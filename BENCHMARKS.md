@@ -4,6 +4,16 @@ The [HTTP report](benchmarks/http/report/index.html) compares seven servers.
 The [local search experiment](benchmarks/search/README.md) records tool timings
 and response sizes. See the [framework evaluations](https://github.com/VampiricHQ/web/blob/main/BENCHMARKS.md) for browser and agent experiments.
 
+## Static builds
+
+The [Studio starter comparison](benchmarks/static/BUILTIN.md) measures first
+builds and rebuilds for 252 and 1,002 pages, with both Hemocortex and JSON
+inputs. The measured development preview includes the renderer that ships
+with Vamp CLI v0.0.4. Blood compiled that renderer as part of the CLI.
+The [earlier comparisons](benchmarks/static/README.md) include compiling the
+project’s native exporter on the first build. Each report links to the raw
+command timings.
+
 ## Databases in Vampiric applications
 
 Try [Nightwire](https://github.com/VampiricHQ/nightwire#run-locally), [Coven](https://github.com/VampiricHQ/coven#run-locally) and [Fangmates](https://github.com/VampiricHQ/fangmates#run-locally) on your own machine. Hemocortex runs inside the app or as a separate server with the same models and SQL interface.

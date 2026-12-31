@@ -5,8 +5,8 @@ test "identical source feed has one private row and one controlled edit" {
         std.sys.Fs.make_dir_all("../../brand/previews")?
         std.sys.write_text("../../brand/previews/project.png", "first")?
         std.sys.write_text("../../brand/previews/identity.png", "second")?
-        let before = stories(0)?
-        let after = stories(1)?
+        let before = stories(0, .Matched)?
+        let after = stories(1, .Matched)?
         assert before.len() == 251 && after.len() == before.len()
         let changed = 0u64
         let hidden = 0u64
@@ -30,15 +30,122 @@ test "main content comparison tolerates React image syntax and rejects extra reg
     }
 }
 
-test "both benchmark formats preserve their tool order" {
-    assert generators(false) == ["vamp", "astro", "eleventy", "hugo", "gatsby"]
-    assert generators(true) == ["vamp", "json", "astro", "eleventy", "hugo", "gatsby"]
+test "each benchmark format preserves its CSV order" {
+    assert generators(.Original) == ["vamp", "astro", "eleventy", "hugo", "gatsby"]
+    assert generators(.Matched) == ["vamp", "json", "astro", "eleventy", "hugo", "gatsby"]
+    assert generators(.Focused(1000)) == ["vamp", "json", "hugo", "eleventy"]
+}
+
+test "focused mode edits the newest post at scale and only uses the three selected JSON readers" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("../../brand/previews")?
+        std.sys.write_text("../../brand/previews/project.png", "first")?
+        std.sys.write_text("../../brand/previews/identity.png", "second")?
+        for name in ["eleventy", "hugo/data", "json/field_notes"] {
+            std.sys.Fs.make_dir_all("/run/$name")?
+        }
+        let mode = Comparison.Focused(1000)
+        let before = stories(0, mode)?
+        let after = stories(1, mode)?
+        assert before.len() == 1001 && after.len() == 1001
+        for i in 0..1000 {
+            assert before[i].body == after[i].body
+            assert before[i].published == (i != 1)
+        }
+        assert before[1000].published && before[1000].slug == "plot-1001"
+        assert before[1000].body != after[1000].body
+        write_feed("/run", before, mode)?
+        check_feeds("/run", 0, mode)?
+        assert (try check_feeds("/run", 0, .Focused(250))) is .Err(_)
+        write_feed("/run", after, mode)?
+        check_feeds("/run", 1, mode)?
+        assert !std.sys.Fs.exists("/run/astro")? && !std.sys.Fs.exists("/run/gatsby")?
+        std.sys.write_text("/run/hugo/data/stories.json", "[]")?
+        assert (try check_feeds("/run", 1, mode)) is .Err(_)
+    }
+}
+
+priv fn paired_starters() needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all("../../brand/previews")?
+    std.sys.write_text("../../brand/previews/project.png", "first")?
+    std.sys.write_text("../../brand/previews/identity.png", "second")?
+    for name in ["gatsby", "astro", "eleventy", "hugo/data"] {
+        std.sys.Fs.make_dir_all("/run/$name")?
+    }
+    write_feed("/run", stories(0, .Original)?, .Original)?
+    for dir in ["/run/field_notes", "/run/json/field_notes"] {
+        for folder in ["app/models", "app/views", "public/assets", "config"] {
+            std.sys.Fs.make_dir_all("$dir/$folder")?
+        }
+        for file in ["package.blood", "package.lock", "workspace.blood", "app/views/publication.blood",
+                     "app/models/publication.blood", "config/static.blood", "public/assets/vamp.css"] {
+            std.sys.write_text("$dir/$file", "original")?
+        }
+    }
+}
+
+test "generated feed mode keeps the original sources and optional browser module in both projects" {
+    provide { std.sys.MemFs } {
+        paired_starters()?
+        for dir in ["/run/field_notes", "/run/json/field_notes"] {
+            std.sys.write_text("$dir/$FEED_SOURCE", "reader")?
+            std.sys.Fs.make_dir_all("$dir/clients/browser")?
+            for name in ["package.blood", "main.blood", "start.js"] {
+                std.sys.write_text("$dir/clients/browser/$name", "client")?
+            }
+        }
+        prepare_json("/run")?
+        check_feeds("/run", 0, .Matched)?
+        for dir in ["/run/field_notes", "/run/json/field_notes"] {
+            assert std.sys.Fs.read_text("$dir/config/static.blood")? == "original"
+            assert std.sys.Fs.read_text("$dir/$FEED_SOURCE")? == "reader"
+            assert std.sys.Fs.read_text("$dir/clients/browser/start.js")? == "client"
+            assert !std.sys.Fs.exists("$dir/app/models/feed.blood")?
+        }
+        let id = cover_id("project")?
+        assert std.sys.Fs.read_text("/run/json/field_notes/public/media/$id.png")? == "first"
+        assert vamp_build_args("/run", "vamp")? == ["build", "--release"]
+        assert vamp_build_args("/run", "json")? == ["build", "--release", "--feed", "stories.json"]
+    }
+}
+
+test "older starters install the benchmark reader in only the JSON project" {
+    provide { std.sys.MemFs } {
+        paired_starters()?
+        std.sys.Fs.make_dir_all("json")?
+        std.sys.write_text("json/static.blood.in", "entry")?
+        std.sys.write_text("json/feed.blood.in", "reader")?
+        prepare_json("/run")?
+        check_feeds("/run", 0, .Matched)?
+        assert std.sys.Fs.read_text("/run/field_notes/config/static.blood")? == "original"
+        assert !std.sys.Fs.exists("/run/field_notes/app/models/feed.blood")?
+        assert std.sys.Fs.read_text("/run/json/field_notes/config/static.blood")? == "entry"
+        assert std.sys.Fs.read_text("/run/json/field_notes/app/models/feed.blood")? == "reader"
+        assert vamp_build_args("/run", "vamp")? == ["build", "--release"]
+        assert vamp_build_args("/run", "json")? == ["build", "--release"]
+    }
+}
+
+test "preparation rejects different feed readers or browser inputs before modifying the exporter" {
+    provide { std.sys.MemFs } {
+        paired_starters()?
+        std.sys.write_text("/run/json/field_notes/$FEED_SOURCE", "reader")?
+        assert (try install_feed("/run")) is .Err(_)
+        std.sys.write_text("/run/field_notes/$FEED_SOURCE", "different")?
+        assert (try install_feed("/run")) is .Err(_)
+        std.sys.write_text("/run/field_notes/$FEED_SOURCE", "reader")?
+        std.sys.Fs.make_dir_all("/run/field_notes/clients/browser")?
+        std.sys.write_text("/run/field_notes/clients/browser/start.js", "client")?
+        assert (try install_feed("/run")) is .Err(_)
+        assert !std.sys.Fs.exists("/run/json/field_notes/app/models/feed.blood")?
+        assert std.sys.Fs.read_text("/run/json/field_notes/config/static.blood")? == "original"
+    }
 }
 
 test "the matched results contain six complete rotations and reproduce the documented medians" {
     provide { std.sys.SystemFs } {
         let rows = std.sys.Fs.read_text("matched.csv")?.trim().lines()
-        let tools = generators(true)
+        let tools = generators(.Matched)
         let phases = ["first", "unchanged", "edit"]
         assert rows.len() == 1 + tools.len() * phases.len()
         assert rows[0] == "trial,scenario,first,vamp_ns,json_ns,astro_ns,eleventy_ns,hugo_ns,gatsby_ns"
@@ -73,13 +180,13 @@ test "all five JSON readers see the same revision and stale edits are rejected" 
         for name in ["gatsby", "astro", "eleventy", "hugo/data", "json/field_notes"] {
             std.sys.Fs.make_dir_all("/run/$name")?
         }
-        write_feed("/run", stories(0)?, true)?
-        check_feeds("/run", 0, true)?
-        write_feed("/run", stories(1)?, false)?
-        check_feeds("/run", 1, false)?
-        assert (try check_feeds("/run", 1, true)) is .Err(_)
-        write_feed("/run", stories(1)?, true)?
-        check_feeds("/run", 1, true)?
+        write_feed("/run", stories(0, .Matched)?, .Matched)?
+        check_feeds("/run", 0, .Matched)?
+        write_feed("/run", stories(1, .Original)?, .Original)?
+        check_feeds("/run", 1, .Original)?
+        assert (try check_feeds("/run", 1, .Matched)) is .Err(_)
+        write_feed("/run", stories(1, .Matched)?, .Matched)?
+        check_feeds("/run", 1, .Matched)?
     }
 }
 

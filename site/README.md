@@ -2,7 +2,7 @@
 
 [Open the Cloudflare preview](https://vampiric-web.voxel-north-technologies-inc.workers.dev/) · [Docs](https://vampiric-web.voxel-north-technologies-inc.workers.dev/docs/) · [Why Blood?](https://vampiric-web.voxel-north-technologies-inc.workers.dev/why-blood/) · [Benchmarks](https://vampiric-web.voxel-north-technologies-inc.workers.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI v0.0.3](https://github.com/VampiricHQ/cli/releases/latest) separately. Verify the Linux x64 archive against `SHA256SUMS`, extract it into an empty directory and run `./bin/vamp install` there once, including when upgrading from 0.0.2. Put `~/.local/bin` on your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) separately. Verify the Linux x64 archive against `SHA256SUMS`, extract it into an empty directory and run `./bin/vamp install` there once, including when upgrading from 0.0.2. Put `~/.local/bin` on your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -26,7 +26,7 @@ vamp preview
 
 Open <http://127.0.0.1:8000/>. To use another port, run `vamp preview --port 8080`. Leave the preview running while you rebuild in another terminal, then refresh the page. Press Ctrl+C to stop.
 
-If `vamp help preview` reports an unknown command, [build and install the development CLI](https://github.com/VampiricHQ/cli#build-from-source). The published 0.0.3 release predates this command.
+If `vamp help preview` reports an unknown command, run `vamp version` and check that the v0.0.4 installation is first on your `PATH`.
 
 ### How the build works
 
@@ -45,6 +45,10 @@ The [Studio walkthrough](pages/hemocortex.html) and the optional `vamp new field
 Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/views/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/views/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html). To add an extension, follow the [contribution guide](ecosystem/README.md). Directory entries and guides are rendered from [catalog.json](ecosystem/catalog.json).
 
 The dated benchmark sections in [the report](../benchmarks/http/report/sections.html) preserve the published charts and tables. The build verifies the two data files by digest before publishing. Refresh the report, sections, homepage figures and digests together after a new measurement. The [icon release](../brand/library/releases/) includes the offline picker and npm tarball. The Blood exporter checks paths and CRCs and extracts the public subset. The historical Python renderer and asset preparation tools are outside the website build.
+
+### Static build benchmarks
+
+The [static guide](pages/static.html) shows the [built-in renderer](../benchmarks/static/BUILTIN.md) at 252 and 1,002 pages. These measurements use a development preview of the renderer shipped in v0.0.4. The [earlier comparisons](../benchmarks/static/README.md) compile a project exporter on the first build. The [chart code](ecosystem/app/views/static_comparison.blood) validates the rotation and calculates medians from the same CSV files it publishes in `/benchmarks/results/`.
 
 ### Database benchmarks
 

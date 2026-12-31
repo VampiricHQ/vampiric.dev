@@ -1,4 +1,4 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.3 with Blood 0.0.24.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.4 with Blood 0.0.24.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
@@ -89,7 +89,8 @@ vamp assets build --wasm</code></pre></div>
 <p>Use a job when a worker should pick up queued work. Preview <code>vamp generate job PublishPost --dry-run</code>. Review the handler and queue migration before applying them. After generation and migration, <code>vamp jobs list</code> shows the queue. Run <code>vamp jobs work --once</code> for one attempt or <code>vamp jobs work</code> in a separate process to poll. Generating the handler alone won’t enqueue a post.</p>
 <h2 id="release">Package and check a release</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From the app root @copy</div><pre class="brief"><code data-lang="shell">vamp build --release</code></pre></div>
-<p><strong>Static site.</strong> With <code>config/static.blood</code> present, the CLI compiles the exporter and publishes <code>dist/</code>. Inspect the <a href="/docs/static/#exporters">output and assets</a>, then publish that directory. The <code>--database</code> option on a build selects the exporter’s input.</p>
+<p><strong>Static site.</strong> With <code>config/static.blood</code> present, the CLI renders the site into <code>dist/</code>. Release builds of the original Studio starter use a <a href="/docs/static/#builtin">built-in renderer</a>. For a custom site the CLI compiles the exporter and can reuse it when its inputs match. Use <code>vamp preview</code> to check the <a href="/docs/static/#exporters">output and assets</a> before deployment.</p>
+<p>Use <code>--database</code> to select a database or, in a Studio starter created with v0.0.4, <code>--feed stories.json</code> to read a local JSON file. Choose one source per build.</p>
 <p><strong>Native server.</strong> A regular <code>vamp build</code> produces <code>tmp/bin/notebook</code> for development. A release creates a versioned directory under <code>tmp/releases/</code>. Keep <code>bin/notebook</code>, <code>release.json</code> and <code>public/assets/</code> together. With <code>--json</code>, <code>data.binary</code> gives the relative executable path.</p>
 <p>For a local rehearsal on Linux x86-64, change into the exact directory printed after <strong>Packaged</strong>. The executable loads assets relative to that directory. Give it a disposable SQLite file outside the bundle.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Inside the Notebook release @copy</div><pre class="brief"><code data-lang="shell">db="$(mktemp -d)/notebook.sqlite3"
@@ -112,4 +113,4 @@ curl -i http://127.0.0.1:43210/posts</code></pre></div>
   <dt>vamp update --dry-run</dt>
   <dd>Check the latest CLI release and, inside a generated project, the app update too. Use <code>--cli-only</code> to limit the change to the tool.</dd>
 </dl>
-<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands in 0.0.3. Install Blood separately and use your host’s deployment process.</p>
+<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands in 0.0.4. Install Blood separately and use your host’s deployment process.</p>

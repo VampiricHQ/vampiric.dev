@@ -13,9 +13,9 @@
 <a class="button primary" href="/demo/">@icon(play) Try the browser demo</a>
 <p>Choose <strong>Publish locally</strong>, then <strong>Return to draft</strong>. The post disappears from the list. Even someone with the direct link should see “Post not found”. Everything stays in this tab.</p>
 <h2 id="install">Install Vamp CLI</h2>
-<p>These guides use <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.3">Vamp CLI v0.0.3</a>, Vampiric Web 0.0.3 and Blood 0.0.24 on Linux x86-64. The CLI archive includes the Web runtime, <a href="/hemocortex/#studio">Vampiric Studio</a> and the <a href="/docs/static/#jamstack">Hemocortex blog starter</a>. You can build an app without cloning the framework.</p>
-<p>Download <code>vamp-0.0.3-linux-x64.tar</code> and <code>SHA256SUMS</code> from that release into a fresh directory, then run these commands there. If you use the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a>, check its filenames and toolchain requirements first.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Verify and install @copy</div><pre class="brief"><code data-lang="shell">sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.3-linux-x64.tar &amp;&amp; ./bin/vamp install
+<p>These guides use <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.4">Vamp CLI v0.0.4</a>, Vampiric Web 0.0.4 and Blood 0.0.24 on Linux x86-64. The CLI archive includes the Web runtime, <a href="/hemocortex/#studio">Vampiric Studio</a> and the <a href="/docs/static/#jamstack">Hemocortex blog starter</a>. You can build an app without cloning the framework.</p>
+<p>Download <code>vamp-0.0.4-linux-x64.tar</code> and <code>SHA256SUMS</code> from that release into a fresh directory, then run these commands there. If you use the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a>, check its filenames and toolchain requirements first.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Verify and install @copy</div><pre class="brief"><code data-lang="shell">sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.4-linux-x64.tar &amp;&amp; ./bin/vamp install
 export PATH="$HOME/.local/bin:$PATH"
 vamp version</code></pre></div>
 <p>Keep <code>~/.local/bin</code> on your PATH in future shells. Install <a href="@blood">Blood 0.0.24</a>, Git and Clang 16 or newer separately to build projects. To build the tool itself, follow the <a href="https://github.com/VampiricHQ/cli#build-from-source">Vamp CLI source guide</a>.</p>
