@@ -2,7 +2,7 @@
 
 ## Vampiric Web
 
-The [vamp_web](../framework/vamp_web/) workspace member contains `locale.blood`, `metadata.blood`, `response.blood`, `routing.blood` and [static_site.blood](../framework/vamp_web/static_site.blood) from [Vampiric Web 0.0.8 at 97c4bcb](https://github.com/VampiricHQ/web/tree/97c4bcbab65f47b64fc49d7e38f083c2c1d92396/framework/web). The local package manifest omits unrelated dependencies and tests. The [lock file](../vamp-web.lock.json) records the SHA-256 of each managed file.
+The [vamp_web](../framework/vamp_web/) workspace member contains `locale.blood`, `metadata.blood`, `response.blood`, `routing.blood` and [static_site.blood](../framework/vamp_web/static_site.blood) from the Vampiric Web 0.0.18 development checkout. The local package manifest omits unrelated dependencies and tests. The [lock file](../vamp-web.lock.json) records the SHA-256 of each managed file.
 
 Make framework changes in the Web repository first. From `site/ecosystem/`, preview the changes with `vamp web update --dry-run` and apply them with `vamp web update`. Check the [license](../framework/vamp_web/LICENSE) against the upstream repository and record the new source revision here. Run the [site checks](../../README.md) and compare the new `dist/` with the previous release using `diff -qr` when the output should stay identical.
 

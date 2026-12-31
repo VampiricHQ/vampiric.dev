@@ -133,7 +133,7 @@ vamp test test/posts_tests.blood</code></pre></div>
 <p><strong>Vampiric Web is in alpha.</strong> The CLI, package files and generator receipts all refer to project paths. Renaming folders while using an older CLI can leave those references pointing at missing files. The commands keep their names, including <code>vamp db</code>, <code>vamp generate policy</code> and <code>vamp generate behavior</code>.</p>
 <ol>
   <li>Save your work, run <code>vamp db status</code> if you have a database and note its path. Stop the server and Studio. Back up your project and database separately, including files ignored by Git.</li>
-  <li><a href="/docs/#manual">Install Vamp CLI 0.0.14</a> and check <code>vamp version</code>. Create a fresh project in another directory with the same starter, database and frontend options. For Notebook, use <code>vamp new notebook --full-stack</code> from a different parent directory.</li>
+  <li><a href="/docs/#manual">Install Vamp CLI 0.0.17</a> and check <code>vamp version</code>. Create a fresh project in another directory with the same starter, database and frontend options. For Notebook, use <code>vamp new notebook --full-stack</code> from a different parent directory.</li>
   <li>Port your app changes into the fresh project using the list below. Keep the new framework copies. Compare <code>workspace.blood</code>, <code>package.blood</code>, lockfiles and <code>.vamp/generators/</code> receipts before merging any customizations. Review explicit paths in scripts, tests and configuration.</li>
 </ol>
 <h3>Where the files go in 0.0.8</h3>
