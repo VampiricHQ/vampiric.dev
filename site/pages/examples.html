@@ -88,7 +88,7 @@
     <div class="eyebrow">@glyph(blood-lock) Optional starter</div>
     <h2>Start with Vamp CLI</h2>
     <p>Use this route for a generated project. For the live pages described above, use the pinned Git checkouts.</p>
-    <p>Open a fresh directory with Blood 0.0.24, Git, curl, tar and sha256sum on Linux x86-64. Run the <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.4">Vamp CLI v0.0.4</a> installer once, including when upgrading from 0.0.2. Keep <code>~/.local/bin</code> on your PATH.</p>
+    <p>Open a fresh directory with Blood 0.0.24, Git, curl, tar and sha256sum on Linux x86-64. Run the <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.5">Vamp CLI v0.0.5</a> installer once, including when upgrading from 0.0.2. Keep <code>~/.local/bin</code> on your PATH.</p>
     <p>The CLI checks its examples before fetching missing packages. All three examples use the same lockfile. On a fresh machine, fetch once from the checked Nightwire archive. The seed directory can then be removed.</p>
     <p>Return to <a href="#nightwire">Nightwire</a>, <a href="#coven">Coven</a> or <a href="#fangmates">Fangmates</a> and open <strong>Create the Vamp CLI starter instead</strong>. Four migrations should apply. A second pass should have nothing left to do.</p>
   </div>
@@ -96,9 +96,9 @@
     <div class="editor">
       <div class="filebar">@icon(terminal) Verify and install @copy</div>
       <pre class="brief"><code data-lang="shell">mkdir cli seed
-curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.4/vamp-0.0.4-linux-x64.tar -o vamp-0.0.4-linux-x64.tar
-curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.4/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.4-linux-x64.tar -C cli &amp;&amp; (cd cli &amp;&amp; ./bin/vamp install)
+curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.5/vamp-0.0.5-linux-x64.tar -o vamp-0.0.5-linux-x64.tar
+curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.5/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.5-linux-x64.tar -C cli &amp;&amp; (cd cli &amp;&amp; ./bin/vamp install)
 export PATH="$HOME/.local/bin:$PATH"
 vamp version</code></pre>
     </div>

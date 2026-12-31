@@ -7,7 +7,7 @@ priv struct SitePages {
     documents: Vec<str> = []
 }
 
-priv fn register_page(mut pages: SitePages, pattern: str, move markup: str, origin: str = "app/views/site.blood") {
+priv fn register_page(mut pages: SitePages, pattern: str, move markup: str, origin: str = "app/pages/site.blood") {
     let id = pages.routes.len().to_u32() + 1
     let name = if pattern == "/" { "site_root" } else { "site${pattern.replace("/", ".")}" }
     pages.routes.push(vamp_web.named_route(id, .{

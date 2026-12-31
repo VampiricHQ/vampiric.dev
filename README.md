@@ -16,14 +16,14 @@ Install the latest release on Linux x86-64 with one command.
 curl -fsSL https://vampiric.dev/cli/install.sh | bash
 ```
 
-[Installation guide](https://vampiric.dev/cli/#install) · [Download Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
+[Installation guide](https://vampiric.dev/cli/#install) · [Download Vamp CLI v0.0.5](https://github.com/VampiricHQ/cli/releases/tag/v0.0.5) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
 
 ## Learn Vampiric Web
 
 The [getting started guide](site/pages/start.html) covers installation and the project wizard. The [site build](site/README.md) renders these guides in `site/ecosystem/dist/docs/`.
 
 - [SSG or server?](site/pages/modes.html) Choose between static files, a full-stack server and a standalone API.
-- [Project structure](site/pages/structure.html) Find the route, model, controller, view, migration and test for a feature.
+- [Project structure](site/pages/structure.html) Follow a post through Pages, Actions and Data, and see where the URL and tests live.
 - [Build a static site](site/pages/static.html) Add a page to Coast or publish a blog from Studio.
 - [Build a server](site/pages/conventions.html) Create Notebook, then [follow a post through Web](site/pages/web.html) and test publication and withdrawal across HTML and JSON.
 - [CLI command reference](https://vampiric.dev/docs/cli/) Look up generators, database commands, tests, asset builds, releases and updates.
@@ -40,7 +40,7 @@ The [getting started guide](site/pages/start.html) covers installation and the p
 
 ## Measure static builds
 
-The [built-in Studio renderer](benchmarks/static/BUILTIN.md) ships with Vamp CLI v0.0.4.
+The [built-in Studio renderer](benchmarks/static/BUILTIN.md) first shipped with Vamp CLI v0.0.5.
 The charts at `/docs/static/#builtin` use a development preview to publish
 [252 pages](benchmarks/static/builtin.csv) and [1,002 pages](benchmarks/static/builtin-1000.csv)
 from Hemocortex or JSON. The renderer was compiled when the CLI was built.

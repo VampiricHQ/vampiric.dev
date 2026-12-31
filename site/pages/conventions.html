@@ -1,12 +1,12 @@
-<p class="lede">Build a blog called Notebook, save a post in SQLite and see what readers can open. For a mobile or browser client, <a href="#api">add JSON to the same controller</a>.</p>
-<p>In server mode, Blood compiles your routes, models and controllers into a native HTTP server. If everyone can read the same published files until the next build, <a href="/docs/modes/">consider static generation</a>.</p>
+<p class="lede">Build a blog called Notebook, save a post in SQLite and see what readers can open. For a mobile or browser client, <a href="#api">add JSON to the same app</a>.</p>
+<p>In server mode, Blood compiles your routes, actions, data and pages into a native HTTP server. If everyone can read the same published files until the next build, <a href="/docs/modes/">consider static generation</a>.</p>
 <h2 id="create">Create Notebook</h2>
-<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. The CLI release includes the Web runtime. To follow the JSON and relationship examples, use the <a href="https://github.com/VampiricHQ/cli#build-from-source">current source build</a> from the start. Choose a new app name if <code>notebook</code> already exists.</p>
+<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. Vamp CLI v0.0.5 includes the Web runtime and generates the app files used in this guide. Choose a new app name if <code>notebook</code> already exists.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">vamp version
 vamp new notebook --full-stack
 cd notebook</code></pre></div>
 <p>This explicit command uses SQLite and includes a Blood WebAssembly package in <code>clients/browser</code> and compiled Tailwind CSS with daisyUI. Run <code>vamp doctor --browser</code> before building the module. Use <code>--no-wasm</code> to skip it or <code>--api</code> for a JSON service.</p>
-<p>For <a href="/docs/#new">guided setup</a>, run <code>vamp new notebook</code> and choose Server. Accept the remaining defaults to use Hemocortex, Blood WASM and daisyUI. For a JavaScript frontend and Tailwind alone, try <code>vamp new garden --full-stack --hemocortex --preact --style tailwind</code>. You can add <a href="#api">JSON endpoints for mobile apps</a> alongside these views.</p>
+<p>For <a href="/docs/#new">guided setup</a>, run <code>vamp new notebook</code> and choose Server. Accept the remaining defaults to use Hemocortex, Blood WASM and daisyUI. For a JavaScript frontend and Tailwind alone, try <code>vamp new garden --full-stack --hemocortex --preact --style tailwind</code>. You can add <a href="#api">JSON endpoints for mobile apps</a> alongside these pages.</p>
 <h2 id="scaffold">Add posts</h2>
 <p>A scaffold is a set of starter files for one kind of record. Give each post two text fields (<code data-lang="blood">str</code>) and a yes-or-no field (<code data-lang="blood">bool</code>). Then create the database and run the generated tests.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Add a post editor @copy</div><pre class="brief"><code data-lang="shell">vamp generate scaffold Post title:str body:str published:bool
@@ -22,16 +22,23 @@ vamp server --editor --port 0</code></pre></div>
   <li>Notice the new URL. For the first row it ends in <code>/editor/posts/1/edit</code>. Save that address so you can edit the post again.</li>
   <li>Choose <strong>Back to posts</strong>. Expect “No posts yet.” Try <code>/posts/1</code> directly. It should return 404. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the server.</li>
 </ol>
-<p class="note"><strong>Why is the list empty?</strong> The generated model hides every record, even if you check <strong>published</strong>. The editor reads the saved row separately. <a href="/docs/web/">Continue with this Notebook</a> to test and implement publication across HTML and JSON.</p>
-<p>Use the <a href="/docs/structure/#app">folder tour</a> to find the code behind each step. For a finished example with a publish button, run <a href="/docs/journal/#server">Night Journal</a>. To package Notebook, follow the <a href="/docs/cli/#release">release walkthrough</a>.</p>
-<h2 id="api">Serve JSON from a controller</h2>
-<p>A controller route with JSON output is an API endpoint. In Notebook, run <code>vamp generate controller Post --output json</code> with the <a href="https://github.com/VampiricHQ/cli#build-from-source">source build</a>. One <code>vamp server</code> now serves both <code>/posts</code> and <code>/api/v1/posts</code>. Follow the <a href="/docs/web/#api">controller walkthrough</a> to test that both hide an unpublished post.</p>
-<h3>Start without views or browser assets</h3>
-<p>If you only need JSON, try Catalog in a fresh directory. The <code>--api</code> preset skips the editor, CSS and HTML views. The resource generator creates the model, migration and controller. The next command adds read-only JSON actions and tests to that resource.</p>
+<h2 id="trace">Why did /posts/1 return 404?</h2>
+<p>The editor saved your post. Now follow the request a reader makes to open it.</p>
+<ol>
+  <li><strong>URL.</strong> In <code>config/routes/posts.blood</code>, <code>posts_handle</code> reads the number <code>1</code> from the address.</li>
+  <li><strong>Actions.</strong> In <code>app/actions/posts.blood</code>, <code>posts_show(1)</code> asks for a post the reader may see.</li>
+  <li><strong>Data.</strong> In <code>app/data/post.blood</code>, <code>visible_posts_scope</code> starts by hiding every row, even if you check <strong>published</strong>. With no visible record the request ends here, with a 404.</li>
+  <li><strong>Pages.</strong> Once the query allows a post through, <code>render_post</code> in <code>app/pages/posts.blood</code> turns its title and body into HTML.</li>
+</ol>
+<p><a href="/docs/web/#test">Write a test and let readers see published posts</a> after you add JSON below. You can also <a href="/docs/structure/#mvc">look up the MVC equivalents</a>, run <a href="/docs/journal/#server">Night Journal</a> for a finished example or <a href="/docs/cli/#release">package Notebook</a>.</p>
+<h2 id="api">Serve JSON from an action</h2>
+<p>A route with JSON output is an API endpoint. In Notebook, run <code>vamp generate action Post --output json</code>. Open <code>app/actions/posts.blood</code> to see the new JSON actions alongside the HTML actions. One <code>vamp server</code> serves both <code>/posts</code> and <code>/api/v1/posts</code>. Follow the <a href="/docs/web/#api">API walkthrough</a> to test that both hide an unpublished post.</p>
+<h3>Start without pages or browser assets</h3>
+<p>If you only need JSON, try Catalog in a fresh directory. The <code>--api</code> preset skips the editor, CSS and HTML pages. The resource generator creates the data and action files and a migration. The next command adds read-only JSON actions and tests to that resource.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Catalog with Hemocortex @copy</div><pre class="brief"><code data-lang="shell">vamp new catalog --api --hemocortex
 cd catalog
 vamp generate resource Post title:str published:bool=false
-vamp generate controller Post --output json
+vamp generate action Post --output json
 vamp db prepare
 vamp routes --json
 vamp api schema
@@ -44,11 +51,11 @@ curl -i 'http://127.0.0.1:3000/api/v1/posts?limit=0'</code></pre></div>
 <div class="editor"><div class="filebar">Expected status and body</div><pre><code data-lang="output">200  []
 404  {"error":"not_found"}
 400  {"error":"invalid_input"}</code></pre></div>
-<p>An empty list is a successful request. A missing or hidden post returns 404. The last request fails input validation before reading rows. Compare <code>vamp api schema</code> with <code>PublicPost</code> in <code>app/controllers/posts.blood</code>. Catalog exposes <code>id</code> and <code>title</code>. The <code>published</code> flag stays in the model. Test both URLs before opening the reader rule in <code>app/models/post.blood</code>.</p>
+<p>An empty list is a successful request. A missing or hidden post returns 404. The last request fails input validation before reading rows. Compare <code>vamp api schema</code> with <code>PublicPost</code> in <code>app/actions/posts.blood</code>. Catalog exposes <code>id</code> and <code>title</code>. The <code>published</code> flag stays private. Test both URLs before opening the reader rule in <code>app/data/post.blood</code>.</p>
 <p>To edit the records, stop the server and open <a href="/hemocortex/#studio">Studio</a> with <code>vamp db studio</code>. Pass Studio’s live <code>hc://</code> address to <code>vamp server --database</code>. For SQLite, omit <code>--hemocortex</code> at creation.</p>
 <p>How fast is the server? Our <a href="/benchmarks/#performance">local HTTP benchmark</a> measures fixed HTML and JSON responses. Measure your own routes with realistic queries and permission checks to see how those affect response time.</p>
 <h2 id="update">Update Notebook</h2>
-<p>With <a href="/cli/#install">Vamp CLI v0.0.4</a>, use <code>vamp web update</code> inside a project to refresh its framework libraries. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
+<p>For a project created before 0.0.5, <a href="/docs/structure/#upgrade">move the old folders</a> before generating features. With <a href="/cli/#install">Vamp CLI v0.0.5</a>, use <code>vamp web update</code> inside a project to refresh its framework libraries. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Update this project @copy</div><pre><code data-lang="shell">vamp web update --dry-run
 vamp web update
 vamp test</code></pre></div>

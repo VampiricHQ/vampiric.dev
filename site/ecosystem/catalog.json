@@ -314,7 +314,7 @@
     "summary": "Render canonical links, social cards, XML sitemaps and robots.txt from one public HTTPS origin.",
     "use_case": "Publish an article with a title, description and preview image. Use the same Blood helpers for a static export and a live journal.",
     "steps": [
-      "Set your public HTTPS origin in app/views/vamp_seo.blood. Use a configured value independent of request headers.",
+      "Set your public HTTPS origin in app/pages/vamp_seo.blood. Use a configured value independent of request headers.",
       "Pass a vamp_seo.Page to extension_seo_head. Place the typed HTML fragment in the document head once.",
       "Send only published, indexable paths to extension_sitemap. Write or serve the XML and the output of extension_robots at /sitemap.xml and /robots.txt."
     ],

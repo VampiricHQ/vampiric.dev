@@ -10,18 +10,18 @@
   <a href="#sign-in">Sign-in</a>
 </nav>
 <p>Work in the SQLite <a href="/docs/conventions/#scaffold">Notebook app with a Post scaffold</a>. You’ll trace the existing HTML request, add a JSON reader and test one rule against both. Stop the local server before editing. Use the generated fields <code>title:str body:str published:bool</code> so the examples match your types.</p>
-<p class="note">For the controller output option and helpers on this page, create the app with the <a href="https://github.com/VampiricHQ/cli#build-from-source">current CLI source build</a> and matching Web runtime. Run <code>vamp help generate controller</code> and check for <code>--output</code> before starting.</p>
+<p class="note">Use <a href="/docs/#install">Vamp CLI v0.0.5</a> to create the example app. For a quick map of the files, see <a href="/docs/structure/#folders">Pages, Actions and Data</a> or the <a href="/docs/structure/#mvc">MVC lookup</a>.</p>
 <h2 id="read">Follow GET /posts/42</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From notebook/ @copy</div><pre class="brief"><code data-lang="shell">vamp routes --resource Post
 vamp context --route 'GET /posts/42' --explain</code></pre></div>
 <p>The first command lists addresses. The second resolves a particular request and shows the reader, the policy, the callers and a focused test. Row 42 doesn’t have to exist.</p>
 <ol>
   <li><strong>Match the route.</strong> <code>config/routes.blood</code> registers <code>posts_routes()</code>. In <code>config/routes/posts.blood</code>, <code>posts_handle</code> reads the ID from the matched path and checks that it’s positive.</li>
-  <li><strong>Ask for a visible row.</strong> In <code>app/controllers/posts.blood</code>, the detail action calls the model with an ID. The list action calls the same reader without an ID.</li>
-  <li><strong>Run the query.</strong> In <code>app/models/post.blood</code>, <code>visible_posts</code> uses <code>page_visible_posts</code>. The query and the count both use <code>visible_posts_scope</code>. The generated first condition, <code data-lang="blood">sql"1 = 0"</code>, excludes every row.</li>
-  <li><strong>Respond.</strong> An empty detail result becomes <code>.NotFound</code> and the handler returns 404. On success, <code>render_post</code> in <code>app/views/posts.blood</code> interpolates the fields into escaped HTML. <code>post_document</code> applies the page layout and returns 200.</li>
+  <li><strong>Ask for a visible row.</strong> In <code>app/actions/posts.blood</code>, <code>posts_show</code> calls <code>visible_posts</code> with an ID. The list action calls the same reader without an ID.</li>
+  <li><strong>Run the query.</strong> In <code>app/data/post.blood</code>, <code>visible_posts</code> uses <code>page_visible_posts</code>. The query and the count both use <code>visible_posts_scope</code>. The generated first condition, <code data-lang="blood">sql"1 = 0"</code>, excludes every row.</li>
+  <li><strong>Respond.</strong> An empty detail result becomes <code>.NotFound</code> and the handler returns 404. On success, <code>render_post</code> in <code>app/pages/posts.blood</code> interpolates the fields into escaped HTML. <code>post_document</code> applies the page layout and returns 200.</li>
 </ol>
-<div class="editor"><div class="filebar">@icon(book) app/controllers/posts.blood @copy</div><pre><code data-lang="blood">priv fn posts_index() -&gt; Vec&lt;Post&gt; needs { sql.Db } fails { sql.Error } {
+<div class="editor"><div class="filebar">@icon(book) app/actions/posts.blood @copy</div><pre><code data-lang="blood">priv fn posts_index() -&gt; Vec&lt;Post&gt; needs { sql.Db } fails { sql.Error } {
     visible_posts(.None)?
 }
 
@@ -32,19 +32,19 @@ priv fn posts_show(id: i64) -&gt; Post needs { sql.Db } fails { sql.Error } {
 }</code></pre></div>
 <p><code>.None</code> leaves the ID unrestricted. <code>.Some(id)</code> asks for a particular record. The signature names the database service the function needs and the errors it can return. The <code>?</code> passes a failure to the caller. The test below supplies an in-memory database in place of the development file.</p>
 <h2 id="editor">Follow a save</h2>
-<p>With <code>vamp server --editor</code>, <code>GET /editor/posts/new</code> renders <code>posts_form</code>. Submitting it sends <code>POST /editor/posts</code>. In the controller, <code>posts_editor</code> checks the submitted fields and local token, decodes the checkbox and builds <code>PostInput</code>.</p>
-<p>The model validates the input before writing. A blank title sends the form back with status 422. A successful save redirects with 303 to <code>/editor/posts/1/edit</code> for row 1. That screen uses <code>post_for_editor</code> so an author can reopen a draft. Calling that function from a reader action would bypass the publication rule.</p>
+<p>With <code>vamp server --editor</code>, <code>GET /editor/posts/new</code> renders <code>posts_form</code>. Submitting it sends <code>POST /editor/posts</code>. The <code>posts_editor</code> action checks the submitted fields and local token, decodes the checkbox and builds <code>PostInput</code>.</p>
+<p>The data layer validates the input before writing. A blank title sends the form back with status 422. A successful save redirects with 303 to <code>/editor/posts/1/edit</code> for row 1. That screen uses <code>post_for_editor</code> so an author can reopen a draft. Calling that function from a reader action would bypass the publication rule.</p>
 <p class="note">The editor is a local development tool. Release builds disable it. An application with authors needs its own sign-in and permission checks for writes.</p>
-<h2 id="api">Add JSON to the Post controller</h2>
-<p>Keep the existing HTML actions. Add two routes that return JSON to the same controller. Skip the first command if you already added them in the server guide.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Add the reader @copy</div><pre class="brief"><code data-lang="shell">vamp generate controller Post --output json
+<h2 id="api">Add JSON to the Post actions</h2>
+<p>Keep the existing HTML actions. Add two routes that return JSON in the same file. Skip the first command if you already added them in the server guide.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Add the reader @copy</div><pre class="brief"><code data-lang="shell">vamp generate action Post --output json
 vamp routes --resource Post --json
 vamp context --route 'GET /api/v1/posts/42'
 vamp api schema
 vamp test test/posts_api_tests.blood</code></pre></div>
-<p>Find <code>GET /api/v1/posts</code> with optional <code>limit</code> and <code>offset</code>, and <code>GET /api/v1/posts/{id}</code>. Both routes belong to <code>Post</code>. In <code>app/controllers/posts.blood</code>, <code>posts_json_routes</code> marks the endpoints with <code data-lang="blood">output: "json"</code>. That declaration includes them in the API schema. The <code>/api/v1/</code> prefix is a naming convention.</p>
-<p>Blood derives the HTTP bindings and a typed client from the controller’s <code>PostsApi</code> declaration. <code>PostsApiReader</code> queries the same model as the HTML actions. One server handles both formats.</p>
-<p>There are two decisions to review. The model chooses <strong>which rows</strong> can leave the database. The <code>public_post</code> function chooses <strong>which fields</strong> to send. Here it copies the ID, title and body into <code>vamp_public.PublicPost</code> from <code>shared/posts.blood</code>. The publication flag stays private to the API implementation. Review the body before publishing it.</p>
+<p>Find <code>GET /api/v1/posts</code> with optional <code>limit</code> and <code>offset</code>, and <code>GET /api/v1/posts/{id}</code>. Both routes belong to <code>Post</code>. In <code>app/actions/posts.blood</code>, <code>posts_json_routes</code> marks the endpoints with <code data-lang="blood">output: "json"</code>. That declaration includes them in the API schema. The <code>/api/v1/</code> prefix is a naming convention.</p>
+<p>Blood derives the HTTP bindings and a typed client from the <code>PostsApi</code> declaration in the actions file. <code>PostsApiReader</code> uses the same reader queries as the HTML actions. One server handles both formats.</p>
+<p>There are two decisions to review. The reader query chooses <strong>which rows</strong> can leave the database. The <code>public_post</code> function chooses <strong>which fields</strong> to send. Here it copies the ID, title and body into <code>vamp_public.PublicPost</code> from <code>shared/posts.blood</code>. The publication flag stays private to the API implementation. Review the body before publishing it.</p>
 <h2 id="test">Write a test that fails first</h2>
 <p>Append this test to <code>test/posts_api_tests.blood</code>. It saves a published post, reads it through both interfaces, then withdraws it without deleting the row. The two checks for ID 99 catch a query that accidentally ignores the requested ID.</p>
 <div class="editor"><div class="filebar">@icon(book) test/posts_api_tests.blood @copy</div><pre><code data-lang="blood">test "Withdrawing a post closes both direct links" {
@@ -90,8 +90,8 @@ vamp test test/posts_api_tests.blood</code></pre></div>
   <li>In the first reader test, set the input to <code data-lang="blood">published: false</code>. Leave the transaction rollback test unchanged.</li>
   <li>In the editor test, replace <code>&amp;published=true</code> with <code>&amp;published=false</code> in the form bodies. Keep the assertions that the saved draft stays off the list and the direct link returns 404.</li>
 </ol>
-<p>Now replace <code>visible_posts_scope</code> in <code>app/models/post.blood</code> with the following function. Only the first predicate changes. The optional ID condition still restricts a detail request to its own row.</p>
-<div class="editor"><div class="filebar">@icon(book) app/models/post.blood @copy</div><pre><code data-lang="blood">priv fn visible_posts_scope(id: Option&lt;i64&gt;) -&gt; sql.Query {
+<p>Now replace <code>visible_posts_scope</code> in <code>app/data/post.blood</code> with the following function. Only the first predicate changes. The optional ID condition still restricts a detail request to its own row.</p>
+<div class="editor"><div class="filebar">@icon(book) app/data/post.blood @copy</div><pre><code data-lang="blood">priv fn visible_posts_scope(id: Option&lt;i64&gt;) -&gt; sql.Query {
     sql.where_all([
         sql"published = TRUE",
         sql.opt(id, |key| sql.eq(sql.ident("id"), key)),
@@ -111,7 +111,7 @@ vamp generate resource Post title:str
 vamp generate resource Comment post:references body:str
 vamp db prepare
 vamp test test/comments_tests.blood</code></pre></div>
-<p>Open <code>app/models/comment.blood</code>. The child owns the generated functions for both directions. Given a <code>post</code> and a <code>comment</code>, use these expressions in a function with <code data-lang="blood">needs { sql.Db } fails { sql.Error }</code>.</p>
+<p>Open <code>app/data/comment.blood</code>. The child owns the generated functions for both directions. Given a <code>post</code> and a <code>comment</code>, use these expressions in a function with <code data-lang="blood">needs { sql.Db } fails { sql.Error }</code>.</p>
 <div class="editor"><div class="filebar">@icon(book) Choose the query you need @copy</div><pre><code data-lang="blood">let any_replies = post_has_comments(post)?
 let total = post_comments_count(post)?
 let first_page = post_comments(post, 20, 0)?
@@ -131,7 +131,7 @@ let parent = comment_parent_post(comment)?</code></pre></div>
 <p>A successful delete returns the removed record. An absent row or one outside the write scope gives <code>.NotFound</code>. Use <code>delete_post_with_events(id, scope)?</code> with an events provider to refresh the Post reader after a visible row is deleted and the transaction commits.</p>
 <h2 id="sign-in">Check sign-in and access</h2>
 <p>In a full-stack app, preview <code>vamp generate authentication --dry-run</code>. Applying it disables the local demo editor. The generated test supplies fake identities and sessions. The live provider stays disabled until you connect your own.</p>
-<p>In a controller with the session and identity providers, pass the handle from <code>session_request</code>. Pass a boolean or an ID to the view and keep the session handle private.</p>
+<p>In an action with the session and identity providers, pass the handle from <code>session_request</code>. Pass a boolean or an ID to the page and keep the session handle private.</p>
 <div class="editor"><div class="filebar">@icon(book) Controller checks @copy</div><pre><code data-lang="blood">let show_account = vamp_web.signed_in(visit.handle)
 let viewer = vamp_web.current_user(visit.handle)
 let own_profile = vamp_web.signed_in_as(visit.handle, profile_id)</code></pre></div>

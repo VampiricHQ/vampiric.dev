@@ -6,17 +6,46 @@ test "the app guide uses the released CLI and the journal builds directly with B
         let app = fragment("conventions")?
         let journal = fragment("journal")?
         assert start.contains("https://github.com/VampiricHQ/cli/releases/latest")
-        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.4")
-        assert start.contains("Vampiric Web 0.0.4") && app.contains("Vamp CLI v0.0.4")
-        assert start.contains("vamp-0.0.4-linux-x64.tar") && start.contains("./bin/vamp install")
+        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.5")
+        assert start.contains("Vampiric Web 0.0.5") && app.contains("Vamp CLI v0.0.5")
+        assert start.contains("vamp-0.0.5-linux-x64.tar") && start.contains("./bin/vamp install")
         assert start.contains(r#"$HOME/.local/bin"#) && start.contains("sha256sum -c SHA256SUMS")
         assert start.contains("git clone https://github.com/VampiricHQ/web.git")
         assert app.contains("vamp new notebook --full-stack\ncd notebook")
+        for page in [app.clone(), fragment("web")?, fragment("structure")?, fragment("cli")?] {
+            assert page.contains("--output json") && !page.contains("source build")
+        }
         assert journal.contains("blood build journal.main")
         for page in [start, app, journal] {
             assert !page.contains("--recurse-submodules")
             assert !page.contains("blood build vamp.main")
         }
+    }
+}
+
+test "the Post guides trace the same URLs, actions, data and pages" {
+    provide { std.sys.SystemFs } {
+        let structure = fragment("structure")?
+        let cli = fragment("cli")?
+        for guide in [fragment("home")?, fragment("conventions")?, fragment("web")?, structure.clone(), cli.clone()] {
+            for path in ["app/pages/posts.blood", "app/actions/posts.blood", "app/data/post.blood", "config/routes/posts.blood"] {
+                assert guide.contains(path)
+            }
+        }
+        for guide in [fragment("conventions")?, fragment("web")?, structure.clone(), cli.clone()] {
+            assert guide.contains("vamp generate action Post --output json")
+        }
+        for mapping in ["Model → Data", "View → Pages", "Controller → Actions"] {
+            assert structure.contains(mapping)
+        }
+        assert structure.contains("id=\"upgrade\"") && structure.contains("app/controllers/")
+        for generator in ["data", "action", "page", "route"] {
+            assert cli.contains("vamp generate $generator Post")
+        }
+        assert cli.contains("vamp destroy action Trail --output json --dry-run")
+        let fixed = fragment("static")?
+        assert fixed.contains("app/pages/pages.blood")
+        assert fixed.contains("app/data/publication.blood") && fixed.contains("app/pages/publication.blood")
     }
 }
 
@@ -36,7 +65,7 @@ test "home and benchmarks link the database report and preserve the HTTP section
             assert plan.contains("href=\"https://github.com/VampiricHQ/$repo\"")
         }
         assert plan.contains("href=\"/benchmarks/#performance\"")
-        assert plan.contains("Vamp CLI v0.0.4") && plan.contains("vamp add hemocortex --dry-run")
+        assert plan.contains("Vamp CLI v0.0.5") && plan.contains("vamp add hemocortex --dry-run")
         assert plan.contains("<code>vamp add hemocortex</code>") && plan.contains("#released-cli")
         for page in [home, topics, plan] { assert page.contains("href=\"/benchmarks/databases/\"") }
     }
@@ -131,9 +160,9 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
     provide { std.sys.SystemFs } {
         let page = example_apps()?
         assert page.contains("href=\"/ecosystem/hemocortex/\"")
-        assert page.contains("vamp-0.0.4-linux-x64.tar") && page.contains("blood pkg fetch")
-        assert page.contains("releases/download/v0.0.4/vamp-0.0.4-linux-x64.tar")
-        assert page.contains("releases/download/v0.0.4/SHA256SUMS")
+        assert page.contains("vamp-0.0.5-linux-x64.tar") && page.contains("blood pkg fetch")
+        assert page.contains("releases/download/v0.0.5/vamp-0.0.5-linux-x64.tar")
+        assert page.contains("releases/download/v0.0.5/SHA256SUMS")
         assert page.contains("./bin/vamp install") && page.contains("sha256sum -c SHA256SUMS")
         assert page.contains("vamp db prepare") && page.contains("vamp server --port 0 --workers 2")
         for name in ["nightwire", "coven", "fangmates"] {

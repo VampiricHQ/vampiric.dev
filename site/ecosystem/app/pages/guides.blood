@@ -10,9 +10,9 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
     let guides: Vec<Guide> = [
         .{ file: "start", title: "Getting started", summary: "Choose server mode or static generation, install Vamp CLI and try Vampiric Web with Blood 0.0.24." },
         .{ file: "modes", title: "SSG or server?", summary: "Decide when to render a page, compare the Vamp CLI starters and plan a site with both public and personalized content." },
-        .{ file: "structure", title: "Project structure", summary: "Tour a generated Vampiric Web app, from its Blood workspace and route registry to models, views, assets, migrations and tests." },
+        .{ file: "structure", title: "Project structure", summary: "Find Pages, Actions and Data in a new app. Trace a URL to its code, compare the folders with MVC and update an older project." },
         .{ file: "static", title: "Build a static site", summary: "Render HTML in Blood, source public content from Hemocortex, publish dist to a CDN and switch to server mode." },
-        .{ file: "conventions", title: "Build a server", summary: "Use server mode to build a full-stack blog with an editor or generate a read-only JSON API and tests." },
+        .{ file: "conventions", title: "Build a server", summary: "Build a blog with an editor, follow a post through the generated files and serve JSON from the same app." },
         .{ file: "web", title: "Inside Vampiric Web", summary: "Follow an HTML request from route to response. Test a publication rule and share it with a typed JSON API." },
         .{ file: "cli", title: "Vamp CLI", summary: "Find commands for creating projects, inspecting routes, generating code, managing data, running tests and packaging releases." },
         .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
@@ -38,7 +38,7 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
             <article><div class="status">Experimental release</div><h1>${current.title}</h1>$content
             <a class="next" href="${docs_path(next.file)}">${next.title} $ARROW</a></article></div>
             """
-        register_page(mut pages, docs_path(current.file), layout(.{ title: "${current.title} · Vampiric docs", description: current.summary.clone() }, body, "Docs")?, "app/views/guides.blood")
+        register_page(mut pages, docs_path(current.file), layout(.{ title: "${current.title} · Vampiric docs", description: current.summary.clone() }, body, "Docs")?, "app/pages/guides.blood")
     }
 }
 

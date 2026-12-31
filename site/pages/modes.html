@@ -12,7 +12,7 @@
 <p>After <a href="/cli/#install">installing the tools</a>, pick one command below. Each creates a separate project in the current folder. If you create it here, skip the matching <code>vamp new</code> step in its tutorial.</p>
 <h3>Fixed pages in Blood</h3>
 <div class="editor"><div class="filebar">@icon(terminal) Coast @copy</div><pre class="brief"><code data-lang="shell">vamp new coast --static</code></pre></div>
-<p>Use this for a handbook, portfolio or small catalog maintained in Git. Edit <code>app/views/pages.blood</code>. The <a href="/docs/static/#page">third page exercise</a> uses one definition for the exported file and its local server route.</p>
+<p>Use this for a handbook, portfolio or small catalog maintained in Git. Edit <code>app/pages/pages.blood</code>. The <a href="/docs/static/#page">third page exercise</a> uses one definition for the exported file and its local server route.</p>
 <h3>Static pages from a database</h3>
 <div class="editor"><div class="filebar">@icon(terminal) Field Notes @copy</div><pre class="brief"><code data-lang="shell">vamp new field_notes --static --hemocortex --no-wasm</code></pre></div>
 <p>Choose this when an author wants to edit posts, covers and galleries in <a href="/docs/static/#jamstack">Studio</a>. Hemocortex supplies the content during the build. Both static starters ship the contents of <code>dist/</code>. The host needs neither Blood nor the authoring database.</p>
@@ -21,7 +21,7 @@
 <p>Use a <a href="/docs/conventions/#create">full-stack server</a> when a request reads live data or submits a change. You run a native process, keep its data across releases and apply migrations. You can <a href="/docs/web/#api">add JSON to an existing resource</a> when another client needs the same data.</p>
 <h3>JSON for an independent client</h3>
 <div class="editor"><div class="filebar">@icon(terminal) Catalog @copy</div><pre class="brief"><code data-lang="shell">vamp new catalog --api --hemocortex</code></pre></div>
-<p>Choose the <a href="/docs/conventions/#api">JSON preset</a> to skip the HTML views, stylesheet and local editor. The same controller conventions apply in Notebook and Catalog. Blood derives a typed client from the JSON declarations. Catalog uses Hemocortex so you can edit rows in Studio. Omit <code>--hemocortex</code> to use SQLite as Notebook does.</p>
+<p>Choose the <a href="/docs/conventions/#api">JSON preset</a> to skip the HTML pages, stylesheet and local editor. Write actions in <code>app/actions/</code> and queries in <code>app/data/</code> in both Notebook and Catalog. Blood derives a typed client from the JSON declarations. Catalog uses Hemocortex so you can edit rows in Studio. Omit <code>--hemocortex</code> to use SQLite as Notebook does.</p>
 <h2 id="frontend">Decide what runs in the browser</h2>
 <p>A reading-size control works on a static page. A form can submit to a full-stack server with JavaScript disabled. Choose the browser code independently of the publishing workflow.</p>
 <dl>
@@ -37,4 +37,4 @@
 <p>For the walking guide, publish the route descriptions as files. A small server can supply the closure status and handle saved walks. Serve the files and API under the same origin, for example by routing <code>/api/</code> to the server. The generated reader rejects requests from other origins. If the status request fails, show “status unavailable” in place of an old “open” label.</p>
 <p>This split gives you two things to release. If most pages need the current status on first load, a single full-stack app is simpler. It can render the description and status together and expose the same information to a mobile client.</p>
 <h2 id="switch">Change your mind later</h2>
-<p>The CLI looks for <code>config/static.blood</code> to choose the build target. Coast already registers its views for both paths, so you can <a href="/docs/static/#switch">try a server build</a>. A custom exporter such as Field Notes needs request handlers for its generated post URLs. In the other direction, decide which records are public and enumerate their URLs at build time. A route like <code>/posts/{id}</code> alone can’t tell an exporter which files to write.</p>
+<p>The CLI looks for <code>config/static.blood</code> to choose the build target. Coast already registers its pages for both paths, so you can <a href="/docs/static/#switch">try a server build</a>. A custom exporter such as Field Notes needs request handlers for its generated post URLs. In the other direction, decide which records are public and enumerate their URLs at build time. A route like <code>/posts/{id}</code> alone can’t tell an exporter which files to write.</p>

@@ -267,7 +267,7 @@ priv fn write_database_report(mut pages: SitePages, out: str, mut home: str)
     let checks = db_recovery(DB_RECOVERY_PIN)?
     let recovery = layout(.{ title: "Crash recovery · Database benchmarks · Vampiric",
         description: "Inspect saved records across three apps and six database configurations after killing and restarting their processes." }, checks, "Benchmarks")?
-    register_page(mut pages, "/benchmarks/databases/recovery/", db_styles(recovery), "app/views/database_report.blood")
+    register_page(mut pages, "/benchmarks/databases/recovery/", db_styles(recovery), "app/pages/database_report.blood")
     for source in db_sources() {
         let root = "$DB_DATA/${source.archive}"
         let raw = std.sys.Fs.read_text("$root/${source.summary}")?
@@ -291,7 +291,7 @@ priv fn write_database_report(mut pages: SitePages, out: str, mut home: str)
             let page = layout(.{ title, description: "Compare embedded and server databases running ${source.name} at ten actions per second on one CPU and 512 MiB." },
                 body, "Benchmarks")?
             let path = db_path(source.app, kind)
-            register_page(mut pages, path, db_styles(page), "app/views/database_report.blood")
+            register_page(mut pages, path, db_styles(page), "app/pages/database_report.blood")
         }
         let page = "$out${db_path(source.app, "")}"
         std.sys.Fs.make_dir_all(page)?

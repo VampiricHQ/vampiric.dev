@@ -2,7 +2,7 @@
 
 [Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Vamp CLI](https://vampiric.dev/cli/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. To match the deployment exactly, [install the v0.0.4 Linux x64 archive manually](https://vampiric.dev/docs/#manual). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. To match the deployment exactly, [install the v0.0.5 Linux x64 archive manually](https://vampiric.dev/docs/#manual). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -26,11 +26,11 @@ vamp preview
 
 Open <http://127.0.0.1:8000/>. To use another port, run `vamp preview --port 8080`. Leave the preview running while you rebuild in another terminal, then refresh the page. Press Ctrl+C to stop.
 
-If `vamp help preview` reports an unknown command, run `vamp version` and check that the v0.0.4 installation is first on your `PATH`.
+If `vamp help preview` reports an unknown command, run `vamp version` and check that the v0.0.5 installation is first on your `PATH`.
 
 ### How the build works
 
-The CLI compiles [the directory exporter](ecosystem/config/static.blood). The [Blood views](ecosystem/app/views/) share navigation, layout and metadata. Every HTML document, including the standalone demo, benchmark reports, extension guides and 404 page, has a named Vampiric Web GET route. [The page registry](ecosystem/app/views/pages.blood) calls `vamp_web.static_pages` to validate the complete route set and choose output paths. The CLI checks the staging directory and publishes `site/ecosystem/dist/`. Keep the ownership receipt in `tmp/` with the output. Move an edited or untracked `dist/` aside before rebuilding.
+The CLI compiles [the directory exporter](ecosystem/config/static.blood). The [Blood pages](ecosystem/app/pages/) share navigation, layout and metadata. Every HTML document, including the standalone demo, benchmark reports, extension guides and 404 page, has a named Vampiric Web GET route. [The page registry](ecosystem/app/pages/pages.blood) calls `vamp_web.static_pages` to validate the complete route set and choose output paths. The CLI checks the staging directory and publishes `site/ecosystem/dist/`. Keep the ownership receipt in `tmp/` with the output. Move an edited or untracked `dist/` aside before rebuilding.
 
 Use the same `register_page` helper for new pages and update [the route coverage test](ecosystem/static_pages_tests.blood). A directory URL like `/docs/` emits `docs/index.html`. A document such as `/404.html` keeps its filename. If two routes produce the same file, generation fails before writing any HTML. The separate `blood run` entry uses the same planner for an extension directory preview in `_site/`. See the [vendored code notes](ecosystem/vendor/) to refresh the framework.
 
@@ -44,25 +44,25 @@ For Coast, check both the native route `/walks` and the exported file `dist/walk
 
 The [Studio walkthrough](pages/hemocortex.html) and the optional `vamp new field_notes --static --hemocortex --no-wasm` blog starter use the [installed CLI](https://vampiric.dev/cli/#install). The blog exporter reads published posts, covers and gallery images from the local project database. With Studio open, pass its live address to `vamp build --release --database`. Blog routes exist at build time only. Use the fixed-page Coast starter for the server mode exercise. This website builds from local files and does not require Studio or a database.
 
-Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/views/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/views/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html). To add an extension, follow the [contribution guide](ecosystem/README.md). Directory entries and guides are rendered from [catalog.json](ecosystem/catalog.json).
+Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/pages/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/pages/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html). To add an extension, follow the [contribution guide](ecosystem/README.md). Directory entries and guides are rendered from [catalog.json](ecosystem/catalog.json).
 
 The dated benchmark sections in [the report](../benchmarks/http/report/sections.html) preserve the published charts and tables. The build verifies the two data files by digest before publishing. Refresh the report, sections, homepage figures and digests together after a new measurement. The [icon release](../brand/library/releases/) includes the offline picker and npm tarball. The Blood exporter checks paths and CRCs and extracts the public subset. The historical Python renderer and asset preparation tools are outside the website build.
 
 ### Static build benchmarks
 
-The [static guide](pages/static.html) shows the [built-in renderer](../benchmarks/static/BUILTIN.md) at 252 and 1,002 pages. These measurements use a development preview of the renderer shipped in v0.0.4. The [earlier comparisons](../benchmarks/static/README.md) compile a project exporter on the first build. The [chart code](ecosystem/app/views/static_comparison.blood) validates the rotation and calculates medians from the same CSV files it publishes in `/benchmarks/results/`.
+The [static guide](pages/static.html) shows the [built-in renderer](../benchmarks/static/BUILTIN.md) at 252 and 1,002 pages. These measurements use a development preview of the renderer shipped in v0.0.5. The [earlier comparisons](../benchmarks/static/README.md) compile a project exporter on the first build. The [chart code](ecosystem/app/pages/static_comparison.blood) validates the rotation and calculates medians from the same CSV files it publishes in `/benchmarks/results/`.
 
 ### Database benchmarks
 
 Open `/benchmarks/databases/` in a local build to compare Nightwire, Coven and Fangmates. Each action has a static page. The radio buttons select median, p95, p99 and, for full runs, peak memory. The recovery tab covers 18 smaller crash checks. No database or running demo is required to read the report.
 
-The [Blood exporter](ecosystem/app/views/database_report.blood) checks the digests of the reports, raw attempts and generated CSV files. To update the site, first replay the [Nightwire](../benchmarks/database/results/writer-v1/) and [community](../benchmarks/database/results/communities-v1/) archives following their verification commands. Commit the evidence, then update the source revision and digests together. Run the site tests and rebuild. Retain exclusions in both downloads. A fixed load of ten actions per second cannot establish maximum throughput.
+The [Blood exporter](ecosystem/app/pages/database_report.blood) checks the digests of the reports, raw attempts and generated CSV files. To update the site, first replay the [Nightwire](../benchmarks/database/results/writer-v1/) and [community](../benchmarks/database/results/communities-v1/) archives following their verification commands. Commit the evidence, then update the source revision and digests together. Run the site tests and rebuild. Retain exclusions in both downloads. A fixed load of ten actions per second cannot establish maximum throughput.
 
 The recovery page uses the [current three app revisions](../benchmarks/database/results/qualification-v2/). The exporter checks all 18 attempt files against the digest from `--verify-profiles`, then checks the expected and observed inventories and their three shared JSONL exports. The timing pages retain the older builds that produced those measurements.
 
 ### Capacity study
 
-The [publication selection](ecosystem/app/views/campaign_data.blood) is empty while the [isolated measurements](../benchmarks/database/host/CAMPAIGN.md) are pending. This keeps the site on the existing fixed-load report. Selecting a reviewed run adds 117 static pages under `/benchmarks/databases/capacity/`. They cover three apps, three budgets, three loads and every action, including a whole-app view. No database, script or hosted demo is needed to switch views.
+The [publication selection](ecosystem/app/pages/campaign_data.blood) is empty while the [isolated measurements](../benchmarks/database/host/CAMPAIGN.md) are pending. This keeps the site on the existing fixed-load report. Selecting a reviewed run adds 117 static pages under `/benchmarks/databases/capacity/`. They cover three apps, three budgets, three loads and every action, including a whole-app view. No database, script or hosted demo is needed to switch views.
 
 1. Follow the [bundle procedure](../benchmarks/database/host/BUNDLE.md) with the recorded driver. Replay the received bundle against the independent journal digest. Review all failures, the raw observations and the build notes. Commit the public bundle under `benchmarks/database/results/<archive>/` before changing the site.
 2. Record `sha256sum report/manifest.json report/results.json report/summary.csv` inside the verified bundle. In `study_source()`, return `.Some(StudySource { ... })` with `archive` set to that directory name, `revision` to the full evidence commit and `manifest`, `results` and `csv` to those three digests. The exporter checks all three files and the protocol, schedule and matrix. It depends on the prior bundle replay for verification of raw samples.
