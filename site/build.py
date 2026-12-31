@@ -84,7 +84,7 @@ def scene(name):
         <button class="playback" hidden>Play animation</button>'''
 
 def fill(content):
-    content = re.sub(r'@scene\((flight|terminal|archive)\)', lambda m: scene(m[1]), content)
+    content = re.sub(r'@scene\((nightliner|terminal|archive)\)', lambda m: scene(m[1]), content)
     content = re.sub(r'@glyph\(([a-z-]+)\)', lambda m:
                      f'<img width="24" height="24" alt="" src="/assets/still/{m[1]}.svg">', content)
     content = content.replace('@taskcopy', copybutton('Copy agent task'))

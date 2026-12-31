@@ -34,7 +34,7 @@ Browser and touch icons use the transparent header mark. On a busy surface use t
 
 The winged V identifies the project. The [castle](../site/art/castle.png) gives it a setting. Keep the mark, wordmark and developer icons smooth at every size. Reserve pixels for scenes, weather and reflected light. The lilac wings, pink drop and deep night sky make them feel related.
 
-On a thumbnail, put the wordmark and headline against a quiet stretch of sky. Keep the moon and clock tower clear. For a stream, use one [castle loop](https://github.com/maplepreneur/omarchy-vampiric-theme/blob/main/motion/README.md) behind still type. For a link preview, use the matching still. At browser-tab size use the small cut of the V on its own.
+On a thumbnail, put the wordmark and headline against a quiet stretch of sky. Keep the moon and clock tower clear. For a stream, use one [wallpaper loop](https://github.com/VampiricHQ/omarchy/blob/main/motion/README.md) behind still type. For a link preview, use the matching still. At browser-tab size use the small cut of the V on its own.
 
 ## Colour
 
@@ -105,7 +105,7 @@ Run `python3 site/library.py` to generate the [release downloads](library/releas
 <a href="/docs/journal/"><img src="/assets/still/night-journal.svg" width="24" height="24" alt=""> Night Journal</a>
 ```
 
-Twilight opens the homepage and Midnight opens the brand guide. Both use silent 12-second loops derived from the [Omarchy theme](https://github.com/maplepreneur/omarchy-vampiric-theme/tree/main/backgrounds/loops) under its [MIT license](library/SCENES.txt). Keep the scene separate from the copy, offer a pause button, and show the first frame when reduced motion or data saving is on.
+[Nightliner](../site/assets/nightliner.mp4) opens the homepage, Terminal opens the CLI page and The Archive opens the brand guide. The [Omarchy theme](https://github.com/VampiricHQ/omarchy/tree/main/backgrounds/loops) includes the silent 12-second loops under its [MIT license](library/SCENES.txt). Keep the scene separate from the copy, offer a pause button, and show the [matching still](../site/assets/nightliner.webp) when reduced motion or data saving is on.
 
 ## Writing a first visit
 
