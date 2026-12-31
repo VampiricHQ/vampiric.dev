@@ -12,6 +12,7 @@ import library
 from bench_data import build_bench_sections, load_data, grouped
 root = site.parent
 out = root / '_site'
+credit = '<a href="https://vampiric.tech/">Built with 💜 by Vampiric Tech</a>'
 repo = 'https://github.com/VampiricHQ/web'
 release = 'https://github.com/anomalyco/blood/releases/tag/v0.0.24'
 pages = [
@@ -71,7 +72,7 @@ def page(title, desc, main, current=''):
 <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">{icon('menu')}</button>
 <nav id="menu-links" aria-label="Main">{nav('Why Blood?','/why-blood/')}{nav('Docs','/docs/')}{nav('Benchmarks','/benchmarks/')}{nav('Icons','/icons/')}{nav('Roadmap','/roadmap/')}{nav('About','/about/')}<a class="github" href="{repo}">{icon('github')} GitHub {icon('external')}</a></nav></div></header>
 <main id="content">{main}</main>
-<footer><div class="wrap">{logo}<a href="/about/">About</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a></div></footer>
+<footer><div class="wrap">{logo}<a href="/about/">About</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="{repo}/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood {icon('external')}</a><div class="division">{credit} Vampiric is a division of Voxel North Technologies Inc.</div></div></footer>
 </body></html>"""
 
 def copybutton(label='Copy code'):
@@ -129,7 +130,7 @@ for i,(slug,title,description) in enumerate(pages):
     write('docs/'+(slug+'/' if slug else '')+'index.html',page(title+' · Vampiric docs',description,main,'Docs'))
 demo = (root/'demo/index.html').read_text()
 demo=demo.replace('<main>', '<main><a href="/docs/journal/" style="color:#8be9fd;display:inline-block;margin:8px 0 22px">← Back to the guide</a>').replace('</head>', '<link rel="icon" href="/assets/favicon.svg"></head>')
-write('demo/index.html', demo.replace('</head>', highlight_assets + '</head>'))
+write('demo/index.html', demo.replace('</footer>', f'<span style="display:block;color:#8be9fd">{credit}</span></footer>').replace('</head>', highlight_assets + '</head>'))
 write('404.html',page('Page missing · Vampiric','This page is missing.', '<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>'))
 
 # Render the language comparison directly from the repository's Markdown table.
@@ -153,7 +154,7 @@ bench_report = (root/'benchmarks/http/report/index.html').read_text().replace(
     'href="../results/raw/"', 'href="/assets/http-samples-2026-12-27.zip"')
 # Keep the original saved benchmark report untouched.
 bench_report = bench_report.replace('Vampiric Web', 'Vampiric')
-write('benchmarks/report/index.html', bench_report.replace('</head>', highlight_assets + '</head>'))
+write('benchmarks/report/index.html', bench_report.replace('</footer>', f'<span style="display:block;color:#8be9fd">{credit}</span></footer>').replace('</head>', highlight_assets + '</head>'))
 (out/'benchmarks/results').mkdir(parents=True, exist_ok=True)
 copyfile(root/'benchmarks/http/results/summary.csv', out/'benchmarks/results/summary.csv')
 copyfile(root/'benchmarks/http/results/latest.json', out/'benchmarks/results/latest.json')

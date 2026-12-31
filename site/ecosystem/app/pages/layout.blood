@@ -1,5 +1,6 @@
 namespace ecosystem
 
+priv const CREDIT: str = r#"<a href="https://vampiric.tech/">Built with 💜 by Vampiric Tech</a>"#
 priv const FRAMEWORK: str = "https://github.com/VampiricHQ/web"
 priv const BLOOD_RELEASE: str = "https://github.com/anomalyco/blood/releases/tag/v0.0.24"
 priv const HIGHLIGHT: str = r#"<link rel="stylesheet" href="/assets/highlight.css">
@@ -107,7 +108,7 @@ priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
         <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">$menu</button>
         <nav id="menu-links" aria-label="Main">$links<a class="github" href="$repository">$github GitHub $external</a></nav></div></header>
         <main id="content">$content</main>
-        <footer><div class="wrap">$logo<a href="/about/">About</a><a href="/doctrine/">Doctrine</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="$FRAMEWORK/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood $external</a><div class="division"><a href="https://vampiric.tech/">Built by the Vampiric team.</a> Vampiric is a division of Voxel North Technologies Inc.</div></div></footer>
+        <footer><div class="wrap">$logo<a href="/about/">About</a><a href="/doctrine/">Doctrine</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="$FRAMEWORK/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood $external</a><div class="division">$CREDIT Vampiric is a division of Voxel North Technologies Inc.</div></div></footer>
         </body></html>
         """
     highlight_blood(result)?

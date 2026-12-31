@@ -73,6 +73,7 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     add_guides(mut pages, out)?
     let demo = std.sys.Fs.read_text("../../demo/index.html")?
         .replace("<main>", "<main><a href=\"/docs/journal/\" style=\"color:#8be9fd;display:inline-block;margin:8px 0 22px\">← Back to the guide</a>")
+        .replace("</footer>", "<span style=\"display:block;color:#8be9fd\">$CREDIT</span></footer>")
         .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
     register_page(mut pages, "/demo/", highlight_blood(demo)?)
     let missing = r#"<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>"#
@@ -130,6 +131,7 @@ priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.
         sections, "Benchmarks")?)
     let report = std.sys.Fs.read_text("$root/report/index.html")?
         .replace("href=\"../results/raw/\"", "href=\"/assets/http-samples-2026-12-27.zip\"")
+        .replace("</footer>", "<span style=\"display:block;color:#8be9fd\">$CREDIT</span></footer>")
         .replace("</head>", "<link rel=\"icon\" href=\"/assets/favicon.svg\">$HIGHLIGHT</head>")
     register_page(mut pages, "/benchmarks/report/", report)
 }
