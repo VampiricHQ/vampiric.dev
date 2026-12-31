@@ -142,7 +142,7 @@ priv fn publish_study(mut pages: SitePages, out: str, root: str, source: StudySo
                     let path = study_path(app.app, profile.0, i, action)
                     let title = "${app.name} · ${db_label(action)?} · ${profile.1} · ${loads[i].1} · Vampiric"
                     let body = study_body(source, meta, data, app, profile.0, cases, i, action)?
-                    let page = layout(.{ title, description: "Compare database response times, peak memory and capacity across six rounds in a Vampiric application." }, body, "Benchmarks")?
+                    let page = layout(.{ title, description: "Compare database response times, peak memory and capacity across six rounds in a Vampiric application." }, body, path)?
                     register_page(mut pages, path, db_styles(page), "app/pages/campaign_report.blood")
                 }
             }

@@ -151,7 +151,7 @@ test "building on the original pages preserves their layout and publishes every 
         other.title = "Today"
         let items: Vec<Extension> = [app.clone(), other.clone()]
         std.sys.Fs.make_dir_all("/site/docs")?
-        std.sys.write_text("/site/index.html", home)?
+        std.sys.write_text("/site/index.html", published_html("/", home)?)?
         std.sys.write_text("/site/docs/index.html", home)?
         std.sys.write_text("/site/report.html", "<html>Standalone</html>")?
         assert build("/site", items)?
@@ -159,6 +159,10 @@ test "building on the original pages preserves their layout and publishes every 
         assert list.contains("href=\"/ecosystem/events/\"") && list.contains("href=\"/ecosystem/today/\"")
         assert list.contains("href=\"/ecosystem/\" aria-current=\"page\">Ecosystem</a>")
         let detail = std.sys.Fs.read_text("/site/ecosystem/events/index.html")?
+        assert detail.count("rel=\"canonical\"") == 1
+        assert detail.contains("href=\"https://vampiric.dev/ecosystem/events/\"")
+        assert detail.contains("href=\"/ecosystem/\" aria-current=\"true\"")
+        assert detail.contains("href=\"/ecosystem/events/\" aria-current=\"page\"")
         assert detail.contains("<title>News &amp; events · Vampiric</title>")
         assert detail.contains("content=\"Read &quot;today&quot; &amp; &lt;next&gt;.\"")
         assert detail.contains("<footer>Original footer</footer>") && !detail.contains("<h1>Home</h1>")

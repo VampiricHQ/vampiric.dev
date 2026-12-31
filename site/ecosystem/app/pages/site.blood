@@ -50,36 +50,41 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     write_report(mut pages, out, mut home)?
     write_database_report(mut pages, out, mut home)?
     let front = layout(.{ title: "Vampiric Web — The web framework for Blood",
-        description: "Build a native server for full-stack apps and JSON APIs or generate a static site in Blood. Compare the two modes and try each with Vamp CLI." }, home)?
+        description: "Build a native server for full-stack apps and JSON APIs or generate a static site in Blood. Compare the two modes and try each with Vamp CLI." }, home, "/")?
     let shell = site_layout(front) ?? fail std.sys.io(.Invalid, "home page layout")
     register_page(mut pages, "/", move front)
     std.sys.Fs.make_dir_all("$out/cli")?
     std.sys.Fs.write("$out/cli/install.sh", std.sys.Fs.read("../install.sh")?)?
-    register_page(mut pages, "/cli/", layout(.{ title: "Vamp CLI · Vampiric", icon: "vampiric-cli",
-        description: "Install Vamp CLI for Linux x86-64. Create a Vampiric Web app, generate a post editor, run tests or preview a static site with the vamp command." }, fragment("cli-home")?, "CLI")?)
-    register_page(mut pages, "/hemocortex/", layout(.{ title: "Hemocortex · Vampiric", icon: "hemocortex",
-        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?)
-    register_page(mut pages, "/examples/", layout(.{ title: "Example apps · Vampiric",
-        description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?)
-    register_page(mut pages, "/icons/", layout(.{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?, "Icons")?)
+    register_view(mut pages, "/cli/", .{ title: "Vamp CLI · Vampiric", icon: "vampiric-cli",
+        description: "Install Vamp CLI for Linux x86-64. Create a Vampiric Web app, generate a post editor, run tests or preview a static site with the vamp command." }, fragment("cli-home")?)?
+    register_view(mut pages, "/hemocortex/", .{ title: "Hemocortex database and Studio · Vampiric", icon: "hemocortex",
+        description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?
+    register_view(mut pages, "/examples/", .{ title: "Example apps · Vampiric",
+        description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?
+    register_view(mut pages, "/icons/", .{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?)?
     let brand = fragment("brand")?.replace("@count", kit.count).replace("@picker", kit.picker)
-    register_page(mut pages, "/brand/", layout(.{ title: "Brand guide · Vampiric", description: "Find icons, download the kit and explore the visual identity." }, brand)?)
+    register_view(mut pages, "/brand/", .{ title: "Brand guide · Vampiric", description: "Find icons, download the kit and explore the visual identity." }, brand)?
     let team = fragment("team")?.replace("@credits", fragment("credits")?)
-    register_page(mut pages, "/team/", layout(.{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team, "Team")?)
-    register_page(mut pages, "/about/", layout(.{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?, "About")?)
-    register_page(mut pages, "/roadmap/", layout(.{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?, "Roadmap")?)
-    register_page(mut pages, "/doctrine/", layout(.{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?)
-    register_page(mut pages, "/why-blood/", layout(.{ title: "Why Blood? · Vampiric", description: "Why typed effects, generated HTTP services and incremental testing matter for a web framework." }, why_blood()?, "Why Blood?")?)
+    register_view(mut pages, "/team/", .{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team)?
+    register_view(mut pages, "/about/", .{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?)?
+    register_view(mut pages, "/roadmap/", .{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?)?
+    register_view(mut pages, "/doctrine/", .{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?
+    register_view(mut pages, "/why-blood/", .{ title: "Why Blood? · Vampiric", description: "Why typed effects, generated HTTP services and incremental testing matter for a web framework." }, why_blood()?)?
     add_guides(mut pages, out)?
     let demo = std.sys.Fs.read_text("../../demo/index.html")?
         .replace("<main>", "<main><a href=\"/docs/journal/\" style=\"color:#8be9fd;display:inline-block;margin:8px 0 22px\">← Back to the guide</a>")
         .replace("</footer>", "<span style=\"display:block;color:#8be9fd\">$CREDIT</span></footer>")
-        .replace("</head>", "${icon_links()}$HIGHLIGHT</head>")
+        .replace("</head>", standalone_head("Publish and withdraw a post in the Night Journal demo to see how one visibility rule controls both the public list and direct links."))
     register_page(mut pages, "/demo/", highlight_blood(demo)?)
     let missing = r#"<div class="wrap missing"><div class="eyebrow">404</div><h1>Page missing</h1><p>The castle has a few unfinished rooms.</p><a class="button primary" href="/">Back home</a></div>"#
-    register_page(mut pages, "/404.html", layout(.{ title: "Page missing · Vampiric", description: "This page is missing." }, missing)?)
+    register_view(mut pages, "/404.html", .{ title: "Page missing · Vampiric", description: "This page is missing." }, missing)?
     add_extensions(mut pages, shell, items)?
     pages
+}
+
+// The demo and saved HTTP report have their own offline HTML documents.
+priv fn standalone_head(description: str) -> str {
+    "<meta name=\"description\" content=\"${escape(description)}\">\n${icon_links()}$HIGHLIGHT</head>"
 }
 
 // Expand the same terminal instructions for each independent checkout.
@@ -126,12 +131,12 @@ priv fn write_report(mut pages: SitePages, out: str, mut home: str) needs { std.
     home = home.replace("@html-rate", "549,049").replace("@json-rate", "673,119")
     let sections = fragment("benchmark-nav")?
     sections.push(std.sys.Fs.read_text("$root/report/sections.html")?)
-    register_page(mut pages, "/benchmarks/", layout(.{ title: "Benchmarks · Vampiric",
+    register_view(mut pages, "/benchmarks/", .{ title: "Benchmarks · Vampiric",
         description: "Compare HTTP throughput and latency across seven web servers and explore separate application benchmarks for Hemocortex and other databases." },
-        sections, "Benchmarks")?)
+        sections)?
     let report = std.sys.Fs.read_text("$root/report/index.html")?
         .replace("href=\"../results/raw/\"", "href=\"/assets/http-samples-2026-12-27.zip\"")
         .replace("</footer>", "<span style=\"display:block;color:#8be9fd\">$CREDIT</span></footer>")
-        .replace("</head>", "${icon_links()}$HIGHLIGHT</head>")
+        .replace("</head>", standalone_head("Compare HTML and JSON throughput and latency across seven web servers, explore concurrency charts and download the HTTP benchmark results."))
     register_page(mut pages, "/benchmarks/report/", report)
 }

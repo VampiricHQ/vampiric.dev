@@ -158,10 +158,12 @@ priv fn db_link(label: str, href: str, selected: bool) -> str {
     "<a href=\"$href\"$current>$label</a>"
 }
 
-priv fn db_navigation(app: str) -> str {
+priv fn db_navigation(app: str, kind: str = "") -> str {
     let choices = ""
     for item in db_sources() {
-        choices.push(db_link(item.name, db_path(item.app, ""), item.app == app))
+        // Nightwire's root also prefixes other apps, so select the app first.
+        let url = if item.app == app { db_path(app, kind) } else { "" }
+        choices.push(section_link(item.name, db_path(item.app, ""), url))
     }
     choices.push(db_link("Recovery", "${DB_WEB}recovery/", app == "recovery"))
     if study_source() is .Some { choices.push(db_link("Capacity study", STUDY_PATH, false)) }
@@ -174,7 +176,7 @@ priv fn db_page(source: DbSource, report: DbLoad, kind: str) -> str fails { std.
     let repo = "$SOURCE/tree/${source.revision}/benchmarks/database"
     let files = "$SOURCE/blob/${source.revision}/benchmarks/database"
     let archive = "$repo/results/${source.archive}"
-    let choices = db_navigation(app)
+    let choices = db_navigation(app, kind)
     let actions = db_link("All actions", "$site#compare", kind.is_empty())
     for k in db_actions(app) {
         actions.push(db_link(db_label(k)?, "${db_path(app, k)}#compare", k == kind))
@@ -265,9 +267,10 @@ priv fn db_styles(page: str) -> str {
 priv fn write_database_report(mut pages: SitePages, out: str, mut home: str)
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let checks = db_recovery(DB_RECOVERY_PIN)?
+    let recovery_url = "${DB_WEB}recovery/"
     let recovery = layout(.{ title: "Crash recovery · Database benchmarks · Vampiric",
-        description: "Inspect saved records across three apps and six database configurations after killing and restarting their processes." }, checks, "Benchmarks")?
-    register_page(mut pages, "/benchmarks/databases/recovery/", db_styles(recovery), "app/pages/database_report.blood")
+        description: "Inspect saved records across three apps and six database configurations after killing and restarting their processes." }, checks, recovery_url)?
+    register_page(mut pages, recovery_url, db_styles(recovery), "app/pages/database_report.blood")
     for source in db_sources() {
         let root = "$DB_DATA/${source.archive}"
         let raw = std.sys.Fs.read_text("$root/${source.summary}")?
@@ -288,9 +291,9 @@ priv fn write_database_report(mut pages: SitePages, out: str, mut home: str)
         for kind in kinds {
             let title = "${source.name} · ${db_label(kind)?} · Database benchmarks · Vampiric"
             let body = db_page(source, data, kind)?
-            let page = layout(.{ title, description: "Compare embedded and server databases running ${source.name} at ten actions per second on one CPU and 512 MiB." },
-                body, "Benchmarks")?
             let path = db_path(source.app, kind)
+            let page = layout(.{ title, description: "Compare embedded and server databases running ${source.name} at ten actions per second on one CPU and 512 MiB." },
+                body, path)?
             register_page(mut pages, path, db_styles(page), "app/pages/database_report.blood")
         }
         let page = "$out${db_path(source.app, "")}"

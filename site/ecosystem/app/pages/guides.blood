@@ -39,7 +39,7 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
             <a class="next" href="${docs_path(next.file)}">${next.title} $ARROW</a></article></div>
             """
         let icon = if current.file == "cli" { "vampiric-cli" } else { "" }
-        register_page(mut pages, docs_path(current.file), layout(.{ title: "${current.title} · Vampiric docs", description: current.summary.clone(), icon }, body, "Docs")?, "app/pages/guides.blood")
+        register_view(mut pages, docs_path(current.file), .{ title: "${current.title} · Vampiric docs", description: current.summary.clone(), icon }, body, "app/pages/guides.blood")?
     }
 }
 

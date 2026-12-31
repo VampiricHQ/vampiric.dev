@@ -11,6 +11,8 @@ test "database pages and downloads use the same immutable verified input" {
             assert std.enc.hex_32(std.crypto.sha256(csv)) == source.csv_digest
             for line in csv.lines() { assert line.split(",").len() == 12 }
             let page = db_page(source, data, "")?
+            let overview = db_path(source.app, "")
+            assert page.contains("href=\"$overview\" aria-current=\"page\"")
             assert page.contains("/benchmarks/database/results/joins-v1/") == (source.app == "fangmates")
             assert page.contains("Comparing Embedded Databases") && page.contains("Comparing Server Databases")
             assert page.contains("Shorter bars are faster.") && page.contains("Shorter bars mean less memory.")
@@ -27,6 +29,8 @@ test "database pages and downloads use the same immutable verified input" {
             assert page.count("class=\"db-bar\"") == 4 * (6 - data.excluded)
             for kind in db_actions(source.app) {
                 let detail = db_page(source, data, kind)?
+                assert detail.contains("href=\"$overview\" aria-current=\"true\"")
+                assert detail.count("aria-current=\"true\"") == 1
                 assert detail.contains("href=\"${db_path(source.app, kind)}#compare\" aria-current=\"page\"")
                 assert !detail.contains("id=\"db-memory\"") && !detail.contains("db-graphs db-memory")
                 assert detail.count("class=\"db-bar\"") == 3 * (6 - data.excluded)

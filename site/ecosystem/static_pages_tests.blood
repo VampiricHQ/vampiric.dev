@@ -36,9 +36,27 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert plan.len() == expected.len() + capacity
         write_pages(pages, dir.path())?
         let urls = Vec.new<str>()
+        let titles = Vec.new<str>()
         for page in plan {
             let body = std.sys.Fs.read_text(dir.join(page.file)?)?
-            assert body == pages.documents[page.id.to_u64() - 1] && body.contains("<title>")
+            assert body == published_html(page.url, pages.documents[page.id.to_u64() - 1])?
+            let head = body.split_once("</head>")?.before
+            let title = head.split_once("<title>")?.after.split_once("</title>")?.before
+            assert !title.trim().is_empty() && !titles.contains(title)
+            titles.push(title.clone())
+            let description = "<meta name=\"description\" content=\""
+            assert head.count(description) == 1
+            assert !head.split_once(description)?.after.split_once("\"")?.before.trim().is_empty()
+            if page.url == "/404.html" {
+                assert head.contains("<meta name=\"robots\" content=\"noindex\">")
+                assert !head.contains("rel=\"canonical\"")
+            } else {
+                assert !head.contains("noindex") && head.count("rel=\"canonical\"") == 1
+                assert head.contains("<link rel=\"canonical\" href=\"https://vampiric.dev${page.url}\">")
+            }
+            if page.url.starts_with("/benchmarks/databases/") {
+                assert body.contains("href=\"/benchmarks/\" aria-current=\"true\"")
+            }
             let icon = if page.url == "/cli/" || page.url == "/docs/cli/" { "vampiric-cli" }
                 else if page.url == "/hemocortex/" { "hemocortex" } else { "" }
             let svg = if icon.is_empty() { "favicon.svg" } else { "still/$icon.svg" }
@@ -134,11 +152,13 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert std.sys.Fs.read(dir.join("benchmarks/results/static-builds.csv")?)? == std.sys.Fs.read(STATIC_PAIRS)?
         let start = std.sys.Fs.read_text(dir.join("docs/index.html")?)?
         assert start.contains(install) && start.contains("id=\"manual\"")
+        assert start.contains("href=\"/docs/\" aria-current=\"page\"")
         for (name, anchor) in [("modes", "starters"), ("structure", "tree"), ("static", "page"),
                                ("conventions", "scaffold"), ("web", "publish"), ("cli", "release")] {
             let path = "/docs/$name/"
             let doc = std.sys.Fs.read_text(dir.join("docs/$name/index.html")?)?
             assert start.contains("href=\"$path\"")
+            assert doc.contains("href=\"/docs/\" aria-current=\"true\"")
             assert doc.contains("href=\"$path\" aria-current=\"page\"")
             assert doc.contains("id=\"$anchor\"")
         }

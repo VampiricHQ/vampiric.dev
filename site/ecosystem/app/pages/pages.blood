@@ -16,12 +16,24 @@ priv fn register_page(mut pages: SitePages, pattern: str, move markup: str, orig
     pages.documents.push(move markup)
 }
 
+// Use the planner's public URL, including its trailing slash. The same 404
+// document is served for many different missing URLs and has no canonical.
+priv fn published_html(url: str, markup: str) -> str fails { std.sys.IoError } {
+    let title = markup.split_once("</title>") ?? fail std.sys.io(.Invalid, "Missing page title at $url")
+    let metadata = if url == "/404.html" {
+        r#"<meta name="robots" content="noindex">"#
+    } else {
+        "<link rel=\"canonical\" href=\"https://vampiric.dev$url\">"
+    }
+    "${title.before}</title>\n$metadata${title.after}"
+}
+
 priv fn write_pages(pages: SitePages, root: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     let plan = try { vamp_web.static_pages(pages.routes)? } catch {
         issue => fail std.sys.io(.Invalid, "${issue.second} route ${issue.index} — ${issue.reason}"),
     }
     for page in plan {
-        let markup = pages.documents[page.id.to_u64() - 1]
+        let markup = published_html(page.url, pages.documents[page.id.to_u64() - 1])?
         let path = "$root/${page.file}"
         std.sys.Fs.make_dir_all(std.path.parent(path) ?? root)?
         std.sys.write_text(path, markup)?

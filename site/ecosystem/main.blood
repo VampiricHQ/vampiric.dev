@@ -39,20 +39,22 @@ priv fn site_layout(home: str) -> Option<Layout> {
     if !main.before.contains(NAV) { return .None }
     .Some(Layout {
         start: head.before.clone(),
-        menu: main.before.replace(NAV, "<a href=\"/ecosystem/\" aria-current=\"page\">Ecosystem</a>"),
+        menu: main.before.clone(),
         end: footer.after.clone(),
     })
 }
 
-priv fn page(layout: Layout, title: str, summary: str, body: str) -> str fails { std.Malformed } {
-    let name = "${escape(title)} · Vampiric"
-    let description = escape(summary)
+priv fn register_extension_page(mut pages: SitePages, layout: Layout, url: str, meta: PageMeta, body: str)
+    fails { std.Malformed } {
+    let name = "${escape(meta.title)} · Vampiric"
+    let description = escape(meta.description)
     let html = "${layout.start}<title>$name</title>\n"
     html.push("<meta name=\"description\" content=\"$description\"><meta name=\"theme-color\" content=\"#171521\">\n")
     html.push("<meta property=\"og:title\" content=\"$name\"><meta property=\"og:description\" content=\"$description\">\n")
     html.push("<meta name=\"generator\" content=\"Vampiric\">\n")
-    html.push("<link rel=\"icon\"${layout.menu}<main id=\"content\">$body</main>${layout.end}")
-    highlight_blood(html)?
+    let menu = layout.menu.replace(NAV, section_link("Ecosystem", "/ecosystem/", url))
+    html.push("<link rel=\"icon\"$menu<main id=\"content\">$body</main>${layout.end}")
+    register_page(mut pages, url, highlight_blood(html)?, "main.blood")
 }
 
 priv fn copy_assets(path: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -85,11 +87,12 @@ priv fn read_guide(item: Extension) -> str needs { std.sys.Fs } fails { std.sys.
 
 priv fn add_extensions(mut pages: SitePages, layout: Layout, items: Vec<Extension>)
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let guidebook = page(layout, "Ecosystem", "Explore Vampiric extensions, installation commands, use cases and contribution guidelines.", directory(items))?
-    register_page(mut pages, "/ecosystem/", move guidebook, "main.blood")
+    register_extension_page(mut pages, layout, "/ecosystem/", .{ title: "Ecosystem",
+        description: "Explore Vampiric extensions, installation commands, use cases and contribution guidelines." }, directory(items))?
     for item in items {
         let body = guide(item, items, read_guide(item)?)
-        register_page(mut pages, "/ecosystem/${item.name}/", page(layout, item.title, item.summary, body)?, "main.blood")
+        register_extension_page(mut pages, layout, "/ecosystem/${item.name}/",
+            .{ title: item.title.clone(), description: item.summary.clone() }, body)?
     }
 }
 

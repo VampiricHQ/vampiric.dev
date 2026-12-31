@@ -67,6 +67,13 @@ priv fn nav(label: str, href: str, selected: bool) -> str {
     "<a href=\"$href\"$active>$label</a>"
 }
 
+priv fn section_link(label: str, href: str, url: str) -> str {
+    if url != href && url.starts_with(href) {
+        return "<a href=\"$href\" aria-current=\"true\">$label</a>"
+    }
+    nav(label, href, url == href)
+}
+
 priv struct PageMeta { title: str, description: str, icon: str = "" }
 
 priv fn icon_links(mark: str = "") -> str {
@@ -78,22 +85,27 @@ priv fn icon_links(mark: str = "") -> str {
     """
 }
 
-priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
+priv fn register_view(mut pages: SitePages, url: str, meta: PageMeta, content: str, origin: str = "app/pages/site.blood")
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    register_page(mut pages, url, layout(meta, content, url)?, origin)
+}
+
+priv fn layout(meta: PageMeta, content: str, url: str) -> str
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let logo = r#"<a class="logo" href="/"><img src="/assets/wordmark-on-dark-animated.svg" width="608" height="128" alt="Vampiric Web"></a>"#
     let menu = symbol("menu")?
     let github = symbol("github")?
-    let repository = if current == "CLI" { "https://github.com/VampiricHQ/cli" } else { FRAMEWORK }
+    let repository = if url == "/cli/" { "https://github.com/VampiricHQ/cli" } else { FRAMEWORK }
     let external = symbol("external")?
-    let links = nav("Why Blood?", "/why-blood/", current == "Why Blood?")
-    links.push(nav("Docs", "/docs/", current == "Docs"))
-    links.push(nav("CLI", "/cli/", current == "CLI"))
+    let links = section_link("Why Blood?", "/why-blood/", url)
+    links.push(section_link("Docs", "/docs/", url))
+    links.push(section_link("CLI", "/cli/", url))
     links.push(NAV)
-    links.push(nav("Benchmarks", "/benchmarks/", current == "Benchmarks"))
-    links.push(nav("Icons", "/icons/", current == "Icons"))
-    links.push(nav("Roadmap", "/roadmap/", current == "Roadmap"))
-    links.push(nav("Team", "/team/", current == "Team"))
-    links.push(nav("About", "/about/", current == "About"))
+    links.push(section_link("Benchmarks", "/benchmarks/", url))
+    links.push(section_link("Icons", "/icons/", url))
+    links.push(section_link("Roadmap", "/roadmap/", url))
+    links.push(section_link("Team", "/team/", url))
+    links.push(section_link("About", "/about/", url))
     let heading = escape(meta.title)
     let intro = escape(meta.description)
     let result = """
