@@ -142,9 +142,25 @@ test "all public pages use the Web route plan and the same catalog and report li
         let directory_page = std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?
         assert directory_page.contains("/ecosystem/hemocortex/") && directory_page.contains("/ecosystem/image/")
         assert directory_page.contains("/docs/contributing/#extension-guides")
+        assert directory_page.contains("/docs/contributing/#extension-setup")
+        let cli = std.sys.Fs.read_text(dir.join("docs/cli/index.html")?)?
+        for part in ["id=\"extension-setup\"", "vamp help add", "vamp add image --setup", "--no-setup",
+                     "vamp settings auto-run-setup true", "vamp settings auto-run-setup false", "data.setup.status"] {
+            assert cli.contains(part)
+        }
         let submit = std.sys.Fs.read_text(dir.join("docs/contributing/index.html")?)?
         assert submit.contains("id=\"extension-guides\"") && submit.contains("tools/extension_guide.blood")
+        assert submit.contains("id=\"extension-setup\"") && submit.contains("setup.blood")
+        let icons = std.sys.Fs.read_text(dir.join("ecosystem/icons/index.html")?)?
+        assert icons.contains("vamp add icons") && icons.contains("extension_icon") && icons.contains("No setup prompt")
+        let oidc = std.sys.Fs.read_text(dir.join("ecosystem/oidc/index.html")?)?
+        assert oidc.contains("vamp add oidc") && oidc.contains("Botan 3") && oidc.contains("No setup prompt")
+        assert oidc.contains("vamp_oidc@v0.0.2 --caps Clock,Fs,Net,Process,Random,Scheduler --allow-ffi")
+        assert oidc.contains("extension_oidc_discover") && oidc.contains("extension_oidc_finish_discovered")
+        assert oidc.contains("extension_oidc_start") && oidc.contains("extension_oidc_finish")
         let image = std.sys.Fs.read_text(dir.join("ecosystem/image/index.html")?)?
+        assert image.contains("vamp add image --setup") && image.contains("app/images/") && image.contains("tmp/bin/")
+        assert image.contains("storage/") && image.contains("--no-setup") && !image.contains("No setup prompt")
         assert image.contains("vamp add image") && image.contains("vamp_image@v0.0.7 --caps Fs,Process")
         assert image.contains("id=\"guide\"") && image.contains("VampiricHQ/vamp_image/blob/") && image.contains("/GUIDE.md")
         assert image.contains("<h2>Attach uploads to records</h2>") && image.contains("<h3>Show the saved cover</h3>")

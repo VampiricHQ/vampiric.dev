@@ -2,7 +2,7 @@
 
 [Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Vamp CLI](https://vampiric.dev/cli/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. To match the deployment exactly, [install the v0.0.8 Linux x64 archive manually](https://vampiric.dev/docs/#manual). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. The [manual installation guide](https://vampiric.dev/docs/#manual) uses Vamp CLI 0.0.14. To reproduce a deployment, use the archive and checksum pinned in the [deployment workflow](../.github/workflows/deploy.yml). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -26,7 +26,7 @@ vamp preview
 
 Open <http://127.0.0.1:8000/>. To use another port, run `vamp preview --port 8080`. Leave the preview running while you rebuild in another terminal, then refresh the page. Press Ctrl+C to stop.
 
-If `vamp help preview` reports an unknown command, run `vamp version` and check that the v0.0.8 installation is first on your `PATH`.
+If `vamp help preview` reports an unknown command, run `vamp version` and check that your current installation is first on your `PATH`.
 
 ### How the build works
 

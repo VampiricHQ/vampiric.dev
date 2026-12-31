@@ -2,6 +2,8 @@ Hemocortex lets your Blood app keep relational data in an embedded journal or ta
 
 ## Start with an embedded database
 
+`vamp add hemocortex` finishes without a setup prompt. It leaves database creation to the app. Choose a separate development file or a local server before preparing data.
+
 For a new server app, select Hemocortex at creation time.
 
 ```sh

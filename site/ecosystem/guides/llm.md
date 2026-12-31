@@ -2,6 +2,8 @@ Vampiric LLM turns a conversation into one text reply. A support app can put tha
 
 ## Draft a support reply
 
+There is no local setup prompt. Choose a provider and a model in your app. Start with a stub to test the draft workflow without a key or a running model server.
+
 Run `vamp add llm` in a server app. Open `app/services/vamp_llm.blood` and add this function below the generated helpers.
 
 ```blood

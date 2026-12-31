@@ -6,7 +6,8 @@ Each entry in [catalog.json](catalog.json) generates a directory listing, instal
 
 1. Search the catalog and `vamp docs extensions` for an existing solution. If a package covers the same job, propose a change there first.
 2. Publish a public Blood 0.0.24 repository named `vamp_<name>` with a version tag, license, installation instructions, a working example and tests. Describe each host capability and native dependency. Use synthetic examples and keep provider tests offline.
-3. Copy one object in [catalog.json](catalog.json). Remove any copied `guide` and `cli` fields. Use these fields and plain text. The builder escapes prose and constructs links and commands from validated metadata.
+3. [Declare local setup](#extension-setup) in the package and explain any manual prerequisites in its README.
+4. Copy one object in [catalog.json](catalog.json). Remove any copied `guide`, `cli` and `setup` fields. Use these fields and plain text. The builder escapes prose and constructs links and commands from validated metadata.
 
 | Fields | Accepted values |
 | --- | --- |
@@ -15,9 +16,35 @@ Each entry in [catalog.json](catalog.json) generates a directory listing, instal
 | `category` | `Access`, `Data`, `Integrations` or `Publishing`. |
 | `owner`, `version` | GitHub account or organization and an exact release tag such as `v0.1.0`. |
 | `cli` | Omit this optional flag for a community entry. Only reviewed first-party packages in the [Vamp CLI registry](https://github.com/VampiricHQ/cli) can set it to `true`. |
+| `setup` | Optional plain-text description of changes made by the reviewed CLI setup script. Requires `cli: true`. Omit for extensions with no prompt. The website uses this text for documentation only. |
 | `use_case`, `steps`, `check` | A real task, an array of three instructions and an observable check for that task. |
 | `caps`, `allow_ffi` | Unique Blood host capabilities such as `["Clock", "Fs"]` or `[]`, plus a boolean declaring native bindings. |
 | `guide` | Optional object with the full Git `commit` and file `sha256` printed by the importer. |
+
+## Extension setup
+
+Keep `setup.blood` in the root of the extension repository. For a package with no local work, use exactly this layout with your package name. Leave the summary empty and omit `run()`. Installing this package finishes without a setup prompt.
+
+```blood
+namespace vamp_events.setup
+
+pub const SUMMARY: str = ""
+```
+
+If a fresh app needs local folders or file changes, give `SUMMARY` a short, single-line description of every change. Below it, implement `pub fn run() needs { std.sys.Fs } fails { std.sys.IoError }`. Keep the function self-contained. The CLI adds a small `main` wrapper to the reviewed copy and calls `run()` from the app root. Declaring `main` inside the package would make Blood 0.0.24 treat the library as a binary. See the [Image example](https://github.com/VampiricHQ/vamp_image/blob/main/setup.blood) and the [Web contribution guide](https://github.com/VampiricHQ/web/blob/main/CONTRIBUTING.md#extension-setup).
+
+- Keep changes inside the app. Inspect paths before writing, refuse symlinks and conflicts, and preserve user edits. Make a second run safe, including after a partial failure.
+- Document manual steps in the README for older CLI builds, direct Blood installs and users who skip setup. Keep credentials, external services, system packages and database migrations out of the script.
+- Test in a disposable app. For example, run the Image setup twice, add a photo between runs and verify the file remains intact. Test a conflicting path and check that the error identifies it.
+
+Publishing a tag, listing a package here and running `blood pkg add` never execute setup. To offer it through `vamp add`, submit the script for separate CLI review. Maintainers use reviewed checkouts of all catalog packages under `../vampiric-extensions/vamp_NAME/`. From the CLI repository root, regenerate the bundle and verify it matches the sources.
+
+```sh
+blood run dev/tools/setups/main.blood -- ../vampiric-extensions
+blood run dev/tools/setups/main.blood -- ../vampiric-extensions --check
+```
+
+Review `bundled_setups.blood` with the package sources. The CLI ships this copy and runs it only after successful installation and consent. With Vamp CLI 0.0.14 or later, test the [prompt and settings](https://vampiric.dev/docs/cli/#extension-setup). Confirm Enter accepts, `n` skips, `--dry-run` never runs setup, and `vamp add NAME --setup` can retry. Test `--no-setup` with automatic setup enabled and check that unattended installs never prompt.
 
 ## Import a Markdown guide
 
@@ -59,9 +86,10 @@ The directory preview appears in `../../_site/ecosystem/`. For the complete site
 ## Review checklist
 
 - Confirm the listing solves a distinct task, links to the intended owner and tag, and describes the tagged code accurately.
+- Compare the listing’s setup instructions with the reviewed `setup.blood`, CLI bundle and actual changes in a fresh app. Check the no-prompt path for packages with an empty summary.
 - For a guide, run the importer's `--check` command, review the actual Markdown and test the examples. Check the links and code blocks at `/ecosystem/<name>/#guide`.
 - Review the manifest and source before running anything. Compare the listed grants against the package, including dependencies, native symbols and platform requirements.
 - Run the package’s checks and offline tests in an isolated workspace. Install the reviewed tag in a fresh generated app. Run the example, verify the expected outcome, then run `vamp check` and `vamp test`.
 - Run the site checks above. Confirm the page makes no unsupported installation or production claims.
 
-Community pages use `blood pkg add` with the tagged source. Vamp CLI maintains a separate list of reviewed short names for `vamp add`. For a new first-party package, verify that the released CLI recognizes the short name before merging the listing.
+Community pages use `blood pkg add` with the tagged source. Vamp CLI maintains a separate list of reviewed short names for `vamp add`. For a new first-party package, verify that the released CLI recognizes the short name before merging the listing. Identify any newer CLI requirements on the listing.

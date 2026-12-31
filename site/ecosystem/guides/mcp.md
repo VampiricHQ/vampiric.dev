@@ -2,6 +2,8 @@ Give an assistant one way to check your service’s public status. Vampiric MCP 
 
 ## Connect the status tool
 
+There is no local setup prompt. Adding the package leaves the endpoint unmounted. Choose a route and decide who may call each tool before making it available.
+
 Run `vamp add mcp` in a server app and open `app/services/vamp_mcp.blood`. The `tools` list describes `site_status` to clients. The matching branch in `SiteTools.call` produces its reply. Replace the fixed response with a public status summary once the route works.
 
 1. In `config/routes.blood`, add a `.Post` route named `mcp` for `/mcp` to `app_routes`. See the [route example](https://github.com/VampiricHQ/vamp_mcp/blob/v0.0.1/README.md#connect-a-website).

@@ -7,8 +7,8 @@
     "cli": true,
     "version": "v0.0.2",
     "guide": {
-      "commit": "5f248af442ff7f268e3830419661c2fd121532b8",
-      "sha256": "920e8c58ebb619867cd302221c9f9eeb551f13fc0d9f8aca86eadfbc28d3f4e7"
+      "commit": "91f6b6a4ffb1d4b560c352be52b4034901b02642",
+      "sha256": "cfe94e259c44309b44ee9a6aa93afac27ca00c42912850c71ccc42d64d6ea1e7"
     },
     "summary": "Check sign-ins, challenge a second factor and verify single-use backup codes.",
     "use_case": "Require a second factor before a staff member can manage an organization.",
@@ -27,19 +27,19 @@
     "category": "Access",
     "owner": "VampiricHQ",
     "cli": true,
-    "version": "v0.0.1",
+    "version": "v0.0.2",
     "guide": {
-      "commit": "5af0d92033af546ce4bf369f94edc5e15c0a34d4",
-      "sha256": "8f75aec79b54f15945b06581e66b8613bb9a5ef6bafefaf2babac4b346948c6e"
+      "commit": "353886831e60631928f93e8ca8c76806fbeb4911",
+      "sha256": "c269545bf161cddbd81ff2192f50312bcd6d112c2b84b805ff5656d64de7602a"
     },
-    "summary": "Try signing in with an OpenID Connect authorization code, S256 PKCE and a pinned signing key.",
+    "summary": "Try OpenID Connect with S256 PKCE and either provider discovery with key rotation or a pinned RSA key.",
     "use_case": "Evaluate a sign-in flow offline. Match the verified issuer and subject to a member account before starting a session.",
     "steps": [
-      "Install Botan 3 and use the package’s signed test fixtures. Configure the issuer, endpoints, client ID, HTTPS callback and RSA public key.",
-      "Call vamp_oidc.begin_login and store the transaction on the server for the initiating browser.",
-      "Consume the transaction once on callback. Use vamp_oidc.finish_login with a stub token endpoint to verify the result."
+      "Use Botan 3 and the package’s stub endpoints. Set the trusted issuer, client ID and exact HTTPS callback in your app.",
+      "In the service starter, call extension_oidc_discover once per configuration. Reuse the client with extension_oidc_begin_discovered and store the transaction on the server for the initiating browser.",
+      "Consume the transaction once on callback and call extension_oidc_finish_discovered. For a pinned key, pair extension_oidc_start with extension_oidc_finish instead."
     ],
-    "check": "Run blood test --engine native oidc_tests.blood in the extension checkout. Check that a valid fixture returns the expected identity and a mismatched state fails. This release is for offline evaluation.",
+    "check": "Run blood test --engine native in the extension checkout. Check that the signed fixtures return the expected identity across key rotation and a mismatched state fails. This release is for offline evaluation.",
     "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
     "allow_ffi": true
   },
@@ -51,8 +51,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "52513d91922bc1b054e5b5ab0a87cb2621372343",
-      "sha256": "d15226d5c73741d42290fd3f6802c07405d027850ec825b422a521fb971c3be2"
+      "commit": "9c99c0b8b0cd751ebe2ae81617c2770b636b7c96",
+      "sha256": "4154e346e12e360a104c9c3ad9d318bfa9b3d46f61e75fa72c53660b378271e5"
     },
     "summary": "Define CanCanCan-style rules for actions, tenants and record owners. Explicit denials win.",
     "use_case": "Allow members to update their own bookings while managers can review the entire organization.",
@@ -73,8 +73,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "e2fbcba9e7f550df2d5422330e2e61ee731f75e9",
-      "sha256": "412ede7844c3a19a9435bbe67279ff6e71fa6c06cbdddc7caff8caa1c216dbf5"
+      "commit": "1fd3db97e15deb6c957587e6aa574405d5ebd500",
+      "sha256": "36255644dea8a7a109db430807443cf4d85e7c427c9b2f026fb6146747077ec5"
     },
     "summary": "Register resources and render Active Admin-style lists, detail pages and edit forms.",
     "use_case": "Give support staff a way to update a member’s display name without exposing billing details.",
@@ -95,8 +95,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "10b5e1805a1132bdb51c28150c3794c99b195144",
-      "sha256": "5a07eea25470c9eecd0397d144c2118efb1b1e8aaf079d633abf2889fe4f68cd"
+      "commit": "16d3ad7bbc0bddfd26e7a6967bb6a15ae59c7ba9",
+      "sha256": "dd3016af281251ac39f639c82843ccd61ea7c46bbe229c8b1ac4690912c97ccf"
     },
     "summary": "Turn Ransack-style search parameters into typed text, boolean and integer values.",
     "use_case": "Let organizers find published events by name and minimum capacity.",
@@ -117,8 +117,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "78026ec3f657f977fcfbe8dc9ad353aa489921f3",
-      "sha256": "354ebbc4c1ce2cf8251d21510cf97a4b6c25b0a9e8f678f1c994a8e6600f4f4b"
+      "commit": "ade262324a8e3d790253ce817c5dc066f9a4b702",
+      "sha256": "3cf6b705d32669771d12b82f8f9873e70e9e8c4eb622eb487028af43583e31bd"
     },
     "summary": "Page through short lists by number or follow a cursor through a changing feed.",
     "use_case": "Browse a busy booking history while new reservations arrive.",
@@ -139,8 +139,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "97ad55c790adad8af1e93bdf9b61fb78d0bd5972",
-      "sha256": "36b16ec805538f63d5055fa5ce9838caeb3d0ff5d21b978fd83d74b76a38e507"
+      "commit": "988c464d5eea0c953a6ee3afdfb70766093416d0",
+      "sha256": "b8f3b84425ac49427b68661f71667bce0e51c32463508b93e2e9711262714a84"
     },
     "summary": "Share SQLite request counters across workers by action, tenant and opaque subject.",
     "use_case": "Limit repeated requests for a sign-in email across workers on a single host.",
@@ -161,8 +161,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "9c47fb903c9d98ce04258655d472ef8cb1564d69",
-      "sha256": "60e1a539673bb0e0a25b1970aee648436b1d1d297e855db278067b6d485b1b46"
+      "commit": "73ae8cd0857a5e6f86252ae768e15046925ab17c",
+      "sha256": "eef1192886127e7e78213de336ae169ef71258a7220d3c4a748b0abf3a87a696"
     },
     "summary": "Use the system SQLite library with sql.Db and opt in to the experimental sqliteai/sqlite-multiwriter VFS.",
     "use_case": "Measure competing booking writes on a local scratch database. Generated apps already use embedded SQLite by default. This opt-in integration uses the system SQLite library and a different approach from Turso MVCC.",
@@ -183,8 +183,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "c55c77c1c350af5ce9ba866ca91091b5d3a9d7e5",
-      "sha256": "a2c6a202f8d93846b00516479eeb083b7ea17d03822930c56895afd5cdf205fa"
+      "commit": "21af394e7e098f98e0e6c84d9f936ef3b65d242b",
+      "sha256": "fa985c3d8a171e74fd9f8b71c8c9f23177da00f8873cac88b2322f998eda0cc7"
     },
     "summary": "Use one sql.Db interface for an embedded Hemocortex journal or a separate loopback server.",
     "use_case": "Test a relational app in both modes with the same models and queries. This experimental adapter leaves your existing SQLite configuration in place.",
@@ -205,8 +205,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "791505d96c42049f1fea1c5d5a54deee9209e62d",
-      "sha256": "6f3aa28ccea5e33e393e644ea6736fbbc4ffdd826eca6c29efd4dc03f9c1a93c"
+      "commit": "430de9adcb455a520f1ff194dd6742971fa6bc31",
+      "sha256": "dde7a47690e2fae9cc24420ba0aef4a62881d6fb05602d91b84545c49df78154"
     },
     "summary": "Run prepared queries and transactions against MySQL through Blood’s sql.Db interface.",
     "use_case": "Read from an existing order database over a private socket or a verified TLS connection. Generated apps still start on SQLite. Review the schema and SQL dialect before changing databases.",
@@ -227,8 +227,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "49920a56a347cf2c663f4fab5eccb6afbba67531",
-      "sha256": "fbdaed6f30c437983f1ba53a473900eb445197b781f0857b68403b05e4a3d9ae"
+      "commit": "a70a64cfde60336d2913d42c8c8d6a5a96592431",
+      "sha256": "f28141e90c4038f013250bcc1175e6d64ce5e6676f113117b3811bcc1606c715"
     },
     "summary": "Insert, replace, read and delete keyed documents in a dedicated MongoDB collection.",
     "use_case": "Store a catalog projection by string ID and fetch it in a worker. Keep orders and transactions on the app’s SQL connection.",
@@ -249,8 +249,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "eaa130941af0acb51743f0cfc54238de13336e71",
-      "sha256": "8f1b6a1cf5add027ad8863c9201e62cf0e70fb13824ea0271e4e8c8b5dd6790d"
+      "commit": "dd9a205062601e706928b2b8be263e97e0ca167d",
+      "sha256": "9e2da73d2981732ea7216398d87cc903f5b99c9c49d4d52df2e6afc8861e3f18"
     },
     "summary": "Try hosted Checkout, customer portals, refunds and signed events in Stripe test mode.",
     "use_case": "Sell a recurring membership and grant access after a verified payment event.",
@@ -271,8 +271,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "375dbccdfb5e7feb9661c782e29a9e5207132036",
-      "sha256": "74d5bc78feb334eeb7ea201280ba76444fd1ebb278cf110622b0d51979ac5995"
+      "commit": "8c4ca747c592b6836c91741366a0f304eff56ef6",
+      "sha256": "031f09d83389e53fae755b85e379f23bc43b676586d2fe115cf7bf8fd736f085"
     },
     "summary": "Sign binary uploads, downloads and deletes for an S3-compatible HTTPS endpoint.",
     "use_case": "Store a private attachment under a unique server-generated key. Refuse to overwrite an earlier upload and keep the authorization check in the app.",
@@ -293,8 +293,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "cd1f5ea6a93b73782707ca563294a4d975f221c2",
-      "sha256": "aefd41fa0f6c1622358ecf2a565eeaf187f24a5c480b291abf51291ab9198b9e"
+      "commit": "8b632417b94fbb54839a803c5a2f379e03bb44ca",
+      "sha256": "a9d31f25fc9d07fcdb39122c0f8b8048e773995a5ee1f6d0ad3de93e48d36da3"
     },
     "summary": "Submit an email to one recipient with a stable delivery key and verify webhook signatures.",
     "use_case": "Send a booking confirmation even when a worker has to retry the delivery.",
@@ -315,8 +315,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "119a0c220ca6a436053732c58fe4f6c82e4598f9",
-      "sha256": "58ce3e37f8049bcbb477a47ddf8261ebd7f88e158194323b909bed0a47275660"
+      "commit": "6fcd9512f8f8ad8728f004ee5ae1480b8ea97d03",
+      "sha256": "667c5a188497738a721b663d90c6573ad2ecb119df515a9b804a08cfbf351969"
     },
     "summary": "Expose selected Blood functions as typed Model Context Protocol tools over HTTP.",
     "use_case": "Let an assistant check a service’s public status without granting access to logs or administrative actions.",
@@ -337,8 +337,8 @@
     "cli": true,
     "version": "v0.0.2",
     "guide": {
-      "commit": "a5dad0988d6aaef24d53328b7754fddc4399e0ff",
-      "sha256": "1b7f633c6b03172fb0486bce83cb8958feaa90f69cd108bff387b58ddbafefd0"
+      "commit": "149399aaf90cbfa75f4c5f9a40b76218e594c221",
+      "sha256": "e1d619b54049d6a3346bd8bc0840ffed7326eefd4c7f1650b8d6e3ed8b768227"
     },
     "summary": "Draft replies, summarize notes or add chat to your app. Send messages to your chosen model provider and get one text reply back.",
     "use_case": "Add a Draft reply button to a support ticket. When a customer writes “The sign-in page is blank,” your app can suggest “Which browser are you using?” The support agent can edit the draft before sending it.",
@@ -359,8 +359,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "e3074b2d8fb1ad6cbe84b0d345518881e3755052",
-      "sha256": "8ece12fa33600aef967a8ecbcef0166b793792d36b2abce4f5d89cadbef176b0"
+      "commit": "2c1021718c3167fd705b69f97479e815daef0a25",
+      "sha256": "4c9c8a0cb24369171cb99a39f542532ef5eb0f1f9fb6a19fbe482740e9055e3c"
     },
     "summary": "Build forms, feedback and data displays with typed HTML helpers and your daisyUI stylesheet.",
     "use_case": "Give a membership form, its validation feedback and the member list a shared visual language.",
@@ -381,8 +381,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "49879e81b65c54ecc02b52b4bf278dece4c16b87",
-      "sha256": "33cf0c2d43bf4331b09ee79c8ebd5b26ed94753308fd971a5b9a6c931b920f21"
+      "commit": "0704cce771d1f1f6c53f51c54d76c4a0621df6e2",
+      "sha256": "e39300820e5b0ec96dbb480b79ebc2fdb59099619f490ebdefbc542e0010d3c1"
     },
     "summary": "Embed SVG icons directly in a Blood view without a separate image request.",
     "use_case": "Place a decorative bat beside a Night mode label.",
@@ -402,14 +402,15 @@
     "owner": "VampiricHQ",
     "cli": true,
     "version": "v0.0.7",
+    "setup": "Image creates app/images/ for public originals, tmp/bin/ for the worker and storage/ for private files. Create the example posts/ subfolder yourself.",
     "guide": {
-      "commit": "d4f9ddd77864c381df46f708aa6ccca90f7026ad",
-      "sha256": "af832c72e1b3ad49ba36b146dcd0970c5caa8252349f5e40b03bf60d096796bb"
+      "commit": "f6aec7b5ddf54fdd5bd8eb9592bcf63d58ad2c26",
+      "sha256": "de24f22185cc274acc0e2411f51ae382a952df25cb2100b3b1308e958897e387"
     },
     "summary": "Serve responsive images on static sites and attach private uploads to records in server apps.",
     "use_case": "Give a post a cover that loads quickly on a phone and stays sharp on a large screen.",
     "steps": [
-      "Use Vamp CLI and Web 0.0.11 with ImageMagick 7 on the build machine.",
+      "Use Vamp CLI and Web 0.0.14 with ImageMagick 7 on the build machine.",
       "Put a public photo in app/images/ and run vamp assets build.",
       "Pass its relative path and the active manifest to extension_image in your page."
     ],
@@ -425,8 +426,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "0300662d196c9dfa2f42a906d57ea4dc5cd2f409",
-      "sha256": "d804f8ee127206aafe4c04fdea4d29e93fc97974d0dd8562ca08de425a945b04"
+      "commit": "cf1e7adb83dd93f5ee6d4a1e047dd4fa1170530c",
+      "sha256": "fceaf70aabccd0d5b06320a94281ce2ee59e4c8c117770f77eee23f5ff62f6ee"
     },
     "summary": "Render headings, tables, lists and restricted links as typed HTML for a Blood view.",
     "use_case": "Publish a member handbook with formatted instructions and a schedule table.",
@@ -447,8 +448,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "c80d942c57afd4933fdb983a050889368c3f700b",
-      "sha256": "5be9cc17a0692b233d398b6492a436d3d9fc202b2b3f514c10564262751e3d1f"
+      "commit": "1694376d22e5bf8c34bcc9951a624dfdb3f46090",
+      "sha256": "3df9addab8a7ee399c32de7f546790c0ca8e0fd89e6dc49749a0daa933b43957"
     },
     "summary": "Render canonical links, social cards, XML sitemaps and robots.txt from one public HTTPS origin.",
     "use_case": "Publish an article with a title, description and preview image. Use the same Blood helpers for a static export and a live journal.",
@@ -469,8 +470,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "bc1319a39313fe1874b1c7d3ff434be837de908b",
-      "sha256": "0949943b88f9ae5069e9566dfc45cfe804af1d6f84d6d227c988bdaa0276f71d"
+      "commit": "0f6cb4e6f3eb594c529d43c70079f9b4aa637d3d",
+      "sha256": "c5af35536330f1b69211842e51a91f492c1c13f5a61303751a96677d88e2ccf6"
     },
     "summary": "Export UTC bookings as iCalendar events with stable IDs, revisions and cancellations.",
     "use_case": "Let a member add a workshop to their calendar and recognize a later reschedule.",
@@ -491,8 +492,8 @@
     "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "d5b2b5269eb7c9c22a2781425e7a052f0ec6004d",
-      "sha256": "d30d056af00c73d9511a1cdebabb865552c3c2a57c5c00692285736b08b70cdb"
+      "commit": "b4b62f0cf7c6a155b763b32033a754d624bf4b3a",
+      "sha256": "41fa14fcb294c751778dd973a7dff9b6c79504cb33ab002908730bd29fb7ba6d"
     },
     "summary": "Bundle small UTF-8 documents into a single in-memory ZIP download.",
     "use_case": "Provide a member with a portable copy of their profile and booking history.",

@@ -2,6 +2,8 @@ Use Vampiric MySQL when your app needs to work with an existing MySQL database. 
 
 ## Configure a database worker
 
+There is no local setup prompt. Choose a development database and user before connecting the worker. Adding the driver leaves your current schema and data in place.
+
 Install MariaDB Connector/C 3.x and its development files on the build host. The runtime also needs `libmariadb`. The native bindings target the Connector/C layout on little-endian LP64 systems. The package was tested on Linux x86-64 with MySQL 8.4.
 
 After `vamp add mysql`, review `app/services/vamp_mysql.blood`. The generated `extension_mysql` starts with `garden` for both database and user. Change these to match your application. Supply the password from your server's secret store.

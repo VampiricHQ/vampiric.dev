@@ -2,6 +2,8 @@ Use a bat beside a Night mode label or a magnifying glass on a search button. Va
 
 ## Choose a name
 
+Run `vamp add icons` in an HTML app. The package embeds its catalog at build time, so installation finishes without a setup prompt or an asset copy.
+
 Browse the [icon library](https://vampiric.dev/icons/) and copy the slug. Drop the `vi-` prefix if the catalog shows a CSS class. For example, use `bat` for `vi-bat`. Package v0.0.1 includes 15,303 still icons and 29 motion variants from the 1.5.8 artwork release.
 
 The CLI adds `extension_icon` in `app/pages/vamp_icons.blood`. If you installed the Blood package directly, call `vamp_icons.icon` with the same arguments.

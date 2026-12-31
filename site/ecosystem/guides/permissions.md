@@ -2,6 +2,8 @@ Suppose a booking app lets members change their own reservations. Managers can r
 
 ## Describe what each role can do
 
+There is no local setup prompt. Define the roles in your app and try the policy with two fictional members from different organizations before opening access.
+
 Run `vamp add permissions` and open `app/permissions/vamp_permissions.blood`. The starter returns an empty rule list, so access begins closed. Replace it with a function that accepts a role decision from the current membership.
 
 ```blood

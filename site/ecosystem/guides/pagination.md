@@ -2,6 +2,8 @@ Vampiric Pagination splits a long list into pages and builds navigation links fo
 
 ## Add numbered pages
 
+There is no local setup prompt. The helper works with the app’s existing queries. Use a stable sort order with a unique tie-breaker so rows with the same timestamp stay in order.
+
 After `vamp add pagination`, look in `app/services/vamp_pagination.blood`. The generated `extension_page` reads the `page` parameter and shows 25 rows at a time. The underlying `offset` helper also accepts a custom key, useful when two lists share a screen.
 
 Suppose a reader can see 41 upcoming events. This test exercises the second page and keeps a city filter in the navigation.

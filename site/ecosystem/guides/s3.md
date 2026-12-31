@@ -2,6 +2,8 @@ Vampiric S3 stores binary objects behind an S3-compatible HTTPS endpoint. A jour
 
 ## Choose how to store a file
 
+There is no local setup prompt. For a live integration, choose an existing private bucket and configure the endpoint and signing region on the server. The offline stub needs no bucket.
+
 For framework attachments, `vamp add s3` adds the `S3Storage` provider in `app/services/vamp_s3.blood`. It implements `vamp_server.BlobStorage` so an upload, an image worker and a download can use the same storage interface.
 
 For an independent object such as an exported report, call `vamp_s3.put_new`, `get` and `delete` directly. Use `put` when you intentionally want to replace an existing object. These operations buffer the whole object. The default limit is 8 MiB.

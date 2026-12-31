@@ -2,6 +2,8 @@ Use Vampiric Auth to sign staff into a dashboard with an existing bcrypt passwor
 
 ## Connect the account store
 
+There is no local setup prompt. The CLI leaves the account store and credentials untouched. For development, give `vamp_auth.Directory` a test implementation with fictional accounts.
+
 Install Botan 3 with its development files on the native build host and the matching library on the server. Review the [native bindings](https://github.com/VampiricHQ/vamp_auth/blob/v0.0.2/package.blood) before enabling FFI. Run `vamp add auth` to generate `app/services/vamp_auth.blood`.
 
 Supply an application layer for `vamp_auth.Directory`. The [offline fixture](https://github.com/VampiricHQ/vamp_auth/blob/v0.0.2/auth_tests.blood) shows the six methods.

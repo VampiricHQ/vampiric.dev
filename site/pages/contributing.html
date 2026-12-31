@@ -12,6 +12,14 @@ blood run</code></pre></div>
 <p>For larger changes, read the <a href="/roadmap/">roadmap</a> and <a href="@repo/blob/main/CONTRIBUTING.md">contribution guide</a>.</p>
 <h2>Share an extension</h2>
 <p>Check the <a href="/ecosystem/">extension directory</a> for similar packages. Publish a tested Blood package and follow the <a href="https://github.com/VampiricHQ/vampiric.dev/tree/main/site/ecosystem">submission guide</a> to propose a listing.</p>
+<h3 id="extension-setup">Declare local setup</h3>
+<p>Add <code>setup.blood</code> at the root of your extension repository. For a package called <code>vamp_events</code> with no local work, the complete file is</p>
+<div class="editor"><div class="filebar">setup.blood @copy</div><pre><code data-lang="blood">namespace vamp_events.setup
+
+pub const SUMMARY: str = ""</code></pre></div>
+<p>With no local work, leave the summary empty and omit <code>run()</code>. The CLI skips the prompt. If the app needs folders or a file edit, describe the changes in <code>SUMMARY</code> and implement <code>pub fn run() needs { std.sys.Fs } fails { std.sys.IoError }</code>. The CLI supplies a <code>main</code> wrapper that calls <code>run()</code> from the app root. This keeps the extension a Blood library.</p>
+<p>Preserve existing files and test a second run after editing the app. Document host tools, credentials and migrations as manual steps.</p>
+<p>The CLI bundles reviewed scripts separately. A directory listing or <code>blood pkg add</code> alone never runs them. Follow the <a href="@repo/blob/main/CONTRIBUTING.md#extension-setup">setup contract and review steps</a> and test <a href="/docs/cli/#extension-setup">the prompt, skip and retry options</a> in a fresh app. Only reviewed CLI entries with local work need a <code>setup</code> description in the catalog.</p>
 <h3 id="extension-guides">Publish your extension’s usage guide</h3>
 <p>Write <code>GUIDE.md</code> at the root of your extension repository. Explain what the package does, show a small example and tell readers how to check the result. Compare the <a href="https://github.com/VampiricHQ/vamp_image/blob/main/GUIDE.md">Vampiric Image Markdown</a> with its <a href="/ecosystem/image/#guide">published guide</a>.</p>
 <p>Push the file and copy the full commit ID. In a checkout of <a href="https://github.com/VampiricHQ/vampiric.dev">vampiric.dev</a>, add your package to <code>site/ecosystem/catalog.json</code> first. From the repository root, replace <code>events</code> and <code>COMMIT</code> below with your short name and commit ID.</p>

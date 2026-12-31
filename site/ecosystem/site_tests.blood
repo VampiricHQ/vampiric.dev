@@ -6,9 +6,9 @@ test "the app guide uses the released CLI and the journal builds directly with B
         let app = fragment("conventions")?
         let journal = fragment("journal")?
         assert start.contains("https://github.com/VampiricHQ/cli/releases/latest")
-        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.8")
-        assert start.contains("Vampiric Web 0.0.8") && app.contains("Vamp CLI v0.0.8")
-        assert start.contains("vamp-0.0.8-linux-x64.tar") && start.contains("./bin/vamp install")
+        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.14")
+        assert start.contains("Vampiric Web 0.0.14") && app.contains("Vamp CLI v0.0.14")
+        assert start.contains("vamp-0.0.14-linux-x64.tar") && start.contains("./bin/vamp install")
         assert start.contains(r#"$HOME/.local/bin"#) && start.contains("sha256sum -c SHA256SUMS")
         assert start.contains("git clone https://github.com/VampiricHQ/web.git")
         assert app.contains("vamp new notebook --full-stack\ncd notebook")
@@ -95,7 +95,7 @@ test "home and benchmarks link the database report and preserve the HTTP section
             assert plan.contains("href=\"https://github.com/VampiricHQ/$repo\"")
         }
         assert plan.contains("href=\"/benchmarks/#performance\"")
-        assert plan.contains("Vamp CLI v0.0.8") && plan.contains("vamp add hemocortex --dry-run")
+        assert plan.contains("Vamp CLI v0.0.14") && plan.contains("vamp add hemocortex --dry-run")
         assert plan.contains("<code>vamp add hemocortex</code>") && plan.contains("#released-cli")
         for page in [home, topics, plan] { assert page.contains("href=\"/benchmarks/databases/\"") }
     }
@@ -190,9 +190,9 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
     provide { std.sys.SystemFs } {
         let page = example_apps()?
         assert page.contains("href=\"/ecosystem/hemocortex/\"")
-        assert page.contains("vamp-0.0.8-linux-x64.tar") && page.contains("blood pkg fetch")
-        assert page.contains("releases/download/v0.0.8/vamp-0.0.8-linux-x64.tar")
-        assert page.contains("releases/download/v0.0.8/SHA256SUMS")
+        assert page.contains("vamp-0.0.14-linux-x64.tar") && page.contains("blood pkg fetch")
+        assert page.contains("releases/download/v0.0.14/vamp-0.0.14-linux-x64.tar")
+        assert page.contains("releases/download/v0.0.14/SHA256SUMS")
         assert page.contains("./bin/vamp install") && page.contains("sha256sum -c SHA256SUMS")
         assert page.contains("vamp db prepare") && page.contains("vamp server --port 0 --workers 2")
         for name in ["nightwire", "coven", "fangmates"] {

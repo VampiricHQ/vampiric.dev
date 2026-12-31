@@ -44,7 +44,8 @@ priv fn contribute() -> str {
     html.push("<h2>List your extension</h2><p>Start with a job the catalog doesn’t cover. If an extension already does most of it, propose the change in that repository.</p>")
     html.push("<a class=\"text-link\" href=\"$SKILL\">Open the agent skill $ARROW</a></div>")
     html.push("<ol><li><strong>Publish a tagged Blood package.</strong> Include a license, an install command, a working example, tests and a reason for each capability.</li>")
-    html.push("<li><strong>Add one entry to <a href=\"$SOURCE/edit/main/site/ecosystem/catalog.json\">catalog.json</a>.</strong> Copy an entry, remove its <code>cli</code> field and describe a use case, three steps and one way to verify the result.</li>")
+    html.push("<li><strong>Describe <a href=\"/docs/contributing/#extension-setup\">local setup</a>.</strong> Keep it in <code>setup.blood</code> at the root of your package and document any manual steps.</li>")
+    html.push("<li><strong>Add one entry to <a href=\"$SOURCE/edit/main/site/ecosystem/catalog.json\">catalog.json</a>.</strong> Copy an entry, remove its <code>cli</code>, <code>setup</code> and <code>guide</code> fields and describe a use case, three steps and one way to verify the result.</li>")
     html.push("<li><strong>Share a usage guide.</strong> Optionally add <code>GUIDE.md</code> to your repository and <a href=\"/docs/contributing/#extension-guides\">import it from a specific commit</a>. See <a href=\"/ecosystem/image/#guide\">Vampiric Image</a> for an example.</li>")
     html.push("<li><strong>Open a pull request.</strong> Include the tagged source and test results. Reviewers check for overlap, inspect permissions and try the release in a fresh app.</li></ol>")
     html.push("<a class=\"text-link\" href=\"$SOURCE/blob/main/site/ecosystem/README.md\">Read the review checklist $ARROW</a></section>")
@@ -101,22 +102,30 @@ priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str
     else { html.push(" Requested capabilities include <code>${std.text.join(item.caps, ", ")}</code>.") }
     if item.allow_ffi {
         html.push(" Review the <strong>native FFI bindings</strong> before installation.")
-        if item.name == "auth" && item.owner == "VampiricHQ" { html.push(" Install Botan 3 first.") }
+        if (item.name == "auth" || item.name == "oidc") && item.owner == "VampiricHQ" { html.push(" Install Botan 3 first.") }
     }
     html.push("</p>")
+    if item.cli {
+        html.push("<p>Use <a href=\"/cli/#install\">Vamp CLI 0.0.14</a> to install the editable starter. For a package-only installation, use the Blood command below.</p>")
+        html.push(terminal("Preview changes", "vamp docs ${item.name}\nvamp add ${item.name} --dry-run --json"))
+        html.push("<p>Review the pinned version, grants and starter files before applying the changes.</p>")
+        html.push(terminal("Install in your app", "vamp add ${item.name}"))
+        html.push("<p><a href=\"/docs/cli/#extension-setup\">Local setup</a> · ")
+        if item.setup.is_empty() {
+            html.push("No setup prompt for this extension. Follow the integration steps below.")
+        } else {
+            html.push("${escape(item.setup)} Press Enter to run setup after installation or choose <code>n</code> to skip. Use <code>vamp add ${item.name} --setup</code> to run it later or <code>--no-setup</code> to skip it even when automatic setup is enabled.")
+        }
+        html.push("</p><details><summary>Install only the Blood package</summary><p>This command skips the starter and local setup.</p>")
+    }
     if item.name == "hemocortex" && item.owner == "VampiricHQ" {
         html.push("<p>Before running the package command, add these entries to the existing <code>grants</code> list in <code>workspace.blood</code>. Omit any grant for a direct dependency.</p>")
         html.push(example("workspace.blood", r#"Grant { via: ["vamp_hemocortex", "hemocortex"], caps: [.Clock, .Fs] },
 Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },"#, "blood"))
     }
-    if item.cli {
-        html.push(terminal("Preview changes", "vamp docs ${item.name}\nvamp add ${item.name} --dry-run --json"))
-        html.push("<p>Review the proposed changes before applying them.</p>")
-        html.push(terminal("Install in your app", "vamp add ${item.name}"))
-        html.push("<details><summary>Install only the Blood package</summary><p>This command skips any app setup provided by <code>vamp add</code>.</p>${terminal("Blood CLI", install(item))}</details>")
-    } else {
-        html.push(terminal("Blood CLI", install(item)))
-    }
+    html.push(terminal("Blood CLI", install(item)))
+    if item.cli { html.push("</details>") }
+    if item.name == "icons" && item.cli { html.push("<p><a href=\"/icons/\">Browse the icon library</a> to find a slug for your view.</p>") }
     if !documentation.is_empty() { html.push("<details><summary>Quick start</summary>") }
     else { html.push("<h2>In your app</h2>") }
     html.push("<p class=\"lede\">${escape(item.use_case)}</p><ol>")

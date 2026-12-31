@@ -2,6 +2,8 @@ Limit how often a member can request a sign-in email. Vampiric Throttle shares a
 
 ## Create the counter table
 
+There is no local setup prompt. Your app assigns the migration number and runs the migration. Choose a shared SQLite file for the workers that enforce this limit.
+
 Run `vamp add throttle` in your server app. Open `app/services/vamp_throttle.blood`. The generated `extension_login_budget()` policy permits five requests per minute.
 
 Add the migration to your next numbered file in `database/changes/`. If the next version is 4, use `004_create_vamp_throttles.blood` and put this function in the app namespace.

@@ -16,7 +16,7 @@ Install the latest release on Linux x86-64 with one command.
 curl -fsSL https://vampiric.dev/cli/install.sh | bash
 ```
 
-[Installation guide](https://vampiric.dev/cli/#install) · [Download Vamp CLI v0.0.8](https://github.com/VampiricHQ/cli/releases/tag/v0.0.8) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
+[Installation guide](https://vampiric.dev/cli/#install) · [Download Vamp CLI v0.0.14](https://github.com/VampiricHQ/cli/releases/tag/v0.0.14) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
 
 ## Learn Vampiric Web
 

@@ -2,6 +2,8 @@ Give a club organizer a single Markdown document to maintain meeting times, link
 
 ## Load the handbook
 
+`vamp add markdown` finishes without a setup prompt. The renderer takes a string, so your app can load the handbook from a file or a database of your choice.
+
 Keep the title and Markdown source in separate fields. A server action should check membership before reading a private handbook. For a static site, include only documents intended for everyone who can reach the published files.
 
 The CLI adds `extension_markdown` in `app/pages/vamp_markdown.blood`. A standalone project can call `vamp_markdown.render(source)` directly. Both return a typed `html.Html` fragment and require no filesystem or network access.

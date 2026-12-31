@@ -2,6 +2,8 @@ Let a member take a copy of their profile and booking history in one download. V
 
 ## Prepare the documents
 
+`vamp add archive` needs no setup prompt or temporary folder. If you keep completed exports, choose a private location and a retention period in your app.
+
 Check the requesting member's permissions before reading any rows. If a background job handles the request, repeat that check when the job starts. Select the allowed fields explicitly. Leave staff notes, login credentials and internal IDs out of the result.
 
 Produce each document with an appropriate serializer. If members will open CSV files in a spreadsheet, account for formula interpretation when exporting user-entered fields.

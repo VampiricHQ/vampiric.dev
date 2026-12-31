@@ -2,6 +2,8 @@ Use Vampiric Filters to let people narrow a list without exposing every column i
 
 ## Choose the controls
 
+There is no local setup prompt. Your app defines which fields people can search. Try the form against a small set of sample events before enabling it for members.
+
 After `vamp add filters`, open `app/services/vamp_filters.blood`. The generated `extension_filters` accepts a title search. Replace it with this version for the events page.
 
 ```blood

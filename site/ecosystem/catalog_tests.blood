@@ -19,6 +19,11 @@ test "one catalog entry produces a directory link and a matching package guide" 
             assert list.contains("href=\"/ecosystem/${item.name}/\"")
             let page = guide(item, items, read_guide(item)?)
             assert page.contains("vamp add ${item.name} --dry-run --json") == item.cli
+            if item.cli {
+                assert page.contains("/docs/cli/#extension-setup")
+                assert page.contains("No setup prompt") == item.setup.is_empty()
+                assert page.contains("vamp add ${item.name} --setup") == !item.setup.is_empty()
+            }
             assert page.contains(install(item))
             assert page.contains("https://github.com/${item.owner}/vamp_${item.name}/tree/${item.version}")
             assert page.contains(escape(item.use_case)) && page.contains(escape(item.check))
@@ -28,6 +33,21 @@ test "one catalog entry produces a directory link and a matching package guide" 
     }
 }
 
+test "a setup description requires a reviewed CLI entry and displays as text" {
+    let item = sample()
+    item.setup = "Create <events> & reports."
+    assert !validate([item.clone()]).is_empty()
+    item.owner = "VampiricHQ"
+    assert !validate([item.clone()]).is_empty()
+    item.cli = true
+    assert validate([item.clone()]).is_empty()
+    let page = guide(item, [item.clone()], "")
+    assert page.contains("Create &lt;events&gt; &amp; reports.") && !page.contains("<events>")
+    assert page.contains("vamp add events --setup") && page.contains("--no-setup")
+    item.setup = " "
+    assert !validate([item.clone()]).is_empty()
+}
+
 test "the Hemocortex package guide grants both dependencies before installation" {
     provide { std.sys.SystemFs } {
         let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
@@ -35,6 +55,7 @@ test "the Hemocortex package guide grants both dependencies before installation"
             if item.name == "hemocortex" { break item.clone() }
         } else { fail std.sys.io(.Invalid, "missing Hemocortex guide") }
         let page = guide(adapter, items, read_guide(adapter)?)
+        assert page.contains("vamp add hemocortex --dry-run") && page.contains("No setup prompt")
         let command = "blood pkg add github:VampiricHQ/vamp_hemocortex@v0.0.1 --caps Clock,Fs,Net"
         assert page.count(command) == 1
         let before = page.split(command)[0]

@@ -12,6 +12,7 @@ priv struct Extension {
     category: str
     owner: str
     cli: bool = false
+    setup: str = ""
     version: str
     guide: Option<GuideSource> = .None
     summary: str
@@ -68,6 +69,9 @@ priv fn issue(item: Extension) -> str {
     if !valid_name(item.name) { return "Use a short name like events or public_events." }
     if !valid_owner(item.owner) { return "Use a GitHub owner name." }
     if item.cli && item.owner != "VampiricHQ" { return "Community packages install through Blood. Omit the cli field." }
+    if !item.setup.is_empty() && (!item.cli || item.setup.trim().is_empty()) {
+        return "Describe local setup only for a reviewed CLI entry."
+    }
     if !valid_tag(item.version) { return "Use a release tag like v0.0.1." }
     if item.guide is .Some(pin) {
         if !hex_pin(pin.commit, 40) || !hex_pin(pin.sha256, 64) {

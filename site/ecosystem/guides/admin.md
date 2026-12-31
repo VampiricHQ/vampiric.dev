@@ -2,6 +2,8 @@ Give support staff a way to correct a member’s display name. The table can sho
 
 ## Choose the fields
 
+There is no local setup prompt. The starter leaves routing to your app. Register only the resources staff should reach.
+
 Run `vamp add admin` in an HTML server app. Open `app/admin/vamp_admin.blood` and adapt the sample resource. Each request supplies the result of a fresh permission check.
 
 ```blood

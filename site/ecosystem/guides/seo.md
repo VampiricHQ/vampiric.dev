@@ -2,6 +2,8 @@ When someone shares an article, the preview should show its title, summary and c
 
 ## Set your public origin
 
+`vamp add seo` finishes without a setup prompt. The starter leaves your public domain and the routes for the sitemap and robots file to the app.
+
 Open `app/pages/vamp_seo.blood` and replace the example origin in `extension_seo_site` with your configured HTTPS origin. For example, use `https://journal.example` with a lowercase host, no port and no trailing slash. Keep that setting independent of incoming request headers.
 
 Use local paths starting with one slash for the article and cover. Encode spaces and non-ASCII characters in paths. Drop tracking parameters and fragments. Pass the title, description and image description as plain text so the renderer can escape them once.

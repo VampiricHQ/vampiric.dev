@@ -2,6 +2,8 @@ Vampiric Stripe creates hosted Checkout sessions for one-time purchases and subs
 
 ## Start a membership checkout
 
+There is no local setup prompt. Supply sandbox credentials through your server’s secret store when connecting to Stripe.
+
 After `vamp add stripe`, open `app/services/vamp_stripe.blood`. The `extension_stripe` helper creates a platform client. The client accepts sandbox keys beginning with `sk_test_` or `rk_test_`. Use this release for evaluation.
 
 Create an order for the signed-in member first. Resolve the plan’s Price ID and the return URLs on the server. Give this checkout attempt a stable key. Save the following as `test/membership_tests.blood` and replace `fieldnotes` with your app namespace. The stub supplies the provider response, so you can run this without an account.

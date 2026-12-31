@@ -2,6 +2,8 @@ Vampiric MongoDB stores a JSON value under a string ID. A catalog can use this t
 
 ## Set up a collection
 
+There is no local setup prompt. Start a development database separately and give the app access to a dedicated collection. Keep the connection URI on the server.
+
 Install the 64-bit MongoDB C Driver 2.x libraries and development files for `libmongoc2` and `libbson2`. Review the native binding grant. The driver makes network connections and reads host configuration.
 
 After `vamp add mongodb`, open `app/services/vamp_mongodb.blood`. The generated `extension_mongodb(uri)` helper selects the `cards` collection in the `garden` database. Reserve a collection for this format. A stored card looks like this.

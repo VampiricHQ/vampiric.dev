@@ -2,6 +2,8 @@ Give a workshop member a calendar download they can open in their preferred app.
 
 ## Describe the first booking
 
+`vamp add calendar` finishes without a setup prompt. The helper returns the calendar in memory, so you can serve it directly without a download directory.
+
 Load the workshops that the current member may see. Give each booking a globally unique UID and store it with the record. Keep the time of the last revision in `timestamp`. The event's start and end describe when the workshop happens.
 
 In a Blood test, create a workshop and pass it to the helper from `app/services/vamp_calendar.blood`.

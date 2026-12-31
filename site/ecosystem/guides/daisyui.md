@@ -2,6 +2,8 @@ Build a signup form that keeps a member's entry visible when validation fails. V
 
 ## Prepare your stylesheet
 
+Use `vamp add daisyui --dry-run` to review the CSS edits before installation. There is no separate setup prompt or automatic stylesheet build.
+
 In a generated HTML app, check the changes from `vamp add daisyui`. The CLI updates the standard Tailwind recipe in `app/assets/vamp.css` so the build includes classes used inside the extension. It also creates `app/pages/vamp_daisyui.blood` with an `extension_form_error` helper.
 
 Compile the recipe with your project's Tailwind 4 and daisyUI 5 workflow into `public/assets/vamp.css`. Then run `vamp assets build` to fingerprint the compiled file. If your app uses a custom recipe, follow the [manual style instructions](https://github.com/VampiricHQ/vamp_daisyui/blob/v0.0.1/README.md#include-the-styles) to include the components and utilities.

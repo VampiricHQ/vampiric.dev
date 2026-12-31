@@ -1,7 +1,8 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.8 with Blood 0.0.24.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.14 with Blood 0.0.24.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
+  <a href="#extension-setup">Extensions</a>
   <a href="#generate">Generators</a>
   <a href="#components">Individual files</a>
   <a href="#inspect">Routes</a>
@@ -31,6 +32,24 @@ cd garden
 vamp about
 vamp doctor</code></pre></div>
 <p>Use a fresh directory name. The CLI stages the project, locks dependencies and runs boot tests before handing you the <a href="/docs/structure/">generated tree</a>. Use <code>--yes</code> by itself for the wizard defaults. A developer testing a matching framework checkout can add <code>--local /absolute/path/to/framework/web</code> to an explicit starter.</p>
+<h2 id="extension-setup">Install an extension</h2>
+<p>Choose an <a href="/ecosystem/">extension</a> in <code>vamp docs extensions</code>. From an HTML app, preview <a href="/ecosystem/image/">Vampiric Image</a> and check your CLI’s options.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Preview offline @copy</div><pre class="brief"><code data-lang="shell">vamp help add
+vamp add image --dry-run --json</code></pre></div>
+<p>Review the pinned version, access and starter files. A dry run leaves the app untouched and never runs setup. Run <code>vamp add image</code> to download, check and install the package and its editable starter.</p>
+<p>Starting with <strong>Vamp CLI 0.0.14</strong>, the CLI offers local setup after installation when the extension needs it. In a terminal, press Enter or type <code>y</code> to run the reviewed <code>setup.blood</code> bundled with the CLI. Type <code>n</code> to keep the installation and skip setup. Extensions without local work finish without a prompt.</p>
+<p>Image creates <code>app/images/</code> for public originals, <code>tmp/bin/</code> for the worker and <code>storage/</code> for private files. Install ImageMagick separately. With an older CLI, follow the <a href="/ecosystem/image/#guide">manual directory steps</a>.</p>
+<dl>
+  <dt>Run or retry setup</dt>
+  <dd>Adding an unchanged extension again skips the prompt. Use <code>vamp add image --setup</code> to run setup explicitly. If setup fails, the extension stays installed. Fix the reported problem and repeat the command.</dd>
+  <dt>Skip this time</dt>
+  <dd>Use <code>vamp add image --no-setup</code> to skip even when automatic setup is on. Both flags override the saved preference. Choose one per command.</dd>
+  <dt>Scripts and CI</dt>
+  <dd>JSON output, CI and redirected input or output suppress prompts. Setup runs only with <code>--setup</code> or automatic setup enabled. Use an explicit flag for predictable results. For extensions with a setup script, read <code>data.setup.summary</code> and <code>data.setup.status</code> in the JSON response.</dd>
+</dl>
+<h3>Remember the choice across projects</h3>
+<p>Run <code>vamp settings</code> to see your preference. To let reviewed setup code change local files without asking each time, run <code>vamp settings auto-run-setup true</code>. Restore the default prompt with <code>vamp settings auto-run-setup false</code>. Vamp saves this per user in <code>$XDG_CONFIG_HOME/vamp/settings.json</code> or <code>~/.config/vamp/settings.json</code>.</p>
+<p>For a database adapter, try <code>vamp add hemocortex --dry-run</code>. Adding a driver leaves existing SQLite data in place. Choose <code>--hemocortex</code> when creating a project to start with that database configured.</p>
 <h2 id="generate">Choose a generator</h2>
 <p>These previews show alternatives. Pick one starting point for a resource and review the changes before dropping <code>--dry-run</code>.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Compare the files @copy</div><pre class="brief"><code data-lang="shell">vamp generate resource Trail name:str --dry-run
@@ -53,7 +72,6 @@ vamp generate scaffold Trail name:str --dry-run</code></pre></div>
   <dt>destroy</dt>
   <dd>Preview undoing a fresh generation with <code>vamp destroy scaffold Trail --dry-run</code>. To remove only the JSON actions, preview <code>vamp destroy action Trail --output json --dry-run</code>. The CLI checks the generator receipt and refuses modified output. Only the latest migration can be removed, while still pending in development. Use a new forward migration for an applied change.</dd>
 </dl>
-<p>For an existing <a href="/ecosystem/">extension</a>, try <code>vamp add hemocortex --dry-run</code>. Review the pinned source, capability grants and starter files. Adding a driver leaves existing SQLite data in place. Choose <code>--hemocortex</code> when creating a project to start with that database configured.</p>
 <h2 id="components">Generate individual files</h2>
 <p>To see what each generator contributes, start in Garden before adding any posts. This sequence builds reader routes one step at a time. Skip it if you already generated the Post scaffold.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Inside garden/ @copy</div><pre class="brief"><code data-lang="shell">vamp generate migration CreatePosts title:str body:str published:bool
@@ -112,7 +130,7 @@ vamp assets build --wasm</code></pre></div>
 <h2 id="release">Package and check a release</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From the app root @copy</div><pre class="brief"><code data-lang="shell">vamp build --release</code></pre></div>
 <p><strong>Static site.</strong> With <code>config/static.blood</code> present, the CLI renders the site into <code>dist/</code>. Release builds of the original Studio starter use a <a href="/docs/static/#builtin">built-in renderer</a>. For a custom site the CLI compiles the exporter and can reuse it when its inputs match. Use <code>vamp preview</code> to check the <a href="/docs/static/#exporters">output and assets</a> before deployment.</p>
-<p>Use <code>--database</code> to select a database or, in a Studio starter created with v0.0.8, <code>--feed stories.json</code> to read a local JSON file. Choose one source per build.</p>
+<p>Use <code>--database</code> to select a database or, in a Studio starter created with v0.0.8 or later, <code>--feed stories.json</code> to read a local JSON file. Choose one source per build.</p>
 <p><strong>Native server.</strong> A regular <code>vamp build</code> produces <code>tmp/bin/notebook</code> for development. A release creates a versioned directory under <code>tmp/releases/</code>. Keep <code>bin/notebook</code>, <code>release.json</code> and <code>public/assets/</code> together. With <code>--json</code>, <code>data.binary</code> gives the relative executable path.</p>
 <p>For a local rehearsal on Linux x86-64, change into the exact directory printed after <strong>Packaged</strong>. The executable loads assets relative to that directory. Give it a disposable SQLite file outside the bundle.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Inside the Notebook release @copy</div><pre class="brief"><code data-lang="shell">db="$(mktemp -d)/notebook.sqlite3"
@@ -135,4 +153,4 @@ curl -i http://127.0.0.1:43210/posts</code></pre></div>
   <dt>vamp update --dry-run</dt>
   <dd>Check the latest CLI release and, inside a generated project, the app update too. Use <code>--cli-only</code> to limit the change to the tool.</dd>
 </dl>
-<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands in 0.0.8. Install Blood separately and use your host’s deployment process.</p>
+<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands. Install Blood separately and use your host’s deployment process.</p>
