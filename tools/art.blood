@@ -12,7 +12,6 @@ fn png(source: str, width: u64, dest: str) needs { std.sys.Process } fails { std
 }
 
 pub fn main() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std.sys.Nonzero, std.Malformed } {
-    render(["-w", "180", "-o", "site/assets/icon-180.png", "site/assets/favicon.svg"])?
     for name in ["avatar", "mark", "ink", "paper"] {
         png("logo/$name", 1024, "logo/$name")?
     }
@@ -21,6 +20,9 @@ pub fn main() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, std
     }
     for size in [16u64, 32, 48, 180, 512] {
         png(if size <= 32 { "logo/favicon" } else { "logo/avatar" }, size, "logo/icon-$size")?
+    }
+    for asset in ["favicon.svg", "icon-180.png"] {
+        let _ = std.sys.Fs.copy_file("brand/logo/$asset", "site/assets/$asset")?
     }
     for name in ["controller", "migration", "model", "route", "scaffold", "terminal", "test", "view"] {
         png("icons/$name", 192, "icons/$name")?
