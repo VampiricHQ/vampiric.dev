@@ -16,6 +16,20 @@ blood test --frozen --engine native
 vamp build --release
 ```
 
+### Preview the local build
+
+From `site/ecosystem/`, run
+
+```sh
+vamp preview
+```
+
+Open <http://127.0.0.1:8000/>. To use another port, run `vamp preview --port 8080`. Leave the preview running while you rebuild in another terminal, then refresh the page. Press Ctrl+C to stop.
+
+If `vamp help preview` reports an unknown command, [build and install the development CLI](https://github.com/VampiricHQ/cli#build-from-source). The published 0.0.3 release predates this command.
+
+### How the build works
+
 The CLI compiles [the directory exporter](ecosystem/config/static.blood). The [Blood views](ecosystem/app/views/) share navigation, layout and metadata. Every HTML document, including the standalone demo, benchmark reports, extension guides and 404 page, has a named Vampiric Web GET route. [The page registry](ecosystem/app/views/pages.blood) calls `vamp_web.static_pages` to validate the complete route set and choose output paths. The CLI checks the staging directory and publishes `site/ecosystem/dist/`. Keep the ownership receipt in `tmp/` with the output. Move an edited or untracked `dist/` aside before rebuilding.
 
 Use the same `register_page` helper for new pages and update [the route coverage test](ecosystem/static_pages_tests.blood). A directory URL like `/docs/` emits `docs/index.html`. A document such as `/404.html` keeps its filename. If two routes produce the same file, generation fails before writing any HTML. The separate `blood run` entry uses the same planner for an extension directory preview in `_site/`. See the [vendored code notes](ecosystem/vendor/) to refresh the framework.
