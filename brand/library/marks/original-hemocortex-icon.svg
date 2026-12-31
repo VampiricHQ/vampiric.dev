@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>original-hemocortex-icon</title>
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .vi-svg-archive-hc-drop { transform-origin: 64px 78px; animation: vi-svg-archive-hc-pulse 2.4s ease-in-out infinite }
+    .vi-svg-archive-hc-top, .vi-svg-archive-hc-middle, .vi-svg-archive-hc-base { animation: vi-svg-archive-hc-write 2.4s ease-in-out infinite }
+    .vi-svg-archive-hc-middle { animation-delay: .18s }
+    .vi-svg-archive-hc-base { animation-delay: .36s }
+    @keyframes vi-svg-archive-hc-pulse {
+      0%, 46%, 100% { transform: scale(1) }
+      13% { transform: scale(.94) }
+      23% { transform: scale(1.012) }
+      32% { transform: scale(.975) }
+    }
+    @keyframes vi-svg-archive-hc-write {
+      0%, 8%, 34%, 100% { fill: #BD93F9 }
+      20% { fill: #F8F8F2 }
+    }
+  }
+</style>
+<g transform="scale(.1875)">
+<rect width="128" height="128" rx="28" fill="#282A36"/>
+<g transform="translate(13 13) scale(.796875)">
+<g class="vi-svg-archive-hc-drop">
+  <path fill="#FF79C6" d="M64 2C53 23 13 52 13 78a51 49 0 0 0 102 0C115 52 75 23 64 2Z"/>
+  <path fill="#282A36" d="M30 59C30 39 98 39 98 59V98C98 120 30 120 30 98Z"/>
+  <g fill="#BD93F9">
+    <ellipse class="vi-svg-archive-hc-top" cx="64" cy="59" rx="27" ry="8"/>
+    <path class="vi-svg-archive-hc-middle" d="M37 70Q64 81 91 70V79C91 91 37 91 37 79Z"/>
+    <path class="vi-svg-archive-hc-base" d="M37 89Q64 100 91 89V97C91 109 37 109 37 97Z"/>
+  </g>
+</g>
+</g>
+</g>
+</svg>

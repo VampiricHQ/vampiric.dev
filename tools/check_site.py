@@ -53,7 +53,10 @@ def check_icons():
     names = {name for name, family, tags in rows}
     marks = {'hemocortex', 'hemocortex-icon', 'vampiric-tech', 'vampiric-tech-icon', 'vampiric-cli', 'vampiric-cli-icon',
              'vampiric-cloud', 'vampiric-cloud-icon',
-             'vampiric-web', 'vampiric-web-icon', 'original-vampiric', 'original-vampiric-icon'}
+             'vampiric-web', 'vampiric-web-icon', 'original-vampiric', 'original-vampiric-icon',
+             'original-hemocortex', 'original-hemocortex-icon', 'original-vampiric-cloud', 'original-vampiric-cloud-icon',
+             'original-vampiric-cloud-sky', 'original-vampiric-cloud-sky-icon',
+             'original-vampiric-tech', 'original-vampiric-tech-icon'}
     assert len(rows) == len(names) and {'bat', 'night-journal', 'vamp-cli', 'mdi-bat', 'tabler-bat', *marks} <= names
     css = (assets / 'vampiric.css').read_text()
     references = re.findall(r'\.vi-([\w-]+)\{background-image:url\((.*?)\)', css)

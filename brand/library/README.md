@@ -23,9 +23,16 @@ Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
 the 2026 team badge, `vi-vampiric-cloud` for the site builder’s lilac
 cloud with a wing-shaped cutout and `vi-hemocortex` for the database’s
 Tidepool mark, a three-layer drop with a cyan North Star.
-Append `-icon` for each app tile. The former Web artwork is available as
-`vi-original-vampiric` and `vi-original-vampiric-icon`.
-Keep the corresponding motion/ files for their custom animations.
+Append `-icon` for each app tile. Keep the corresponding motion/ files for
+their custom animations.
+
+Search for `original-` in the picker to find earlier artwork. Use
+`vi-original-vampiric` for the first Web mark, `vi-original-hemocortex` for
+the database inside a pink drop, `vi-original-vampiric-cloud` for the
+lilac cloud, `vi-original-vampiric-cloud-sky` for the cyan cloud and
+`vi-original-vampiric-tech` for Tech before the badge. Each also has an
+app tile, such as `vi-original-vampiric-icon` or `vi-original-hemocortex-icon`.
+
 The [Vampiric Tech brand kit](https://vampiric.tech/brand/) also includes
 the full-size animated logo and wallpaper.
 

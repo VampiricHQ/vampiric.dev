@@ -13,7 +13,7 @@ import re
 site = Path(__file__).resolve().parent
 brand = site.parent / 'brand'
 source = brand / 'library'
-VERSION = '1.5.2'
+VERSION = '1.5.3'
 PACKAGE = f'vampiric-icons-{VERSION}.tgz'
 MARKS = {
     'vampiric-web': 'brand logo framework blood north star drop wings transparent mark',
@@ -28,6 +28,14 @@ MARKS = {
     'hemocortex-icon': 'brand logo tidepool blood drop lilac north star layers database relational sql storage app icon night tile',
     'original-vampiric': 'brand logo original vampiric web legacy archive fangs wings transparent mark',
     'original-vampiric-icon': 'brand logo original vampiric web legacy archive fangs wings app icon night tile',
+    'original-hemocortex': 'brand logo original hemocortex database sql pink blood drop lilac cylinder storage legacy archive transparent mark',
+    'original-hemocortex-icon': 'brand logo original hemocortex database sql pink blood drop lilac cylinder storage legacy archive app icon night tile',
+    'original-vampiric-cloud': 'brand logo original vampiric cloud lilac bat wings drop site builder cms legacy archive transparent mark',
+    'original-vampiric-cloud-icon': 'brand logo original vampiric cloud lilac bat wings drop site builder cms legacy archive app icon night tile',
+    'original-vampiric-cloud-sky': 'brand logo original vampiric cloud sky cyan bat north star drop site builder cms legacy archive transparent mark',
+    'original-vampiric-cloud-sky-icon': 'brand logo original vampiric cloud sky cyan bat north star drop site builder cms legacy archive app icon night tile',
+    'original-vampiric-tech': 'brand logo original vampiric tech north star wings drop unbadged team web legacy archive transparent mark',
+    'original-vampiric-tech-icon': 'brand logo original vampiric tech north star wings drop unbadged team web legacy archive app icon night tile',
 }
 
 

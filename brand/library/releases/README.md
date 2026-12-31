@@ -1,6 +1,12 @@
-# Vampiric Icons 1.5.2
+# Vampiric Icons 1.5.3
+
+Search the [Signature archive](https://vampiric.dev/icons/?q=original-&family=Signature) for earlier logos. The existing `original-vampiric` now appears alongside `original-hemocortex`, `original-vampiric-cloud`, `original-vampiric-cloud-sky` and `original-vampiric-tech`. Append `-icon` to choose a Night tile. The picker, ZIP and package contain 15,294 names, including 44 Signature designs.
+
+## 1.5.2
 
 This patch updates `hemocortex` and `hemocortex-icon` to Tidepool. The cyan North Star sits in the top of a three-layer drop. Both the transparent mark and the app tile include still and animated SVGs that respect reduced-motion preferences. All 15,286 identifiers remain available, including `original-vampiric` and `original-vampiric-icon` for the first Web design.
+
+## Downloads
 
 Keep the bundled [notices](NOTICES.txt) with any redistributed set. The source drawings and family licenses are in the parent directory.
 
@@ -8,7 +14,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `2e94d5a15f0b5467eaef55ebceb0f3541108743cb006da97f20489b623917474` |
+| `vampiric.zip` | `6763700780c1b38764717d12f7e509019ed11c1a1a26b76012a5de25d8e3f980` |
+| `vampiric-icons-1.5.3.tgz` | `6c77efddd593361b892f056abfa3535f95491d388b4e2c8a33b583b9b50dc328` |
 | `vampiric-icons-1.5.2.tgz` | `3308df7f1954649ba9199def3c36935665fe4a07acb5fcdd7f3160416e199dd8` |
 | `vampiric-icons-1.5.1.tgz` | `44a05bdf8700dc2eb62465e56c9a242aa4c0305ce2e7cd07aa5f5aef4590caa3` |
 | `vampiric-icons-1.5.0.tgz` | `83950fdcb27fa62de8db1866b0968ed2fa0db2589950e1f5700eff19805e494c` |

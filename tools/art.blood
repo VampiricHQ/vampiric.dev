@@ -114,7 +114,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         index += 1
     }
     icons.push("""
-        <text x="48" y="543" fill="#BD93F9">15,286 icons   /   188 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="543" fill="#BD93F9">15,294 icons   /   196 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
         <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
         """)
     icons
@@ -147,7 +147,7 @@ fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, 
     identity.push("""
         <path d="M48 502H1104" stroke="#44475A"/>
         <text x="48" y="538">Web minimums   /   150 px wordmark · 48 px avatar · 32 px mark · 16 px favicon</text>
-        <text x="48" y="569">Leave one drop’s width clear. Find the first Web mark under <tspan fill="#BD93F9">original-vampiric</tspan>.</text>
+        <text x="48" y="569">Leave one drop’s width clear. Search <tspan fill="#BD93F9">original-</tspan> in the picker for previous logos.</text>
         """)
     sheet(1, "IDENTITY", "Web, Tech, Cloud and Hemocortex", identity)?
     sheet(2, "COLOUR", "Night, wings and light", palette())?
