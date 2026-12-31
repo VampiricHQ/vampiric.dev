@@ -186,19 +186,20 @@ test "standalone layout publishes the directory and guides without a homepage or
     }
 }
 
-test "the LLM guide shows the hosted service and a provider switch only for the CLI starter" {
-    let item = sample()
-    item.name = "llm"
-    item.owner = "VampiricHQ"
-    item.cli = true
-    let page = guide(item, [item.clone()], "")
-    assert page.contains("Draft a support reply")
-    assert page.contains("extension_hosted_chat([") && page.contains("reply.content")
-    assert page.contains(r#"<code data-lang="blood">priv fn draft_reply(ticket: str) -&gt; str"#)
-    assert page.contains(".OpenAI") && page.contains(".Anthropic") && page.contains("vamp_llm.chat_using")
-    assert page.contains("vamp_llm/blob/v1.2.3/adapter_tests.blood")
-    item.cli = false
-    assert !guide(item, [item.clone()], "").contains("extension_hosted_chat")
+test "the LLM example and provider switch come from the package guide exactly once" {
+    provide { std.sys.SystemFs } {
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let item = for item in items {
+            if item.name == "llm" { break item.clone() }
+        } else { fail std.sys.io(.Invalid, "missing LLM guide") }
+        let page = guide(item, items, read_guide(item)?)
+        assert page.count("<h2>Draft a support reply</h2>") == 1
+        assert page.contains("extension_hosted_chat([") && page.contains("reply.content")
+        assert page.contains(r#"<code data-lang="blood">priv fn draft_reply(ticket: str) -&gt; str"#)
+        assert page.contains(".OpenAI") && page.contains(".Anthropic") && page.contains("vamp_llm.chat_using")
+        assert page.contains("vamp_llm/blob/${item.version}/adapter_tests.blood")
+        assert !guide(item, items, "").contains("extension_hosted_chat")
+    }
 }
 
 test "guide provenance requires a full commit and SHA-256, never a URL or mutable branch" {
@@ -223,6 +224,8 @@ test "only a verified, valid guide gets into the directory preview" {
     provide { std.sys.MemFs } {
         let item = sample()
         assert read_guide(item)? == ""
+        let plain = guide(item, [item.clone()], "")
+        assert plain.contains("<h2>In your app</h2>") && !plain.contains("href=\"#guide\"")
         let source = "## A guide\n\nTry `day` and <script>example</script>.\n\n```blood\nlet day = 2\n```"
         let commit = std.text.repeat("a", 40)
         item.guide = .Some(.{ commit: commit.clone(), sha256: std.enc.hex_32(std.crypto.sha256(source)) })

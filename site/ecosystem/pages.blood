@@ -19,24 +19,6 @@ priv fn terminal(label: str, code: str) -> str {
     example(label, code, "shell")
 }
 
-priv fn draft_example(repo: str, item: Extension) -> str {
-    let code = r#"priv fn draft_reply(ticket: str) -> str
-    needs { http.Client, vamp_web.Secrets }
-    fails { vamp_llm.ChatError } {
-    let reply = extension_hosted_chat([
-        .{ role: .System, content: "Draft a short reply. Ask for any missing details." },
-        .{ role: .User, content: ticket.clone() },
-    ])?
-    reply.content
-}"#
-    let html = "<h2>Draft a support reply</h2><p>Add this function below the generated service in <code>app/services/vamp_llm.blood</code>. It takes the ticket text and returns a draft for the agent to review.</p>"
-    html.push(example("Draft reply · Blood", code, "blood"))
-    html.push("<h2>Switch providers</h2><p>The same draft function works with both built-in protocols. In the service, change the protocol, endpoint and model together, then update the server key. The package handles authentication and translates the response into the same message type.</p>")
-    html.push("<ul><li><code data-lang=\"blood\">.OpenAI</code> supports Chat Completions and compatible gateways.</li><li><code data-lang=\"blood\">.Anthropic</code> supports the Messages API.</li><li>For another JSON API, implement <a href=\"https://github.com/VampiricHQ/vamp_llm/blob/${item.version}/adapter_tests.blood\">a custom adapter</a> and call <code data-lang=\"blood\">vamp_llm.chat_using</code>.</li><li>For local Ollama, use <code data-lang=\"blood\">extension_chat</code> with an injected HTTP client or call <code data-lang=\"blood\">vamp_llm.loopback_chat</code> for a trusted local daemon. Disable its cloud features to keep prompts local.</li></ul>")
-    html.push("<p>These calls return text in one response. Streaming, tool calls and images are outside this API. Try the <a href=\"https://github.com/VampiricHQ/web/blob/main/extensions/README.md#try-chat-offline\">offline test</a> or see the <a href=\"$repo#draft-a-support-reply\">standalone package example</a>.</p>")
-    html
-}
-
 priv fn has_category(items: Vec<Extension>, category: str) -> bool {
     for item in items { if item.category == category { return true } }
     false
@@ -141,7 +123,6 @@ Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },"#, "blood
     for step in item.steps { html.push("<li>${escape(step)}</li>") }
     html.push("</ol>")
     if !documentation.is_empty() { html.push("</details>") }
-    if item.name == "llm" && item.cli { html.push(draft_example(repo, item)) }
     if !documentation.is_empty() {
         html.push("<section class=\"package-guide\" id=\"guide\" aria-labelledby=\"guide-title\"><h2 id=\"guide-title\">Usage guide</h2>$documentation</section>")
     }

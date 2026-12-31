@@ -150,8 +150,16 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert image.contains("<h2>Attach uploads to records</h2>") && image.contains("<h3>Show the saved cover</h3>")
         assert image.contains("class=\"language-blood\"") && image.contains("extension_image") && image.contains("save_record_images")
         assert !image.contains("```") && image.count("<h1>") == 1
-        let simple = std.sys.Fs.read_text(dir.join("ecosystem/archive/index.html")?)?
-        assert simple.contains("<h2>In your app</h2>") && !simple.contains("#guide\"")
+        for item in items {
+            let page = std.sys.Fs.read_text(dir.join("ecosystem/${item.name}/index.html")?)?
+            if item.guide is .Some(pin) {
+                assert page.count("id=\"guide\"") == 1 && page.contains("href=\"#guide\"")
+                assert page.contains("https://github.com/${item.owner}/vamp_${item.name}/blob/${pin.commit}/GUIDE.md")
+                assert page.count("<h1>") == 1 && !page.contains("```")
+            } else {
+                assert page.contains("<h2>In your app</h2>") && !page.contains("href=\"#guide\"")
+            }
+        }
         assert std.sys.Fs.exists(dir.join("benchmarks/databases/results.csv")?)?
     }
 }
