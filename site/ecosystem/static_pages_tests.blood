@@ -73,6 +73,13 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert std.sys.Fs.read(dir.join("cli/install.sh")?)? == std.sys.Fs.read("../install.sh")?
         assert landing.contains("vamp new notebook --full-stack --no-wasm")
         assert landing.contains("vamp new coast --static") && landing.contains("vamp preview")
+        for (page, scene) in [(home.clone(), "flight"), (landing, "terminal"), (brand.clone(), "archive")] {
+            assert page.contains("poster=\"/assets/$scene.webp\"")
+            assert page.contains("data-scene=\"/assets/$scene.mp4\"")
+            assert page.contains("preload=\"none\"") && page.contains("class=\"playback\"")
+            assert !page.contains("@scene(")
+            assert brand.contains("href=\"/assets/$scene.mp4\" download")
+        }
         let demo = std.sys.Fs.read_text(dir.join("demo/index.html")?)?
         assert demo.contains("vw-glint") && demo.contains("prefers-reduced-motion")
         let report = std.sys.Fs.read_text(dir.join("benchmarks/report/index.html")?)?

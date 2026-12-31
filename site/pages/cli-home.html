@@ -1,21 +1,28 @@
-<div class="wrap home-row study-intro">
-  <div>
+<section class="hero landing cli-hero">
+  @scene(terminal)
+  <div class="wrap intro">
     <div class="status">Open source · Experimental</div>
     <h1 class="product-title"><img src="/assets/motion/vampiric-cli.svg" width="80" height="80" alt="">Vamp CLI</h1>
     <p class="lede">Start a Vampiric Web project from your terminal. Use <code>vamp</code> to generate code, run tests and build a native server or a static site.</p>
-    <p>The CLI includes the Web runtime and <a href="/hemocortex/#studio">Hemocortex Studio</a>. Run <code>vamp new field_notes</code> to open the <a href="/docs/#new">project wizard</a> or try one of the examples below.</p>
     <div class="actions">
-      <a class="button primary" href="#start">@icon(terminal) First project</a>
-      <a class="button" href="/docs/cli/">@icon(book) Command reference</a>
+      <a class="button primary" href="#install">@icon(terminal) Install CLI</a>
+      <a class="button" href="#start">@icon(book) First project</a>
     </div>
+    <div class="intro-links"><a href="/docs/cli/">Command reference @icon(arrow)</a></div>
   </div>
-  <section id="install" class="study-run">
+</section>
+
+<section id="install" class="wrap home-row study-run">
+  <div>
     <div class="eyebrow">@glyph(vamp-cli) Linux x86-64</div>
     <h2>Install Vamp CLI</h2>
     <div class="editor">
       <div class="filebar">@icon(terminal) Bash @copy</div>
       <pre class="brief"><code data-lang="shell">curl -fsSL https://vampiric.dev/cli/install.sh | bash</code></pre>
     </div>
+    <p>The CLI includes the Web runtime and <a href="/hemocortex/#studio">Hemocortex Studio</a>. Run <code>vamp new field_notes</code> to open the <a href="/docs/#new">project wizard</a> or try one of the examples below.</p>
+  </div>
+  <div>
     <p>The <a href="/cli/install.sh">installer</a> checks the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a> against its published SHA-256 checksum, installs <code>vamp</code> in <code>~/.local/bin</code> and prints the version. No sudo required.</p>
     <p>If needed, it adds that directory to PATH for Bash, Zsh or Fish. Open a new terminal after a PATH change, or run <code>~/.local/bin/vamp</code> right away.</p>
     <p>To build projects, install <a href="@blood">Blood 0.0.24</a>, Git and Clang 16 or newer separately.</p>
@@ -24,8 +31,8 @@
       <a href="https://github.com/VampiricHQ/vampiric.dev/blob/main/site/install.sh">Read the script @icon(external)</a>
       <a href="https://github.com/VampiricHQ/cli#build-from-source">Build from source @icon(external)</a>
     </nav>
-  </section>
-</div>
+  </div>
+</section>
 
 <section class="demo-strip" id="start" aria-label="Choose a first project">
   <div class="wrap home-row build-modes cli-starters">

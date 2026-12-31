@@ -91,6 +91,8 @@ To redeploy, run **Deploy website** on `main` in GitHub Actions. The workflow us
 
 ## Artwork
 
+The homepage uses Flight and the CLI page uses Terminal. Both are 1440 × 810 encodes of the [Omarchy loops](https://github.com/VampiricHQ/omarchy/tree/2fedc5edb2052b2109673eda5bc07d5b163afaf8/backgrounds/loops). The brand guide uses [The Archive from Hemocortex](https://github.com/VampiricHQ/hemocortex.com/tree/2a98af6ad9accf4b09eb0ac0b13eeeccea635fbf/public/brand/wallpaper). Each `@scene` pairs a silent MP4 with its WebP poster in `site/assets`. The player waits for a click when reduced motion or data saving is enabled.
+
 [The castle](art/castle.png) is drawn on a 520 × 320 grid. Regenerate it with `uv run site/art/castle.py`. The [headline](art/headline.svg) uses a local installation of Dank Mono. Run `rsvg-convert -w 2040 site/art/headline.svg -o site/art/headline.png` after editing. The site uses an [animated SVG wordmark](../brand/logo/wordmark-on-dark-animated.svg) with outlined lettering. Run `blood run tools/art.blood` at the checkout root to refresh the Web exports and guides. Other text uses Dank Mono where installed and falls back to a system monospace. Keep font binaries out of the repository.
 
 ## Refresh the Team page

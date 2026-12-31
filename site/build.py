@@ -79,11 +79,11 @@ def copybutton(label='Copy code'):
 
 def scene(name):
     return f'''<div class="sky"><video muted loop playsinline preload="none" aria-hidden="true"
-        poster="/assets/{name}.png" data-scene="/assets/{name}.mp4"></video></div>
+        poster="/assets/{name}.webp" data-scene="/assets/{name}.mp4"></video></div>
         <button class="playback" hidden>Play animation</button>'''
 
 def fill(content):
-    content = re.sub(r'@scene\((twilight|midnight)\)', lambda m: scene(m[1]), content)
+    content = re.sub(r'@scene\((flight|terminal|archive)\)', lambda m: scene(m[1]), content)
     content = re.sub(r'@glyph\(([a-z-]+)\)', lambda m:
                      f'<img width="24" height="24" alt="" src="/assets/still/{m[1]}.svg">', content)
     content = content.replace('@taskcopy', copybutton('Copy agent task'))

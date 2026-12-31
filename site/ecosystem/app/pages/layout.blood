@@ -33,10 +33,10 @@ priv fn copy_button(label: str) -> str needs { std.sys.Fs } fails { std.sys.IoEr
 // extension metadata or code samples are inserted.
 priv fn fragment(file: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let body = std.sys.Fs.read_text("../pages/$file.html")?
-    for scene in ["twilight", "midnight"] {
+    for scene in ["flight", "terminal", "archive"] {
         body = body.replace("@scene($scene)", """
             <div class="sky"><video muted loop playsinline preload="none" aria-hidden="true"
-                poster="/assets/$scene.png" data-scene="/assets/$scene.mp4"></video></div>
+                poster="/assets/$scene.webp" data-scene="/assets/$scene.mp4"></video></div>
                 <button class="playback" hidden>Play animation</button>
             """)
     }
