@@ -1,7 +1,7 @@
 <p class="lede">Build a blog called Notebook, save a post in SQLite and see what readers can open. For a mobile or browser client, <a href="#api">add JSON to the same controller</a>.</p>
 <p>In server mode, Blood compiles your routes, models and controllers into a native HTTP server. If everyone can read the same published files until the next build, <a href="/docs/modes/">consider static generation</a>.</p>
 <h2 id="create">Create Notebook</h2>
-<p><a href="/docs/#install">Install Vamp CLI, Blood and Clang</a>. The CLI release includes the Web runtime. To follow the JSON and relationship examples, use the <a href="https://github.com/VampiricHQ/cli#build-from-source">current source build</a> from the start. Choose a new app name if <code>notebook</code> already exists.</p>
+<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. The CLI release includes the Web runtime. To follow the JSON and relationship examples, use the <a href="https://github.com/VampiricHQ/cli#build-from-source">current source build</a> from the start. Choose a new app name if <code>notebook</code> already exists.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">vamp version
 vamp new notebook --full-stack
 cd notebook</code></pre></div>
@@ -15,6 +15,7 @@ vamp test test/posts_tests.blood</code></pre></div>
 <p>Check that all the generated tests pass. To see which files handle posts and start the local server, run the following commands.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Inspect and run @copy</div><pre><code data-lang="shell">vamp context Post
 vamp server --editor --port 0</code></pre></div>
+<h3 id="editor">Try the local editor</h3>
 <p>Port zero asks the system to choose a free port. If the terminal prints <code>"port":43210</code>, open <code>http://127.0.0.1:43210/editor/posts/new</code>. Substitute your own port. Use fictional data and keep the editor local.</p>
 <ol>
   <li>Enter <strong>Rain</strong> for the title and <strong>Take a coat.</strong> for the body. Leave <strong>published</strong> unchecked and choose <strong>Save Post</strong>.</li>
@@ -47,7 +48,7 @@ curl -i 'http://127.0.0.1:3000/api/v1/posts?limit=0'</code></pre></div>
 <p>To edit the records, stop the server and open <a href="/hemocortex/#studio">Studio</a> with <code>vamp db studio</code>. Pass Studio’s live <code>hc://</code> address to <code>vamp server --database</code>. For SQLite, omit <code>--hemocortex</code> at creation.</p>
 <p>How fast is the server? Our <a href="/benchmarks/#performance">local HTTP benchmark</a> measures fixed HTML and JSON responses. Measure your own routes with realistic queries and permission checks to see how those affect response time.</p>
 <h2 id="update">Update Notebook</h2>
-<p>With <a href="/docs/#install">Vamp CLI v0.0.4</a>, use <code>vamp web update</code> inside a project to refresh its framework libraries. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
+<p>With <a href="/cli/#install">Vamp CLI v0.0.4</a>, use <code>vamp web update</code> inside a project to refresh its framework libraries. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Update this project @copy</div><pre><code data-lang="shell">vamp web update --dry-run
 vamp web update
 vamp test</code></pre></div>

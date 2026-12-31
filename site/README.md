@@ -1,8 +1,8 @@
 # Vampiric site
 
-[Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
+[Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Vamp CLI](https://vampiric.dev/cli/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) separately. Verify the Linux x64 archive against `SHA256SUMS`, extract it into an empty directory and run `./bin/vamp install` there once, including when upgrading from 0.0.2. Put `~/.local/bin` on your `PATH`. To build the toolkit yourself, follow the [CLI source guide](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. To match the deployment exactly, [install the v0.0.4 Linux x64 archive manually](https://vampiric.dev/docs/#manual). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -36,11 +36,13 @@ Use the same `register_page` helper for new pages and update [the route coverage
 
 ## Edit a page
 
+The [Vamp CLI page](pages/cli-home.html) serves the [installer](install.sh) at `/cli/install.sh`. It reads the latest GitHub release’s `SHA256SUMS` and downloads the matching Linux x64 archive. Test with a temporary `HOME`. The [deployment workflow](../.github/workflows/deploy.yml) pins its own version and checksum.
+
 The [homepage](pages/home.html) compares the two modes. Keep the commands in sync with the [starter comparison](pages/modes.html), [server and API tutorial](pages/conventions.html), [static guide](pages/static.html) and [CLI reference](pages/cli.html). The [folder tour](pages/structure.html) and [Web walkthrough](pages/web.html) use the same SQLite Notebook scaffold as the server tutorial. Check the examples in disposable projects. Run the visibility test before and after changing the reader rule, then run `vamp ci` in Notebook.
 
 For Coast, check both the native route `/walks` and the exported file `dist/walks/index.html`. The presence of `config/static.blood` selects the static build target. Move that file aside to try the server package and restore it before building static files again.
 
-The [Studio walkthrough](pages/hemocortex.html) and the optional `vamp new field_notes --static --hemocortex --no-wasm` blog starter use the [installed CLI](https://github.com/VampiricHQ/cli#install-for-your-user). The blog exporter reads published posts, covers and gallery images from the local project database. With Studio open, pass its live address to `vamp build --release --database`. Blog routes exist at build time only. Use the fixed-page Coast starter for the server mode exercise. This website builds from local files and does not require Studio or a database.
+The [Studio walkthrough](pages/hemocortex.html) and the optional `vamp new field_notes --static --hemocortex --no-wasm` blog starter use the [installed CLI](https://vampiric.dev/cli/#install). The blog exporter reads published posts, covers and gallery images from the local project database. With Studio open, pass its live address to `vamp build --release --database`. Blog routes exist at build time only. Use the fixed-page Coast starter for the server mode exercise. This website builds from local files and does not require Studio or a database.
 
 Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/views/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/views/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html). To add an extension, follow the [contribution guide](ecosystem/README.md). Directory entries and guides are rendered from [catalog.json](ecosystem/catalog.json).
 

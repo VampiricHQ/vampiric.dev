@@ -8,9 +8,15 @@ Website, offline demo and benchmark experiments for [Vampiric Web](https://githu
 
 <img src="brand/library/marks/vampiric-cli.svg" width="56" alt="">
 
-[Vamp CLI](https://github.com/VampiricHQ/cli) is a separate toolkit for Blood and Vampiric projects. Its goal is to be the [Vite+](https://viteplus.dev/guide/) of the Blood ecosystem. Today it creates, tests and builds Web apps, including this site. Blood version management and Cloud deployment are [planned](https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md).
+[Vamp CLI](https://vampiric.dev/cli/) is a separate toolkit for Blood and Vampiric projects. Its goal is to be the [Vite+](https://viteplus.dev/guide/) of the Blood ecosystem. Today it creates, tests and builds Web apps, including this site. Blood version management and Cloud deployment are [planned](https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md).
 
-[Download Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) · [Install for your user](https://github.com/VampiricHQ/cli#install-for-your-user) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
+Install the latest release on Linux x86-64 with one command.
+
+```sh
+curl -fsSL https://vampiric.dev/cli/install.sh | bash
+```
+
+[Installation guide](https://vampiric.dev/cli/#install) · [Download Vamp CLI v0.0.4](https://github.com/VampiricHQ/cli/releases/tag/v0.0.4) · [Build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source)
 
 ## Learn Vampiric Web
 
@@ -20,7 +26,7 @@ The [getting started guide](site/pages/start.html) covers installation and the p
 - [Project structure](site/pages/structure.html) Find the route, model, controller, view, migration and test for a feature.
 - [Build a static site](site/pages/static.html) Add a page to Coast or publish a blog from Studio.
 - [Build a server](site/pages/conventions.html) Create Notebook, then [follow a post through Web](site/pages/web.html) and test publication and withdrawal across HTML and JSON.
-- [Vamp CLI](site/pages/cli.html) Look up generators, database commands, tests, asset builds, releases and updates.
+- [CLI command reference](https://vampiric.dev/docs/cli/) Look up generators, database commands, tests, asset builds, releases and updates.
 
 ## Explore the website
 

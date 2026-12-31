@@ -21,7 +21,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         let pages = site_pages(dir.path(), items, kit)?
         let plan = vamp_web.static_pages(pages.routes)?
         let expected: Vec<str> = [
-            "/", "/404.html", "/about/", "/brand/", "/demo/", "/doctrine/", "/examples/",
+            "/", "/404.html", "/about/", "/brand/", "/cli/", "/demo/", "/doctrine/", "/examples/",
             "/hemocortex/", "/icons/", "/roadmap/", "/team/", "/why-blood/", "/ecosystem/",
             "/docs/", "/docs/modes/", "/docs/structure/", "/docs/static/", "/docs/conventions/",
             "/docs/web/", "/docs/cli/", "/docs/journal/", "/docs/contributing/",
@@ -61,6 +61,16 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert brand.contains("/assets/motion/vampiric-cli.svg")
         let cli = std.sys.Fs.read_text(dir.join("docs/cli/index.html")?)?
         assert cli.contains("/assets/motion/vampiric-cli.svg")
+        assert cli.contains("href=\"/cli/#install\"")
+        let landing = std.sys.Fs.read_text(dir.join("cli/index.html")?)?
+        assert home.contains("href=\"/cli/\"") && home.contains("href=\"/cli/#install\"")
+        assert landing.contains("href=\"/cli/\" aria-current=\"page\"")
+        assert landing.contains("id=\"install\"") && landing.contains("href=\"/docs/cli/\"")
+        let install = "<code data-lang=\"shell\">curl -fsSL https://vampiric.dev/cli/install.sh | bash</code>"
+        assert landing.contains(install)
+        assert std.sys.Fs.read(dir.join("cli/install.sh")?)? == std.sys.Fs.read("../install.sh")?
+        assert landing.contains("vamp new notebook --full-stack --no-wasm")
+        assert landing.contains("vamp new coast --static") && landing.contains("vamp preview")
         let demo = std.sys.Fs.read_text(dir.join("demo/index.html")?)?
         assert demo.contains("vw-glint") && demo.contains("prefers-reduced-motion")
         let report = std.sys.Fs.read_text(dir.join("benchmarks/report/index.html")?)?
@@ -109,6 +119,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert std.sys.Fs.read(dir.join("benchmarks/results/static-generators.csv")?)? == std.sys.Fs.read(STATIC_TIMES)?
         assert std.sys.Fs.read(dir.join("benchmarks/results/static-builds.csv")?)? == std.sys.Fs.read(STATIC_PAIRS)?
         let start = std.sys.Fs.read_text(dir.join("docs/index.html")?)?
+        assert start.contains(install) && start.contains("id=\"manual\"")
         for (name, anchor) in [("modes", "starters"), ("structure", "tree"), ("static", "page"),
                                ("conventions", "scaffold"), ("web", "publish"), ("cli", "release")] {
             let path = "/docs/$name/"

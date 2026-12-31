@@ -73,9 +73,11 @@ priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
     let logo = r#"<a class="logo" href="/"><img src="/assets/wordmark-on-dark-animated.svg" width="608" height="128" alt="Vampiric Web"></a>"#
     let menu = symbol("menu")?
     let github = symbol("github")?
+    let repository = if current == "CLI" { "https://github.com/VampiricHQ/cli" } else { FRAMEWORK }
     let external = symbol("external")?
     let links = nav("Why Blood?", "/why-blood/", current == "Why Blood?")
     links.push(nav("Docs", "/docs/", current == "Docs"))
+    links.push(nav("CLI", "/cli/", current == "CLI"))
     links.push(NAV)
     links.push(nav("Benchmarks", "/benchmarks/", current == "Benchmarks"))
     links.push(nav("Icons", "/icons/", current == "Icons"))
@@ -103,7 +105,7 @@ priv fn layout(meta: PageMeta, content: str, current: str = "") -> str
         <a class="skip" href="#content">Skip to content</a>
         <header><div class="wrap bar">$logo
         <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">$menu</button>
-        <nav id="menu-links" aria-label="Main">$links<a class="github" href="$FRAMEWORK">$github GitHub $external</a></nav></div></header>
+        <nav id="menu-links" aria-label="Main">$links<a class="github" href="$repository">$github GitHub $external</a></nav></div></header>
         <main id="content">$content</main>
         <footer><div class="wrap">$logo<a href="/about/">About</a><a href="/doctrine/">Doctrine</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="$FRAMEWORK/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood $external</a><div class="division"><a href="https://vampiric.tech/">Built by the Vampiric team.</a> Vampiric is a division of Voxel North Technologies Inc.</div></div></footer>
         </body></html>

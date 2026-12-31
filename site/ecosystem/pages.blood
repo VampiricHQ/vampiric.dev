@@ -70,7 +70,7 @@ priv fn contribute() -> str {
 
 priv fn directory(items: Vec<Extension>) -> str {
     let html = "<div class=\"wrap eco\"><div class=\"eco-head\"><div><div class=\"status\">Blood 0.0.24 · Pre-release</div>"
-    html.push("<h1>Ecosystem</h1><p class=\"lede\">Explore ${items.len()} extensions for Vampiric Web. Each guide shows how to install and test a package using Blood or <a href=\"/docs/#install\">Vamp CLI</a>.</p></div>")
+    html.push("<h1>Ecosystem</h1><p class=\"lede\">Explore ${items.len()} extensions for Vampiric Web. Each guide shows how to install and test a package using Blood or <a href=\"/cli/\">Vamp CLI</a>.</p></div>")
     let preview = "vamp docs extensions"
     for item in items {
         if item.name == "stripe" && item.cli {

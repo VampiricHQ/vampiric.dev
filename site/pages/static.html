@@ -15,7 +15,7 @@
   <a href="#switch">Server mode</a>
 </nav>
 <h2 id="fixed">Generate two fixed pages</h2>
-<p>First <a href="/docs/#install">install Vamp CLI, Blood and Clang</a>. In <a href="/docs/#new">the guided setup</a>, choose Static site, Pages in code, HTML and CSS, and daisyUI. These commands make the same choices in a script.</p>
+<p>First <a href="/cli/#install">install Vamp CLI, Blood and Clang</a>. In <a href="/docs/#new">the guided setup</a>, choose Static site, Pages in code, HTML and CSS, and daisyUI. These commands make the same choices in a script.</p>
 <div class="editor"><div class="filebar">@icon(terminal) From your projects folder @copy</div><pre><code data-lang="shell">vamp new coast --static
 cd coast
 vamp test
@@ -45,14 +45,14 @@ grep -F 'A walk to the light.' dist/walks/index.html</code></pre></div>
 <h2 id="preview">Preview the exported files</h2>
 <p>Run <code>vamp preview</code> from the project folder after <code>vamp build</code>. Vamp’s built-in Blood server uses <code>dist/</code> as the web root, so paths such as <code>/assets/</code> resolve just as they will on your static host.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Local preview @copy</div><pre class="brief"><code data-lang="shell">vamp preview</code></pre></div>
-<p>Run <code>vamp help preview</code> to check your installation. If Vamp doesn’t recognize the command, <a href="/docs/#install">upgrade to Vamp CLI v0.0.4</a>.</p>
+<p>Run <code>vamp help preview</code> to check your installation. If Vamp doesn’t recognize the command, <a href="/cli/#install">upgrade to Vamp CLI v0.0.4</a>.</p>
 <p>Open <code>http://127.0.0.1:8000/</code> and follow the Walks link. Check the heading, active link and stylesheet. If the port is busy, use <code>vamp preview --port 8080</code> and open the address Vamp prints.</p>
 <p>Leave the preview running. After edits, run <code>vamp build</code> in a second terminal and refresh the page. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the preview. You can check the blog below the same way, including article URLs that exist only in the export.</p>
 <h2 id="style">Change the look and browser code</h2>
 <p>Edit the CSS in <code>public/assets/vamp.css</code> and rebuild. Keep changes in the source recipe under <code>app/assets</code> if you recompile Tailwind. The starter already ships compiled Tailwind and daisyUI styles.</p>
 <p>The explicit <code>--static</code> command above generates plain HTML and CSS. Add <code>--wasm</code> for a Blood browser module and loader. After the <code>vamp:ready</code> event, try <code>window.VampBrowser.titleStatus("First frost")</code> in the console. Choose <code>--preact</code> for a local reading-size control you can edit in <code>public/frontend/application.js</code>. Neither option needs a CDN. Use <code>--style tailwind</code> to leave out daisyUI.</p>
 <h2 id="jamstack">Build a Jamstack blog with Studio</h2>
-<p class="note">If you followed <a href="/docs/#new">the guided setup</a>, skip creation and open Studio in <code>field_notes</code>. To try the blog without a WASM toolchain, <a href="/docs/#install">install Vamp CLI v0.0.4</a> and start a new project with these explicit options.</p>
+<p class="note">If you followed <a href="/docs/#new">the guided setup</a>, skip creation and open Studio in <code>field_notes</code>. To try the blog without a WASM toolchain, <a href="/cli/#install">install Vamp CLI v0.0.4</a> and start a new project with these explicit options.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Create the blog @copy</div><pre class="brief"><code data-lang="shell">vamp new field_notes --static --hemocortex --no-wasm
 cd field_notes
 vamp build --release

@@ -8,7 +8,10 @@
       <a class="button primary" href="/docs/conventions/">@icon(terminal) Build an app</a>
       <a class="button" href="/docs/static/">@icon(book) Build a site</a>
     </div>
-    <a class="intro-link" href="#modes">Compare the two modes @icon(arrow)</a>
+    <div class="intro-links">
+      <a href="/cli/#install">Install Vamp CLI @icon(arrow)</a>
+      <a href="#modes">Compare modes @icon(arrow)</a>
+    </div>
   </div>
 </section>
 
@@ -50,7 +53,7 @@ vamp build --release</code></pre></div>
   <div>
     <div class="eyebrow">@glyph(vamp-generate) Build a blog</div>
     <h2>What do you get from one command?</h2>
-    <p>Give <a href="https://github.com/VampiricHQ/cli">Vamp CLI</a>, the standalone toolkit for Blood and Vampiric projects, three fields. It generates a post editor, a database migration, pages for readers and tests you can run immediately.</p>
+    <p>Give <a href="/cli/">Vamp CLI</a>, the standalone toolkit for Blood and Vampiric projects, three fields. It generates a post editor, a database migration, pages for readers and tests you can run immediately.</p>
     <p>You own the generated files. Want to add a word limit? Edit the post model. Want a different layout? Edit the view.</p>
     <a class="text-link" href="/docs/conventions/">Build the blog step by step @icon(arrow)</a>
   </div>
@@ -139,7 +142,7 @@ vamp test --route 'GET /posts/42'</code></pre></div>
     <h2>Is Vampiric ready for my project?</h2>
     <p>This site is built with Vampiric. <a href="/doctrine/">Read the Vampiric Doctrine</a> to see how we choose our defaults.</p>
     <ol>
-      <li><small>Works today</small><h3>Local prototypes</h3><p>Create an app, save data in SQLite and test changes on Linux x86-64 using Blood 0.0.24.</p><a href="/docs/#install">Set up locally @icon(arrow)</a></li>
+      <li><small>Works today</small><h3>Local prototypes</h3><p>Create an app, save data in SQLite and test changes on Linux x86-64 using Blood 0.0.24.</p><a href="/cli/#install">Set up locally @icon(arrow)</a></li>
       <li><small>Open question</small><h3>Agent productivity</h3><p>We can check an agent’s work. We still need comparable runs to know whether the workflow saves time.</p><a href="/benchmarks/#ai">See the test plan @icon(arrow)</a></li>
       <li><small>Experimental</small><h3>Production use</h3><p>Blood is still pre-alpha. Keep experiments local and use fictional data. Pick a mature framework for customer traffic today.</p><a href="/roadmap/">Read the roadmap @icon(arrow)</a></li>
     </ol>

@@ -586,7 +586,8 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 /* Homepage and roadmap */
 .landing .intro { padding-block:clamp(48px,5vw,88px) }
 .landing h1 { font-size:clamp(40px,4.8vw,66px); line-height:1.08 }
-.intro-link { display:flex; align-items:center; gap:8px; width:fit-content; margin-top:22px; font-size:14px; text-decoration:none }
+.intro-links { display:flex; flex-wrap:wrap; gap:12px 24px; margin-top:22px; font-size:14px }
+.intro-links a { display:flex; align-items:center; gap:8px; text-decoration:none }
 .speedline,.demo-strip { background:#1d1a28; border-bottom:1px solid var(--line) }
 .speedline .wrap { display:grid; grid-template-columns:1fr 1fr 1.25fr auto; align-items:center; gap:24px; padding-block:26px; color:var(--muted); font-size:14px }
 .speedline strong { display:block; font-size:clamp(25px,2.5vw,34px); color:var(--vw-cyan); line-height:1.2; letter-spacing:-.035em }
@@ -600,6 +601,7 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .build-modes>div { display:flex; flex-direction:column; min-width:0 }
 .build-modes>div+div .eyebrow { color:var(--vw-cyan) }
 .build-modes p { margin:0 0 24px }
+.build-modes p code { overflow-wrap:anywhere }
 .build-modes .editor { margin-top:auto }
 .build-modes .editor+p { margin:22px 0 0 }
 .build-modes h2 { margin-bottom:16px }
@@ -617,20 +619,20 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .paths img { width:32px; height:32px }
 .paths a:last-child { border-bottom:1px solid var(--line) }
 .paths small { display:block; color:var(--muted); font-size:14px; font-weight:400 }
-.paths svg { margin-left:auto }
+.paths svg:last-child { margin-left:auto }
 .milestones { padding-left:28px; border-left:1px solid #514864; list-style:none }
 .milestones li { position:relative; margin-block:32px }
 .milestones li::before { content:""; position:absolute; background:var(--vw-mint); width:10px; height:10px; top:8px; left:-34px; transform:rotate(45deg) }
 .milestones p { margin-block:10px }
 
-/* Hemocortex and example apps */
+/* Product pages and example apps */
 .benchmark-nav,.study-links { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; margin-top:28px; font-size:15px }
 .benchmark-nav .text-link { margin-left:auto }
 .benchmark-nav + .blab .blab-hero { margin-top:0 }
 .study-intro { overflow-wrap:anywhere }
 .study-intro h1 { margin-block:22px }
-.hemocortex-title { display:flex; align-items:center; gap:.2em; font-size:min(11vw,clamp(38px,5.3vw,70px)) }
-.hemocortex-title img { width:1em; height:1em; flex:none }
+.product-title { display:flex; align-items:center; gap:.2em; font-size:min(11vw,clamp(38px,5.3vw,70px)) }
+.product-title img { width:1em; height:1em; flex:none }
 .study-intro .lede { color:var(--vw-paper); line-height:1.55 }
 .study-modes { padding:clamp(22px,3.2vw,42px); background:linear-gradient(145deg,#262136,#1c1928); border:1px solid #49405e; border-radius:18px }
 .study-modes h2 { margin:0; font-size:clamp(22px,2.2vw,28px) }
@@ -657,6 +659,10 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .study-run summary + .editor { margin-top:16px }
 .study-run p,.study-row .study-note { font-size:15px; overflow-wrap:anywhere }
 .study-run p code,.study-note code,.study-modes code { color:var(--vw-paper) }
+@media(min-width:751px) {
+  .cli-starters>div { display:grid; grid-row:span 6; grid-template-rows:subgrid; row-gap:0 }
+  .cli-starters .editor { margin-top:0 }
+}
 @media(max-width:900px) {
   .benchmark-nav .text-link { margin-left:0 }
 }

@@ -53,6 +53,10 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
         description: "Build a native server for full-stack apps and JSON APIs or generate a static site in Blood. Compare the two modes and try each with Vamp CLI." }, home)?
     let shell = site_layout(front) ?? fail std.sys.io(.Invalid, "home page layout")
     register_page(mut pages, "/", move front)
+    std.sys.Fs.make_dir_all("$out/cli")?
+    std.sys.Fs.write("$out/cli/install.sh", std.sys.Fs.read("../install.sh")?)?
+    register_page(mut pages, "/cli/", layout(.{ title: "Vamp CLI · Vampiric",
+        description: "Install Vamp CLI for Linux x86-64. Create a Vampiric Web app, generate a post editor, run tests or preview a static site with the vamp command." }, fragment("cli-home")?, "CLI")?)
     register_page(mut pages, "/hemocortex/", layout(.{ title: "Hemocortex · Vampiric",
         description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?)
     register_page(mut pages, "/examples/", layout(.{ title: "Example apps · Vampiric",
