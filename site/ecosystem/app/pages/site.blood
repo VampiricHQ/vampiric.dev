@@ -67,7 +67,10 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     let team = fragment("team")?.replace("@credits", fragment("credits")?)
     register_view(mut pages, "/team/", .{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team)?
     register_view(mut pages, "/about/", .{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?)?
-    register_view(mut pages, "/roadmap/", .{ title: "Roadmap · Vampiric", description: "See what you can build today, which tests passed and what remains experimental." }, fragment("roadmap")?)?
+    register_view(mut pages, "/roadmap/", .{ title: "Roadmap · Vampiric", description: "Follow Web 0.0.18 development and the coming iOS and Android readers. See which tests passed on Linux and what still needs an installed app." }, fragment("roadmap")?)?
+    register_view(mut pages, "/blog/", .{ title: "Vampiric Web blog", description: "Development notes from the people building Vampiric Web, with working examples and measurements." }, fragment("blog")?)?
+    register_view(mut pages, "/blog/web-0-0-18/", .{ title: "What happens when you unpublish a story? · Vampiric Web blog",
+        description: "Follow a story through static files, a live route, a Wasm archive filter and a disconnected reader in the Web 0.0.18 development build." }, fragment("web-0-0-18")?)?
     register_view(mut pages, "/doctrine/", .{ title: "The Vampiric Doctrine", description: "Our principles for building websites and applications in Blood, from static pages to full-stack services." }, fragment("doctrine")?)?
     register_view(mut pages, "/why-blood/", .{ title: "Why Blood? · Vampiric", description: "Why typed effects, generated HTTP services and incremental testing matter for a web framework." }, why_blood()?)?
     add_guides(mut pages, out)?

@@ -128,7 +128,7 @@ priv fn layout(meta: PageMeta, content: str, url: str) -> str
         <button class="menu" aria-controls="menu-links" aria-expanded="false" aria-label="Navigation">$menu</button>
         <nav id="menu-links" aria-label="Main">$links<a class="github" href="$repository">$github GitHub $external</a></nav></div></header>
         <main id="content">$content</main>
-        <footer><div class="wrap">$logo<a href="/about/">About</a><a href="/doctrine/">Doctrine</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="$FRAMEWORK/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood $external</a><div class="division">$CREDIT</div></div></footer>
+        <footer><div class="wrap">$logo<a href="/about/">About</a><a href="/blog/">Blog</a><a href="/doctrine/">Doctrine</a><a href="/docs/contributing/">Contribute</a><a href="/brand/">Brand &amp; icons</a><a href="$FRAMEWORK/blob/main/LICENSE">MIT License</a><a href="https://blood-lang.org/">Blood $external</a><div class="division">$CREDIT</div></div></footer>
         </body></html>
         """
     highlight_blood(result)?
