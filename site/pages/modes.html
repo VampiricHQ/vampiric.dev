@@ -21,7 +21,7 @@
 <p>Use a <a href="/docs/conventions/#create">full-stack server</a> when a request reads live data or submits a change. You run a native process, keep its data across releases and apply migrations. You can <a href="/docs/web/#api">add JSON to an existing resource</a> when another client needs the same data.</p>
 <h3>JSON for an independent client</h3>
 <div class="editor"><div class="filebar">@icon(terminal) Catalog @copy</div><pre class="brief"><code data-lang="shell">vamp new catalog --api --hemocortex</code></pre></div>
-<p>Choose an <a href="/docs/conventions/#api">API server</a> for a mobile app or a separately built frontend. Web derives a typed client from the service declaration. The starter omits the HTML views, stylesheet and local editor. Catalog uses Hemocortex so you can edit rows in Studio. Omit <code>--hemocortex</code> to use SQLite as Notebook does.</p>
+<p>Choose the <a href="/docs/conventions/#api">JSON preset</a> to skip the HTML views, stylesheet and local editor. The same controller conventions apply in Notebook and Catalog. Blood derives a typed client from the JSON declarations. Catalog uses Hemocortex so you can edit rows in Studio. Omit <code>--hemocortex</code> to use SQLite as Notebook does.</p>
 <h2 id="frontend">Decide what runs in the browser</h2>
 <p>A reading-size control works on a static page. A form can submit to a full-stack server with JavaScript disabled. Choose the browser code independently of the publishing workflow.</p>
 <dl>

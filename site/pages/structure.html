@@ -67,7 +67,9 @@
   <dt>“Where does the HTML come from?”</dt>
   <dd>In <code>app/views/posts.blood</code>, change <code>render_posts</code> for the list, <code>render_post</code> for a single post and <code>posts_form</code> for the local editor. <code>post_document</code> wraps the result in the shared layout.</dd>
   <dt>“Where does the JSON come from?”</dt>
-  <dd>After <code>vamp generate api Post</code>, open <code>app/api/posts.blood</code> for the service, queries and conversion from a row to a public record. In this full-stack app <code>shared/posts.blood</code> declares the fields a typed client receives. Review the <a href="/docs/web/#api">API contract</a> separately from the HTML.</dd>
+  <dd>With the <a href="https://github.com/VampiricHQ/cli#build-from-source">source build</a>, run <code>vamp generate controller Post --output json</code>. Open <code>app/controllers/posts.blood</code> for the JSON actions and conversion from a row to a public record. In this full-stack app <code>shared/posts.blood</code> declares the fields a typed client receives. Review the <a href="/docs/web/#api">API contract</a> separately from the HTML.</dd>
+  <dt>“Can a reader see this post’s comments?”</dt>
+  <dd>The <a href="/docs/web/#relationships">generated relationship</a> lives in <code>app/models/comment.blood</code>. A call to <code>post_has_comments(post)?</code> checks the visibility rules for both models. The child migration sets the foreign key and deletion policy.</dd>
 </dl>
 <h2 id="data">Data and tests</h2>
 <p>The first migration creates the table. <code>db/migrations.blood</code> registers the migrations in order. Add a new migration when a deployed schema changes. <code>db/seeds.blood</code> is for sample data you load explicitly. The local SQLite file appears at <code>tmp/development.sqlite3</code> after <code>vamp db prepare</code>.</p>
@@ -85,7 +87,7 @@ vamp test test/posts_tests.blood</code></pre></div>
   <dt><a href="/docs/static/#jamstack">Field Notes · static blog</a></dt>
   <dd>The exporter reads published data via <code>app/models/publication.blood</code> and renders <code>app/views/publication.blood</code>. The migrations set up assets, posts and gallery links. Check <code>test/publication_tests.blood</code> and inspect the exported files.</dd>
   <dt><a href="/docs/conventions/#api">Catalog · API only</a></dt>
-  <dd><code>config/api_only.blood</code> identifies this profile. It keeps boot, migrations and tests. Use the resource and API generators for JSON. There’s no HTML editor, CSS or views directory to maintain.</dd>
+  <dd><code>config/api_only.blood</code> identifies this preset. It keeps boot, migrations and tests. The controller holds the JSON actions and public record. There’s no HTML editor, CSS or views directory to maintain.</dd>
 </dl>
 <h2 id="ownership">What belongs in Git?</h2>
 <p>Commit the source, migrations, tests, vendored runtime, lockfile and <code>.vamp/generators/</code> receipts. The receipts describe which files and registrations the CLI created. Keep the <code>vamp:begin</code> and <code>vamp:end</code> markers around registrations so later generators can find them.</p>

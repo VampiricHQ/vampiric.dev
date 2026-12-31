@@ -1,4 +1,4 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.4 with Blood 0.0.24.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.4 with Blood 0.0.24 and marks features that need a source build.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
@@ -36,13 +36,17 @@ vamp doctor</code></pre></div>
 vamp generate scaffold Trail name:str --dry-run</code></pre></div>
 <dl>
   <dt>resource</dt>
-  <dd>Creates a private model, controller, migration, fixture and tests. For a <a href="/docs/conventions/#api">standalone API</a>, follow it with <code>vamp generate api Trail</code> to register JSON endpoints.</dd>
+  <dd>Creates a private model, controller, migration, fixture and tests. To add a related record, declare a reference on the child. See <a href="/docs/web/#relationships">one-to-many and one-to-one relationships</a>.</dd>
   <dt>scaffold</dt>
-  <dd>Adds reader routes, HTML views and a local editor alongside the resource. Readers initially see no rows. Add <code>vamp generate api Trail</code> to this app too if it should serve both formats.</dd>
+  <dd>Adds reader routes, HTML views and a local editor alongside the resource. Readers initially see no rows.</dd>
+  <dt>controller</dt>
+  <dd>With the <a href="https://github.com/VampiricHQ/cli#build-from-source">source build</a>, run <code>vamp generate controller Trail --output json</code> after either generator to add <a href="/docs/web/#api">JSON actions</a> in <code>app/controllers/trails.blood</code>. Use <code>--output json</code> for the response format and <code>--dry-run --json</code> for a machine-readable preview. The older <code>vamp generate api Trail</code> spelling remains a shortcut.</dd>
+  <dt>authentication</dt>
+  <dd>Generates session forms and a private policy in a full-stack app. Review the <a href="/docs/web/#sign-in">sign-in and access checks</a> before wiring a provider. This turns off the local demo editor.</dd>
   <dt>field</dt>
   <dd>Preview a later change in Notebook with <code>vamp generate field Post subtitle:str=none --dry-run</code>. This plans a new migration with a default. The lines marked <code>review</code> are edits for you to make, including the row, SQL projections, inputs, views and tests.</dd>
   <dt>destroy</dt>
-  <dd>Preview undoing a fresh generation with <code>vamp destroy scaffold Trail --dry-run</code>. The CLI checks the generator receipt and refuses modified output. Only the latest migration can be removed, while still pending in development. Use a new forward migration for an applied change.</dd>
+  <dd>Preview undoing a fresh generation with <code>vamp destroy scaffold Trail --dry-run</code>. To remove only the JSON actions, preview <code>vamp destroy controller Trail --output json --dry-run</code> with the source build. The CLI checks the generator receipt and refuses modified output. Only the latest migration can be removed, while still pending in development. Use a new forward migration for an applied change.</dd>
 </dl>
 <p>For an existing <a href="/ecosystem/">extension</a>, try <code>vamp add hemocortex --dry-run</code>. Review the pinned source, capability grants and starter files. Adding a driver leaves existing SQLite data in place. Choose <code>--hemocortex</code> when creating a project to start with that database configured.</p>
 <h2 id="inspect">Trace a request</h2>
@@ -51,7 +55,8 @@ vamp context --route 'GET /posts/42' --explain
 vamp context Post --field title --explain
 vamp middleware
 vamp initializers</code></pre></div>
-<p>Use <code>routes</code> to find the method and pattern. <code>context</code> links to the model, callers and focused test. The field query helps you find uses before renaming a column. The last two commands show request and startup order without running the initializers. For a JSON service, <code>vamp api schema</code> prints the <a href="/docs/web/#api">declared API contract</a> separately from the route list.</p>
+<p>Use <code>routes</code> to find the method and pattern. <code>context</code> links to the model, callers and focused test. The field query helps you find uses before renaming a column. The last two commands show request and startup order without running the initializers.</p>
+<p>With the source build, look for <code>"output":"json"</code> in <code>vamp routes --json</code> to identify API endpoints. Run <code>vamp api schema</code> to inspect their <a href="/docs/web/#api">public fields and parameters</a>.</p>
 <h2 id="db">Prepare the database</h2>
 <div class="editor"><div class="filebar">@icon(terminal) Development database @copy</div><pre class="brief"><code data-lang="shell">vamp db status
 vamp db prepare

@@ -3,11 +3,11 @@
 <h2 id="choose">When should the page change?</h2>
 <dl>
   <dt><a href="/docs/conventions/">Server mode</a></dt>
-  <dd>A native Blood process handles each request. Choose <code>--full-stack</code> for web pages and forms or <a href="/docs/conventions/#api"><code>--api</code> for a JSON service</a>. A reader can see a newly published post on their next request.</dd>
+  <dd>A native Blood server can serve HTML and JSON from the same controller. Choose <code>--full-stack</code> for pages, forms and optional JSON or <a href="/docs/conventions/#api"><code>--api</code> to skip browser assets and views</a>. A reader can see a newly published post on their next request.</dd>
   <dt><a href="/docs/static/">Static site generation (SSG)</a></dt>
   <dd>Choose <code>--static</code> to render public pages at build time. Upload <code>dist/</code> to a static host. A new post appears after the next build and upload. You can <a href="/docs/static/#switch">switch to a server</a> when readers need accounts.</dd>
 </dl>
-<p><a href="/docs/modes/">Compare the starters</a> if you need both public pages and live data. To see how one rule controls HTML and JSON, <a href="/docs/web/">follow a post through Vampiric Web</a>.</p>
+<p><a href="/docs/modes/">Compare the starters</a> if you need both public pages and live data. To see how one rule controls HTML and JSON, <a href="/docs/web/">follow a post through Vampiric Web</a>. The <a href="https://github.com/VampiricHQ/cli#build-from-source">current source build</a> adds controller output selection, <a href="/docs/web/#relationships">relationship helpers</a> and <a href="/docs/web/#sign-in">sign-in checks</a>.</p>
 <h2>Try Night Journal</h2>
 <p>Explore how a server decides whether a reader can open a post in this interactive blog demo.</p>
 <a class="button primary" href="/demo/">@icon(play) Try the browser demo</a>
