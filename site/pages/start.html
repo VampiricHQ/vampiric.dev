@@ -21,38 +21,42 @@
 <p>The <a href="/cli/#install">installer</a> verifies the release, installs it for your user and prints the version. If it adds <code>~/.local/bin</code> to your Bash, Zsh or Fish configuration, open a new terminal. To leave your shell configuration alone, replace <code>| bash</code> with <code>| VAMP_NO_MODIFY_PATH=1 bash</code>.</p>
 <p>Install <a href="@blood">Blood 0.0.24</a>, Git and Clang 16 or newer separately. Then <a href="#new">create your first project</a>.</p>
 <h3 id="manual">Install from a downloaded archive</h3>
-<p>These guides use <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.18">Vamp CLI v0.0.18</a>, Vampiric Web 0.0.18 and Blood 0.0.24 on Linux x86-64. The CLI archive includes the Web runtime, <a href="/hemocortex/#studio">Hemocortex Studio</a> and the <a href="/docs/static/#jamstack">Hemocortex blog starter</a>. You can build an app without cloning the framework.</p>
-<p>Download <code>vamp-0.0.18-linux-x64.tar</code> and <code>SHA256SUMS</code> from that release into a fresh directory, then run these commands there. If you use the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a>, check its filenames and toolchain requirements first.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Verify and install @copy</div><pre class="brief"><code data-lang="shell">sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.18-linux-x64.tar &amp;&amp; ./bin/vamp install
+<p>These guides use <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.19">Vamp CLI v0.0.19</a>, Vampiric Web 0.0.19 and Blood 0.0.24 on Linux x86-64. The CLI archive includes the Web runtime, <a href="/hemocortex/#studio">Hemocortex Studio</a> and the <a href="/docs/static/#jamstack">Hemocortex blog starter</a>. You can build an app without cloning the framework.</p>
+<p>Download <code>vamp-0.0.19-linux-x64.tar</code> and <code>SHA256SUMS</code> from that release into a fresh directory, then run these commands there. If you use the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a>, check its filenames and toolchain requirements first.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Verify and install @copy</div><pre class="brief"><code data-lang="shell">sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.19-linux-x64.tar &amp;&amp; ./bin/vamp install
 export PATH="$HOME/.local/bin:$PATH"
 vamp version</code></pre></div>
 <p>Keep <code>~/.local/bin</code> on your PATH in future shells. To build the tool itself, follow the <a href="https://github.com/VampiricHQ/cli#build-from-source">Vamp CLI source guide</a>.</p>
 <p class="note"><strong>Upgrading from 0.0.1 or 0.0.2?</strong> Use the installer above once. Older updaters cannot read the new bundle format. Use <a href="/docs/conventions/#update"><code>vamp update</code></a> for future releases.</p>
 <h2 id="new">Create your first project</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From your projects folder @copy</div><pre class="brief"><code data-lang="shell">vamp new field_notes</code></pre></div>
-<p>Use a lowercase project name with underscores. Press <kbd>Enter</kbd> at each prompt to accept the four defaults, or type a choice number.</p>
+<p>Use a lowercase project name with underscores. Press <kbd>Enter</kbd> at each prompt to accept the four defaults, or type a choice number. The <a href="/roadmap/#automatic">0.0.19 release</a> makes browser code a per-page decision.</p>
 <dl>
   <dt>1. Mode</dt>
   <dd>Start with a <a href="/docs/static/#jamstack">static site</a> or choose <a href="/docs/conventions/">Server</a> for a full-stack app. The <a href="/docs/conventions/#api">JSON API</a> starter asks for a database and skips the two browser questions.</dd>
   <dt>2. Database</dt>
   <dd>Choose Hemocortex to edit local data in Studio. The other option keeps static pages in code or uses SQLite for a server.</dd>
   <dt>3. Frontend</dt>
-  <dd>Blood WASM adds a compiled browser module. Choose Preact for a JavaScript component or HTML and CSS for a page without browser code.</dd>
+  <dd><strong>Automatic per page</strong> loads a script only where a view asks for a control. The default blog uses one small script on the archive. Choose 2 for Preact, 3 for HTML and CSS, 4 for <a href="/docs/delivery/#islands">working Wasm islands</a> or 5 for the original Blood Wasm client.</dd>
   <dt>4. Styling</dt>
   <dd>Start with daisyUI (Tailwind) or choose Tailwind alone. Both include an editable recipe and compiled CSS.</dd>
 </dl>
-<p>The default site needs access to the pinned Hemocortex Git packages. For the browser build, put Clang with wasm32 support, <code>wasm-ld</code> and <code>wasm-validate</code> on your PATH. For a first build without Studio or browser tools, start with <a href="/docs/static/#fixed">Coast</a> instead.</p>
+<p>The default site needs access to the pinned Hemocortex Git packages. You can build it without a Wasm toolchain. To compile Wasm components, put Clang with wasm32 support, <code>wasm-ld</code> and <code>wasm-validate</code> on your PATH. For a project without a database, try <a href="/docs/static/#fixed">Coast</a>.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Build and open Studio @copy</div><pre><code data-lang="shell">cd field_notes
-vamp doctor --browser
+vamp test test/publication_tests.blood
 vamp build --release
 vamp db studio</code></pre></div>
 <p>For a script, <code>vamp new field_notes --yes</code> takes all four defaults. Preview the files first with <code>--dry-run --json</code>. Follow the <a href="/docs/static/#jamstack">blog guide</a> to publish your first edit or <a href="/docs/conventions/#update">upgrade Web inside a project</a>.</p>
+<h3 id="automation">Give an agent a repeatable plan</h3>
+<p>Choose the mode and frontend explicitly when the result must stay the same across CLI versions. For a SQLite server with HTML and CSS, run this preview from a parent directory where <code>notebook</code> does not exist.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Preview without prompts @copy</div><pre class="brief"><code data-lang="shell">vamp new notebook --full-stack --no-wasm --dry-run --json</code></pre></div>
+<p>Check the exit status and read <code>ok</code> in the JSON response. On failure, inspect <code>errors</code> and stop. On success, review <code>data.changes</code> before repeating the command without <code>--dry-run</code>. In a generated app, commit <code>workspace.blood</code>, <code>package.lock</code> and the <a href="/docs/structure/#ownership">managed files</a>. Run <code>vamp ci --json</code> with the pinned Blood toolchain to check the app, run tests and build it.</p>
 <h2 id="source">Optional · Run the Web examples from source</h2>
 <p>You’ll also need Git for the examples. We tested these commands on Linux x86-64. Use fictional data while the framework is experimental.</p>
 <p>Open a terminal in a folder where you keep projects. Check your tools, then download the framework once.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Terminal @copy</div><pre class="brief"><code data-lang="shell">blood --version
 clang --version
-git clone https://github.com/VampiricHQ/web.git vampiric-web
+git clone --depth 1 --branch v0.0.19 https://github.com/VampiricHQ/web.git vampiric-web
 cd vampiric-web</code></pre></div>
 <p>From the <code>vampiric-web</code> folder, you can <a href="/docs/journal/#server">run the sample blog</a> or try the small test below. Both examples run directly with Blood.</p>
 <h2>Test what a reader can see</h2>

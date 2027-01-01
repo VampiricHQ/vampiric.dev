@@ -22,7 +22,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         let plan = vamp_web.static_pages(pages.routes)?
         let expected: Vec<str> = [
             "/", "/404.html", "/about/", "/brand/", "/cli/", "/demo/", "/doctrine/", "/examples/",
-            "/blog/", "/blog/web-0-0-18/", "/docs/delivery/",
+            "/blog/", "/blog/web-0-0-19/", "/blog/web-0-0-18/", "/docs/delivery/",
             "/hemocortex/", "/icons/", "/roadmap/", "/team/", "/why-blood/", "/ecosystem/",
             "/docs/", "/docs/modes/", "/docs/structure/", "/docs/static/", "/docs/conventions/",
             "/docs/web/", "/docs/cli/", "/docs/journal/", "/docs/contributing/",
@@ -74,11 +74,16 @@ test "all public pages use the Web route plan and the same catalog and report li
         let roadmap = std.sys.Fs.read_text(dir.join("roadmap/index.html")?)?
         let blog = std.sys.Fs.read_text(dir.join("blog/index.html")?)?
         let post = std.sys.Fs.read_text(dir.join("blog/web-0-0-18/index.html")?)?
+        let release = std.sys.Fs.read_text(dir.join("blog/web-0-0-19/index.html")?)?
+        assert release.contains("vamp new field_notes --yes") && release.contains("2,155")
+        assert release.contains("releases/tag/v0.0.19") && release.contains("6c5bf35")
+        assert release.contains("48 pairs") && release.contains("development-0.0.19.csv")
         let delivery = std.sys.Fs.read_text(dir.join("docs/delivery/index.html")?)?
         assert home.contains("href=\"/blog/\"") && home.contains("href=\"/roadmap/#mobile\"")
         for page in [home.clone(), blog.clone(), roadmap.clone()] {
-            assert page.contains("href=\"/blog/web-0-0-18/\"")
+            assert page.contains("href=\"/blog/web-0-0-19/\"")
         }
+        assert blog.contains("href=\"/blog/web-0-0-18/\"")
         assert roadmap.contains("id=\"mobile\"") && roadmap.contains("Coming soon · iOS and Android")
         assert roadmap.contains("Neither has a verified installed launch")
         assert roadmap.contains("href=\"/blog/web-0-0-18/#benchmarks\"") && post.contains("id=\"benchmarks\"")
@@ -88,9 +93,10 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert blog.contains("Vampiric Web and Blood Web") && post.contains("57,600 timed responses")
         assert post.contains("Both prepared") && post.contains("Blood Web adapter on automatic")
         assert post.contains("/blob/v0.0.18/BENCHMARKS.md#blood-web-comparison")
-        assert delivery.contains("Install Vamp CLI 0.0.18") && delivery.contains("git clone --depth 1 --branch v0.0.18")
+        assert delivery.contains("Install Vamp CLI 0.0.19") && delivery.contains("git clone --depth 1 --branch v0.0.19")
         assert delivery.contains("id=\"islands\"") && delivery.contains("vamp new soundings --static --islands")
-        assert delivery.contains("VAMP_BLOOD_WEB=") && !delivery.contains("--static --islands --local")
+        assert !delivery.contains("VAMP_BLOOD_WEB=") && !delivery.contains("git clone https://github.com/anomalyco/blood-web")
+        assert delivery.contains("--static --hemocortex --islands") && delivery.contains("--full-stack --hemocortex --islands")
         assert delivery.contains("field_notes.mixed.main") && delivery.contains("// vamp:mixed v1 live")
         assert delivery.contains("id=\"hemocortex\"") && delivery.contains("test/publication_tests.blood")
         assert post.contains("href=\"/docs/delivery/#hemocortex\"") && post.contains("href=\"/doctrine/#agents\"")
@@ -113,12 +119,15 @@ test "all public pages use the Web route plan and the same catalog and report li
         let cli = std.sys.Fs.read_text(dir.join("docs/cli/index.html")?)?
         assert cli.contains("/assets/motion/vampiric-cli.svg")
         assert cli.contains("href=\"/cli/#install\"")
+        assert cli.contains("id=\"development\"") && cli.contains("vamp blood current --json")
+        assert cli.contains("vamp db health --json") && cli.contains("vamp deploy --dry-run")
+        assert cli.contains("VAMP_COMING_SOON")
         let landing = std.sys.Fs.read_text(dir.join("cli/index.html")?)?
         assert home.contains("href=\"/cli/\"") && home.contains("href=\"/cli/#install\"")
         assert landing.contains("href=\"/cli/\" aria-current=\"page\"")
         assert landing.contains("id=\"install\"") && landing.contains("href=\"/docs/cli/\"")
         let install = "<code data-lang=\"shell\">curl -fsSL https://vampiric.dev/cli/install.sh | bash</code>"
-        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.18")
+        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.19")
         let installer = std.sys.Fs.read_text(dir.join("cli/install.sh")?)?
         assert installer.contains("/latest/download/SHA256SUMS") && installer.contains("sha256sum -c -")
         assert std.sys.Fs.read(dir.join("cli/install.sh")?)? == std.sys.Fs.read("../install.sh")?
@@ -143,7 +152,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         }
         let guide = std.sys.Fs.read_text(dir.join("docs/static/index.html")?)?
         assert guide.contains("id=\"switch\"") && guide.contains("VAMP_DATABASE")
-        assert guide.contains("vamp new field_notes --static --hemocortex --no-wasm")
+        assert guide.contains("vamp new field_notes --yes") && guide.contains("Archive details")
         assert guide.contains("post_images") && guide.contains("asset_id") && guide.contains("position")
         assert guide.contains("id=\"timings\"") && guide.contains("/benchmarks/results/static-builds.csv")
         assert !guide.contains("@build-times") && !guide.contains("@matched-times")

@@ -1,0 +1,40 @@
+<article class="wrap reading">
+  <div class="eyebrow">@glyph(night-journal) <a href="/blog/">Vampiric Web blog</a></div>
+  <h1>One button on a <em>three-page blog</em></h1>
+  <p><time datetime="2026-12-31">31 December 2026</time> · <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.19">Vamp CLI 0.0.19</a> · <a href="@repo/releases/tag/v0.0.19">Vampiric Web 0.0.19</a></p>
+  <p class="lede">A reader opens “First frost” from a friend’s message. Somewhere else on the site there’s a button that shows how many stories we’ve published. How much code should this reader download for that button?</p>
+  <p>Zero bytes. In the new Hemocortex blog, only someone visiting the archive gets the code for that button. You can see the whole decision in one Blood view.</p>
+  <p>We’re grateful to the <a href="https://github.com/anomalyco/blood">Blood team</a> for showing us how <a href="https://github.com/anomalyco/blood-web">Blood Web</a> can make ordinary HTML interactive with a tiny script. Their work pushed us to rethink a question in our setup wizard. How would you know which browser tools you need before you’ve written your first page?</p>
+
+  <h2>Take the defaults</h2>
+  <p>With <a href="/cli/#install">Vamp CLI 0.0.19 and Blood 0.0.24</a>, run this in a fresh directory. The <code>--yes</code> flag accepts the wizard defaults. You get a static site, Hemocortex, automatic browser code per page and daisyUI.</p>
+  <div class="editor"><div class="filebar">@icon(terminal) Field Notes @copy</div><pre><code data-lang="shell">vamp new field_notes --yes
+cd field_notes
+vamp test test/publication_tests.blood
+vamp build --release
+vamp preview</code></pre></div>
+  <p>Open the local address in the terminal. In your browser’s network panel, disable the cache and filter for scripts. Load each page directly. Here’s what we saw in Chromium.</p>
+  <dl>
+    <dt>Home · <code>/</code></dt>
+    <dd>No script. You can follow the link to the newest story.</dd>
+    <dt>Archive · <code>/posts/</code></dt>
+    <dd>One 2,155-byte Blood Web script. Click <strong>Archive details</strong> to hide or show the story count. Disable JavaScript and reload. The count and the story list are still there.</dd>
+    <dt>Article · <code>/posts/first-frost/</code></dt>
+    <dd>No script. You can read the story and follow a link back to the archive.</dd>
+  </dl>
+
+  <h2>Follow the button</h2>
+  <p>Open <code>app/pages/publication.blood</code> and find <code>archive_tools</code>. The string <code>archive_details</code> is the ID of the paragraph with the story count.</p>
+  <div class="editor"><div class="filebar">@icon(book) app/pages/publication.blood @copy</div><pre class="brief"><code data-lang="blood">let page = vamp_web.IslandPage.new()
+let toggle = vamp_web.IslandPage.toggle(mut page, "archive_details", "Archive details")
+    ?? fail std.sys.io(.Invalid, "archive toggle")</code></pre></div>
+  <p>Further down, <code>page.host()</code> picks the script for the controls on this page. A second toggle can share that script. The CLI includes the scripts and license from <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web at 6c5bf35</a>. The default blog needs no Wasm tools.</p>
+  <p>For a control with its own Blood logic, try the <a href="/docs/delivery/#islands">two-filter archive</a>. Each filter remembers what you typed. Both use the same WebAssembly module. You’ll find the component in <code>app/interactions/archive_filter.blood</code> and its checks in <code>test/archive_filter_tests.blood</code>. That pairing gives a teammate or <a href="/doctrine/#agents">coding agent</a> a small place to start.</p>
+  <p>Already have a project? <a href="/docs/conventions/#update">Preview the update</a> before applying it. Existing apps keep their frontend. For new projects, <a href="/docs/modes/#frontend">the other starter choices</a> are still available, including plain HTML and CSS.</p>
+
+  <h2 id="benchmarks">How long does an edit take to publish?</h2>
+  <p>We also repeated the <a href="/blog/web-0-0-18/#benchmarks">Blood Web export comparison</a> during 0.0.19 development. Both programs read the same feed and wrote a 252-page site. We checked the output after each run and alternated which program went first.</p>
+  <p>Across <a href="@repo/blob/v0.0.19/bench/blood_web/development-0.0.19.csv">48 pairs</a>, one body edit took a median of 10.62 ms in Vampiric and 13.45 ms in Blood Web. Withdrawing the newest story was closer, at 11.86 ms and 12.09 ms respectively.</p>
+  <p>Other builds were running on the same Linux machine. One edit in Vampiric took 216.63 ms. These times cover precompiled feed exporters with SEO and browser features disabled. Compilation, database reads and the reader’s browser all sit outside the timer. The <a href="@repo/blob/v0.0.19/bench/blood_web/README.md#web-0019-development-check">full results and reproduction steps</a> include the earlier trial too.</p>
+  <div class="actions"><a class="button primary" href="/docs/static/#jamstack">Publish your first edit</a><a class="button" href="/roadmap/">Follow the roadmap @icon(arrow)</a></div>
+</article>

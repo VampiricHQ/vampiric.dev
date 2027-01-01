@@ -119,7 +119,8 @@ vamp test test/posts_tests.blood</code></pre></div>
 <p>The ID illustrates a route match. You can find the implementation without inserting row 42 or starting the server.</p>
 <h2 id="assets">Assets and clients</h2>
 <p><code>app/assets/manifest.json</code> lists files to publish. For the default stylesheet, <code>app/assets/vamp.css</code> is a Tailwind recipe and <code>public/assets/vamp.css</code> holds the compiled CSS. Editing the recipe alone won’t change the page. <a href="/docs/cli/#assets">Build the assets</a> after refreshing the compiled file.</p>
-<p>With Blood WASM, <code>clients/browser/</code> is a separate package. Put portable UI rules in <code>main.blood</code> there. A Preact project has <code>public/frontend/application.js</code> instead. Keep shared public types in <code>shared/</code> so clients can use them without importing database code.</p>
+<p>With <code>--wasm</code>, <code>clients/browser/</code> is a separate package. Put portable UI rules in <code>main.blood</code> there. A Preact project has <code>public/frontend/application.js</code> instead. Keep shared public types in <code>shared/</code> so clients can use them without importing database code.</p>
+<p>In the <a href="/docs/delivery/#islands">islands starter</a>, follow a filter from <code>app/interactions/archive_filter.blood</code> to <code>app/pages/archive.blood</code>. When <code>config/interactions.blood</code> contains <code>// vamp:automatic v1</code>, the CLI discovers a matching <code>archive_filter_island</code> declaration. Keep the component in <code>archive_filter_component</code>. Run <code>vamp test test/archive_filter_tests.blood</code> after changing its behavior.</p>
 <h2 id="starters">What changes between starters?</h2>
 <dl>
   <dt><a href="/docs/static/#fixed">Coast · fixed pages</a></dt>
@@ -133,7 +134,7 @@ vamp test test/posts_tests.blood</code></pre></div>
 <p><strong>Vampiric Web is in alpha.</strong> The CLI, package files and generator receipts all refer to project paths. Renaming folders while using an older CLI can leave those references pointing at missing files. The commands keep their names, including <code>vamp db</code>, <code>vamp generate policy</code> and <code>vamp generate behavior</code>.</p>
 <ol>
   <li>Save your work, run <code>vamp db status</code> if you have a database and note its path. Stop the server and Studio. Back up your project and database separately, including files ignored by Git.</li>
-  <li><a href="/docs/#manual">Install Vamp CLI 0.0.18</a> and check <code>vamp version</code>. Create a fresh project in another directory with the same starter, database and frontend options. For Notebook, use <code>vamp new notebook --full-stack</code> from a different parent directory.</li>
+  <li><a href="/docs/#manual">Install Vamp CLI 0.0.19</a> and check <code>vamp version</code>. Create a fresh project in another directory with the same starter, database and frontend options. For Notebook, use <code>vamp new notebook --full-stack</code> from a different parent directory.</li>
   <li>Port your app changes into the fresh project using the list below. Keep the new framework copies. Compare <code>workspace.blood</code>, <code>package.blood</code>, lockfiles and <code>.vamp/generators/</code> receipts before merging any customizations. Review explicit paths in scripts, tests and configuration.</li>
 </ol>
 <h3>Where the files go in 0.0.8</h3>

@@ -2,9 +2,20 @@
   <div class="eyebrow">@glyph(night-keep) Project status</div>
   <h1>The Vampiric Web <em>roadmap</em></h1>
   <p class="lede">Today you can publish a site or run a native Blood server. We’re working on a reader that follows the same story from a browser to an iPhone or Android phone.</p>
-  <p>As of <time datetime="2026-12-31">31 December 2026</time>, <a href="@repo/blob/main/ROADMAP.md">111 of 112 engineering tasks</a> have passed their stated checks. Those checks include experiments on Linux. The last open task is to run the readers on both mobile platforms.</p>
+  <p>As of <time datetime="2026-12-31">31 December 2026</time>, <a href="@repo/blob/main/ROADMAP.md">111 of the original 112 engineering tasks</a> have passed their stated checks. Those checks include experiments on Linux. Running the readers on both mobile platforms remains open.</p>
+  <h2 id="automatic">Released · Web and CLI 0.0.19</h2>
+  <p>The <a href="/cli/#install">public installer</a> provides <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.19">Vamp CLI 0.0.19</a> with <a href="@repo/releases/tag/v0.0.19">Web 0.0.19</a>. Use Blood 0.0.24. <a href="/blog/web-0-0-19/">Build a three-page blog</a> and check which pages load browser code.</p>
+  <dl>
+    <dt>Automatic per page</dt>
+    <dd>New static and full-stack apps choose browser code per page. In the default Hemocortex blog, the home page and articles load no scripts. The archive uses one small Blood Web script for its details button. The story list remains visible with JavaScript disabled.</dd>
+    <dt>Wasm when a page needs it</dt>
+    <dd>The wizard offers islands alongside HTML and CSS, Preact and the original Blood client. The CLI bundles the pinned Blood Web hosts and license. The <code>--islands</code> starter now works with <code>--hemocortex</code> for both static sites and servers. Existing apps keep their frontend.</dd>
+    <dt>Verified on Linux</dt>
+    <dd>Chromium checks covered the default blog with scripts enabled and disabled, keyboard focus and input before a Wasm component starts. Generated SQLite and Hemocortex servers served pages from their release directories. Read the <a href="@repo/blob/v0.0.19/roadmap/PROGRESS.md">test results</a> or <a href="/docs/modes/#frontend">compare the starters</a>.</dd>
+  </dl>
   <h2 id="mobile">Coming soon · iOS and Android</h2>
   <p>Imagine opening a story on your phone, switching apps and returning after the editor has taken the story down. The old story should disappear, even if a slow request finishes just as you come back.</p>
+  <p>Vamp CLI 0.0.19 can generate experimental reader code. In an app with a v1 JSON Post controller exposing title and body, first create the shared reader with <code>vamp generate client desktop Post</code>. Then preview the phone sources with <code>vamp generate mobile Post --dry-run --json</code>. This preview writes no files and installs no app.</p>
   <dl>
     <dt>Tested on Linux</dt>
     <dd>Two experimental Blood UI readers and Chromium read from one local service. They followed an edit and a withdrawal, retried after a dropped connection and cleared the screen on sign-out. The same change to a display rule reached all three.</dd>
@@ -15,7 +26,7 @@
   </dl>
   <p>Both targets are experimental. Neither has a verified installed launch or a release date. Follow the <a href="@repo/blob/main/framework/probes/connected/MOBILE.md">reader trials</a> and the <a href="@repo/blob/main/framework/probes/connected/clients/ABI.md">platform callbacks</a>.</p>
   <h2 id="development">Released · Web 0.0.18</h2>
-  <p><a href="/cli/#install">Vamp CLI 0.0.18</a> includes the Web runtime. A single build can pair static pages with a native server. Keep the archive as a file, check access on each private preview and choose which public stories need a live read. Add an optional WebAssembly control only where it helps.</p>
+  <p><a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.18">Vamp CLI 0.0.18</a> includes the Web runtime. A single build can pair static pages with a native server. Keep the archive as a file, check access on each private preview and choose which public stories need a live read. Add an optional WebAssembly control only where it helps.</p>
   <p><a href="/blog/web-0-0-18/">Compare Vampiric and Blood Web</a> · <a href="/docs/delivery/">Try the examples</a></p>
   <h2 id="today">What you can run today</h2>
   <ol class="milestones">
@@ -25,7 +36,7 @@
     <li><h3>Extend the app</h3><p>Preview an extension before adding it. The directory has guides for sign-in, permissions, data filters, email and more.</p><a href="/ecosystem/">Browse the ecosystem @icon(arrow)</a></li>
     <li><h3>Check changes and measure speed</h3><p>Tests caught a deliberate one-second error in scheduled publishing. Separate server measurements compare identical responses across seven frameworks.</p><a href="/benchmarks/#maintenance">Read the maintenance test @icon(arrow)</a> · <a href="/benchmarks/">See server results</a></li>
   </ol>
-  <p>The <a href="https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md">Vamp CLI roadmap</a> covers tooling across the Blood ecosystem, including plans to manage Blood versions and deploy to Vampiric Cloud.</p>
+  <p>In the 0.0.19 release, <code>vamp blood pin</code> and <code>vamp deploy</code> are previews. Both return <code>VAMP_COMING_SOON</code> without changing a project. See the <a href="/docs/cli/#development">development commands</a> and the <a href="https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md">Vamp CLI roadmap</a> for progress.</p>
   <h2>What still needs evidence</h2>
   <dl>
     <dt>Does the workflow help coding agents?</dt><dd>We have tasks and a scoring system. A fair comparison still needs the same models, budgets and tests run against each implementation. <a href="/benchmarks/#ai">How scoring works</a></dd>
