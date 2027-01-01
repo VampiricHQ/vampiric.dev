@@ -2,6 +2,8 @@
 
 Each entry in [catalog.json](catalog.json) generates a directory listing, installation instructions and a worked use case. One catalog edit is enough to propose a community package. You can also [import a Markdown guide](#import-a-markdown-guide) from the package repository. The site builds offline and never runs submitted packages.
 
+The [source package directory](https://vampiric.dev/ecosystem/#source) covers local trials in the [Web checkout](https://github.com/VampiricHQ/web/tree/main/extensions). Each entry in [source_packages.blood](source_packages.blood) names the Web integration test, its observed result and its limits. Verify the standalone commands from the package directory before listing it. When a package gets a reviewed release, move it to the tagged catalog using the same short name to preserve its guide URL. Update the directory tests and dated roadmap as appropriate.
+
 ## Before opening a pull request
 
 1. Search the catalog and `vamp docs extensions` for an existing solution. If a package covers the same job, propose a change there first.

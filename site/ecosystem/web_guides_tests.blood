@@ -7,7 +7,10 @@ test "release guides keep the automatic starter separate from development and ph
         assert roadmap.contains("Released · Web 0.0.18") && roadmap.contains("VAMP_COMING_SOON")
         assert roadmap.contains("vamp generate client desktop Post")
         assert roadmap.contains("vamp generate mobile Post --dry-run --json")
-        assert roadmap.contains("Neither has a verified installed launch")
+        assert roadmap.contains("Android 14 emulator") && roadmap.contains("iOS Simulator")
+        assert roadmap.contains("id=\"progress\"") && roadmap.contains("171 of 172")
+        assert roadmap.contains("24 framework features") && roadmap.contains("24 extension projects")
+        assert roadmap.contains("12 application trials") && roadmap.contains("/ecosystem/#source")
         let delivery = fragment("delivery")?
         for guide in [delivery.clone(), fragment("static")?] {
             assert guide.contains("/blob/v0.0.19/framework/web/ISLANDS.md")

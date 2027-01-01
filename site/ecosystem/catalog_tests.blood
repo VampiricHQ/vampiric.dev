@@ -33,6 +33,26 @@ test "one catalog entry produces a directory link and a matching package guide" 
     }
 }
 
+test "source guides have unique routes outside the installable catalog" {
+    provide { std.sys.SystemFs } {
+        let tagged = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let names = Vec.new<str>()
+        for item in tagged { names.push(item.name.clone()) }
+        let sources = source_packages()
+        assert sources.len() == 25
+        for item in sources {
+            assert valid_name(item.name) && !names.contains(item.name)
+            names.push(item.name.clone())
+            assert source_categories().contains(item.category)
+            assert item.trial.ends_with("_tests.blood")
+            assert !item.result.trim().is_empty() && !item.limit.trim().is_empty()
+            let page = source_guide(item, sources)
+            assert page.contains(escape(item.result)) && page.contains(escape(item.limit))
+            assert page.contains("Source only") && !page.contains("vamp add ") && !page.contains("blood pkg add ")
+        }
+    }
+}
+
 test "a setup description requires a reviewed CLI entry and displays as text" {
     let item = sample()
     item.setup = "Create <events> & reports."

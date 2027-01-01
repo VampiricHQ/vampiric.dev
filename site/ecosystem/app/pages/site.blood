@@ -37,6 +37,7 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let pages = SitePages {}
     let home = fragment("home")?.replace("@count", kit.count).replace("@extensions", "${items.len()}")
+        .replace("@sources", "${source_packages().len()}")
     let engine = fragment("hemocortex")?
     if study_source() is .Some(study) {
         let headline = publish_study(mut pages, out, "$DB_DATA/${study.archive}/report", study)?
@@ -60,14 +61,14 @@ priv fn site_pages(out: str, items: Vec<Extension>, kit: IconSet) -> SitePages
     register_view(mut pages, "/hemocortex/", .{ title: "Hemocortex database and Studio · Vampiric", icon: "hemocortex",
         description: "Run Hemocortex inside a Vampiric app or in a separate local process. Explore recovery tests and compare databases on small servers." }, engine)?
     register_view(mut pages, "/examples/", .{ title: "Example apps · Vampiric",
-        description: "Run Nightwire, Coven and Fangmates locally with embedded Hemocortex, a standalone Hemocortex server or SQLite. Each Vampiric app has its own source and tests." }, example_apps()?)?
+        description: "Run Nightwire, Coven and Fangmates locally or explore 12 application trials covering publishing, team tools, commerce, partner APIs and offline reading." }, example_apps()?)?
     register_view(mut pages, "/icons/", .{ title: "Vampiric Icons", description: "Search ${kit.count} icons. Copy HTML, download SVGs or install with npm." }, gallery(kit)?)?
     let brand = fragment("brand")?.replace("@count", kit.count).replace("@picker", kit.picker)
     register_view(mut pages, "/brand/", .{ title: "Brand guide · Vampiric", description: "Find icons, download the kit and explore the visual identity." }, brand)?
     let team = fragment("team")?.replace("@credits", fragment("credits")?)
     register_view(mut pages, "/team/", .{ title: "Team · Vampiric", description: "Meet the Midnight Council, browse Vampiric contributors and follow the code leaderboard for the framework and website." }, team)?
     register_view(mut pages, "/about/", .{ title: "About · Vampiric", description: "Meet Chris Bishop, founder of Vampiric and Voxel North. Read why he is building a full-stack web framework in Blood and follow his experiments at Maplepreneur." }, fragment("about")?)?
-    register_view(mut pages, "/roadmap/", .{ title: "Roadmap · Vampiric", description: "See what shipped with Web 0.0.19 and what’s next for iOS and Android. See which tests passed on Linux and what still needs an installed app." }, fragment("roadmap")?)?
+    register_view(mut pages, "/roadmap/", .{ title: "Roadmap · Vampiric", description: "See what shipped with Web 0.0.19, explore new framework and extension trials, and follow the Android emulator and iOS Simulator checks." }, fragment("roadmap")?)?
     register_view(mut pages, "/blog/", .{ title: "Vampiric Web blog", description: "Development notes from the people building Vampiric Web, with working examples and measurements." }, fragment("blog")?)?
     register_view(mut pages, "/blog/web-0-0-19/", .{ title: "One button on a three-page blog · Vampiric Web 0.0.19",
         description: "Create a Hemocortex blog with Vamp CLI 0.0.19 and inspect the scripts each reader downloads. See how Blood Web inspired our new defaults." }, fragment("web-0-0-19")?)?

@@ -29,6 +29,7 @@ test "all public pages use the Web route plan and the same catalog and report li
             "/benchmarks/", "/benchmarks/report/", "/benchmarks/databases/recovery/",
         ]
         for item in items { expected.push("/ecosystem/${item.name}/") }
+        for item in source_packages() { expected.push("/ecosystem/${item.name}/") }
         for source in db_sources() {
             expected.push(db_path(source.app, ""))
             for action in db_actions(source.app) { expected.push(db_path(source.app, action)) }
@@ -84,8 +85,16 @@ test "all public pages use the Web route plan and the same catalog and report li
             assert page.contains("href=\"/blog/web-0-0-19/\"")
         }
         assert blog.contains("href=\"/blog/web-0-0-18/\"")
-        assert roadmap.contains("id=\"mobile\"") && roadmap.contains("Coming soon · iOS and Android")
-        assert roadmap.contains("Neither has a verified installed launch")
+        assert roadmap.contains("id=\"mobile\"") && roadmap.contains("Android 14 emulator")
+        assert roadmap.contains("iOS Simulator") && roadmap.contains("171 of 172")
+        assert home.contains("href=\"/roadmap/#progress\"") && home.contains("href=\"/ecosystem/#source\"")
+        assert home.contains("${items.len()} installable extensions") && home.contains("${source_packages().len()} source packages")
+        assert roadmap.contains("href=\"/examples/#app-trials\"")
+        let trials = std.sys.Fs.read_text(dir.join("examples/index.html")?)?.split_once("id=\"app-trials\"")?.after
+        for app in ["portfolio", "handbook", "newsroom", "staff", "memberships", "storefront", "classes",
+                    "dispatch", "project_board", "help_desk", "field_guide", "knowledge_desk"] {
+            assert trials.contains("$FRAMEWORK/blob/main/examples/$app/README.md")
+        }
         assert roadmap.contains("href=\"/blog/web-0-0-18/#benchmarks\"") && post.contains("id=\"benchmarks\"")
         assert post.contains("href=\"/docs/delivery/\"") && post.contains("href=\"/roadmap/#mobile\"")
         assert delivery.contains("href=\"/docs/delivery/\" aria-current=\"page\"")
@@ -212,6 +221,20 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert database.contains("id=\"studio\"") && database.contains("/assets/motion/hemocortex.svg")
         let directory_page = std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?
         assert directory_page.contains("/ecosystem/hemocortex/") && directory_page.contains("/ecosystem/image/")
+        assert directory_page.contains("href=\"#source\"") && directory_page.contains("id=\"source\"")
+        for item in source_packages() {
+            let url = "/ecosystem/${item.name}/"
+            assert directory_page.count("href=\"$url\"") == 1
+            let page = std.sys.Fs.read_text(dir.join("ecosystem/${item.name}/index.html")?)?
+            assert page.contains("href=\"$url\" aria-current=\"page\"")
+            assert page.contains("cd extensions/vamp_${item.name}") && page.contains("blood test --frozen --engine native")
+            assert page.contains("/extensions/vamp_${item.name}/README.md") && page.contains("/framework/test/${item.trial}")
+            if !item.example.is_empty() {
+                let example = "$FRAMEWORK/blob/main/examples/${item.example}/README.md"
+                assert trials.contains(example) && page.contains(example)
+            }
+            assert !page.contains("vamp add ${item.name}") && !page.contains("blood pkg add")
+        }
         assert directory_page.contains("/docs/contributing/#extension-guides")
         assert directory_page.contains("/docs/contributing/#extension-setup")
         let cli = std.sys.Fs.read_text(dir.join("docs/cli/index.html")?)?

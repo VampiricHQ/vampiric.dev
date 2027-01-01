@@ -1,10 +1,21 @@
 <div class="wrap reading roadmap">
   <div class="eyebrow">@glyph(night-keep) Project status</div>
   <h1>The Vampiric Web <em>roadmap</em></h1>
-  <p class="lede">Today you can publish a site or run a native Blood server. We’re working on a reader that follows the same story from a browser to an iPhone or Android phone.</p>
-  <p>As of <time datetime="2026-12-31">31 December 2026</time>, <a href="@repo/blob/main/ROADMAP.md">111 of the original 112 engineering tasks</a> have passed their stated checks. Those checks include experiments on Linux. Running the readers on both mobile platforms remains open.</p>
+  <p class="lede">As of <time datetime="2027-01-01">1 January 2027</time>, <a href="@repo/blob/main/ROADMAP.md">171 of 172 engineering tasks</a> have passed their checks. The remaining task is to run the <a href="#mobile">installed reader in the iOS Simulator</a>.</p>
+  <nav class="guide-index" aria-label="Roadmap sections"><a href="#progress">Latest progress</a><a href="#automatic">Web 0.0.19</a><a href="#mobile">Mobile readers</a><a href="#today">Get started</a></nav>
+  <h2 id="progress">60 new tasks verified locally</h2>
+  <p>The latest work covers a full publishing cycle, from importing the first story to withdrawing it from search and feeds. Other trials put two buyers in line for the last item, retried a failed job and checked who could still read a private answer after access changed.</p>
+  <dl>
+    <dt>24 framework features</dt>
+    <dd>The <a href="@repo/blob/main/roadmap/15-full-stack.md">full-stack trials</a> cover nested forms, background job priorities, private uploads and live updates across processes. The <a href="@repo/blob/main/roadmap/16-modern-web.md">rendering trials</a> cover typed collections, on-demand page generation, draft previews and dashboards that stream one panel at a time.</dd>
+    <dt>24 extension projects</dt>
+    <dd>One project tested upgrading and removing the existing <a href="/ecosystem/image/">Image extension</a> with a development CLI. Two projects each produced a pair of packages, <a href="/ecosystem/otel/">telemetry</a> with a <a href="/ecosystem/job_dashboard/">job dashboard</a> and <a href="/ecosystem/flags/">feature flags</a> with <a href="/ecosystem/analytics/">analytics</a>. That brings the total to <a href="/ecosystem/#source">25 source packages</a> alongside the <a href="/ecosystem/">23 tagged extensions</a>.</dd>
+    <dt>12 application trials</dt>
+    <dd>A bilingual handbook produced identical clean and incremental builds. A storefront recovered from a price change with scripts disabled. Two payment callbacks led to one fulfillment. <a href="/examples/#app-trials">Pick an app to try locally</a>.</dd>
+  </dl>
+  <p>These results cover the Web source tree. Some trials require a matching development build of Vamp CLI. The new source packages have no release tags or CLI installers yet. See the <a href="@repo/blob/main/roadmap/PROGRESS.md">test results and limits</a> or <a href="@repo/blob/main/ROADMAP.md#work-remaining">find familiar workflows from Rails, Gatsby, Next.js and Nuxt</a>.</p>
   <h2 id="automatic">Released · Web and CLI 0.0.19</h2>
-  <p>The <a href="/cli/#install">public installer</a> provides <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.19">Vamp CLI 0.0.19</a> with <a href="@repo/releases/tag/v0.0.19">Web 0.0.19</a>. Use Blood 0.0.24. <a href="/blog/web-0-0-19/">Build a three-page blog</a> and check which pages load browser code.</p>
+  <p><a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.19">Vamp CLI 0.0.19</a> shipped with <a href="@repo/releases/tag/v0.0.19">Web 0.0.19</a>. With Blood 0.0.24, <a href="/blog/web-0-0-19/">build a three-page blog</a> and check which pages load browser code.</p>
   <dl>
     <dt>Automatic per page</dt>
     <dd>New static and full-stack apps choose browser code per page. In the default Hemocortex blog, the home page and articles load no scripts. The archive uses one small Blood Web script for its details button. The story list remains visible with JavaScript disabled.</dd>
@@ -13,18 +24,18 @@
     <dt>Verified on Linux</dt>
     <dd>Chromium checks covered the default blog with scripts enabled and disabled, keyboard focus and input before a Wasm component starts. Generated SQLite and Hemocortex servers served pages from their release directories. Read the <a href="@repo/blob/v0.0.19/roadmap/PROGRESS.md">test results</a> or <a href="/docs/modes/#frontend">compare the starters</a>.</dd>
   </dl>
-  <h2 id="mobile">Coming soon · iOS and Android</h2>
+  <h2 id="mobile">Mobile readers · Android and iOS</h2>
   <p>Imagine opening a story on your phone, switching apps and returning after the editor has taken the story down. The old story should disappear, even if a slow request finishes just as you come back.</p>
   <p>Vamp CLI 0.0.19 can generate experimental reader code. In an app with a v1 JSON Post controller exposing title and body, first create the shared reader with <code>vamp generate client desktop Post</code>. Then preview the phone sources with <code>vamp generate mobile Post --dry-run --json</code>. This preview writes no files and installs no app.</p>
   <dl>
     <dt>Tested on Linux</dt>
     <dd>Two experimental Blood UI readers and Chromium read from one local service. They followed an edit and a withdrawal, retried after a dropped connection and cleared the screen on sign-out. The same change to a display rule reached all three.</dd>
-    <dt>Next on iOS</dt>
-    <dd>Launch the reader in the iOS Simulator on a Mac with Xcode. Leave the app during a read and check that coming back starts one fresh request.</dd>
-    <dt>Next on Android</dt>
-    <dd>Install a development APK on an emulator or device. Recreate the screen while a story is open, reconnect and check that Back closes the story before leaving the list.</dd>
+    <dt>Installed on an Android 14 emulator</dt>
+    <dd>Leaving the reader cancelled an outstanding read. Returning showed the changed story without a tap. The <a href="@repo/blob/main/tools/story_android/README.md#lifecycle-build">Android trial</a> also covered Back, edits, withdrawal, two outages and sign-out. The screen stayed clear after sign-out.</dd>
+    <dt>Still open on iOS</dt>
+    <dd>The <a href="@repo/blob/main/tools/story_ios/README.md">iOS build tool</a> and scene tests passed on Linux. The app still needs to be linked, signed, installed and launched in the iOS Simulator on a Mac with Xcode. The test will check that returning to the app starts one fresh read.</dd>
   </dl>
-  <p>Both targets are experimental. Neither has a verified installed launch or a release date. Follow the <a href="@repo/blob/main/framework/probes/connected/MOBILE.md">reader trials</a> and the <a href="@repo/blob/main/framework/probes/connected/clients/ABI.md">platform callbacks</a>.</p>
+  <p>Both readers are experimental. Follow the <a href="@repo/blob/main/framework/probes/connected/MOBILE.md">reader trials</a> and the <a href="@repo/blob/main/framework/probes/connected/clients/ABI.md">platform callbacks</a>.</p>
   <h2 id="development">Released · Web 0.0.18</h2>
   <p><a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.18">Vamp CLI 0.0.18</a> includes the Web runtime. A single build can pair static pages with a native server. Keep the archive as a file, check access on each private preview and choose which public stories need a live read. Add an optional WebAssembly control only where it helps.</p>
   <p><a href="/blog/web-0-0-18/">Compare Vampiric and Blood Web</a> · <a href="/docs/delivery/">Try the examples</a></p>
@@ -39,11 +50,13 @@
   <p>In the 0.0.19 release, <code>vamp blood pin</code> and <code>vamp deploy</code> are previews. Both return <code>VAMP_COMING_SOON</code> without changing a project. See the <a href="/docs/cli/#development">development commands</a> and the <a href="https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md">Vamp CLI roadmap</a> for progress.</p>
   <h2>What still needs evidence</h2>
   <dl>
+    <dt>How does a hosted app compare?</dt><dd>A separate <a href="@repo/blob/main/tools/host_check/README.md#hosted-check-still-required">Cloud release check</a> needs persistent SQLite storage on the target host to compare a generated server and a static export. The current comparison ran locally.</dd>
     <dt>Does the workflow help coding agents?</dt><dd>We have tasks and a scoring system. A fair comparison still needs the same models, budgets and tests run against each implementation. <a href="/benchmarks/#ai">How scoring works</a></dd>
     <dt>How fast is a complete app?</dt><dd>The <a href="/blog/web-0-0-18/#benchmarks">Blood Web comparison</a> covers a full static export and a SQLite article read. A signed-in editor, concurrent writes and a network between client and server would change the workload.</dd>
     <dt>When can I use it in production?</dt><dd>There’s no announced date. Blood is in pre-alpha and the framework is a local experiment. Review the <a href="@repo/blob/main/roadmap/PROGRESS.md">verified limits</a> before choosing it for a project.</dd>
   </dl>
   <h2>What about offline reading?</h2>
+  <p>The <a href="@repo/blob/main/examples/field_guide/README.md">field guide</a> reopened offline in Chromium on Linux and kept the previous edition when a download was incomplete. Startup depends on a one-hour browser cache for the app shell. Other browsers and platforms still need testing.</p>
   <p>The <a href="@repo/blob/main/framework/probes/connected/README.md">connected reader</a> asks the server what changed since its last update. A separate <a href="@repo/blob/main/framework/probes/replica/README.md">SQLite experiment</a> keeps a small copy of public records and checks for conflicts after reconnecting. A disconnected device cannot learn about a withdrawal immediately. The mobile trial keeps its data in memory.</p>
   <h2>Help decide what comes next</h2>
   <p>Try building a feature you need. Share the command you ran, what happened and what you expected. That gives us a practical test for the next change.</p>
