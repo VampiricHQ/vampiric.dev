@@ -17,7 +17,7 @@ test "the docs guide pairs the HTML starter with a manual package install and st
             found = true
             let page = guide(item, items, read_guide(item)?)
             assert item.cli && item.setup.is_empty() && item.caps.is_empty() && !item.allow_ffi
-            assert page.contains("Vamp CLI 0.0.23") && page.contains("needs an HTML app")
+            assert page.contains("Vamp CLI 0.0.24") && page.contains("needs an HTML app")
             assert page.contains("vamp docs docs") && page.contains("vamp add docs --dry-run --json")
             assert page.contains("vamp add docs</code>") && page.contains("No setup prompt")
             assert page.contains("app/pages/vamp_docs.blood") && !page.contains("vamp add docs --setup")
@@ -52,6 +52,30 @@ test "one catalog entry produces a directory link and a matching package guide" 
             for step in item.steps { assert page.contains(escape(step)) }
         }
         assert list.contains("id=\"contribute\"") && list.contains("skills/vampiric-extension/SKILL.md")
+    }
+}
+
+test "page transitions pair the released HTML starter with an optional manual install" {
+    provide { std.sys.SystemFs } {
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let found = false
+        for item in items {
+            if item.name != "transitions" { continue }
+            found = true
+            assert item.cli && item.setup.is_empty() && item.caps.is_empty() && !item.allow_ffi
+            assert starter_count([item.clone()]) == 1
+            assert directory_row(item).contains("href=\"/ecosystem/transitions/\"")
+            let page = guide(item, items, read_guide(item)?)
+            assert page.contains("Vamp CLI 0.0.24") && page.contains("Install only the Blood package")
+            assert page.contains("blood pkg add github:VampiricHQ/vamp_transitions@v0.0.1")
+            assert page.contains("vamp docs transitions") && page.contains("vamp add transitions --dry-run --json")
+            assert page.contains("vamp add transitions</code>") && page.contains("needs an HTML app")
+            assert page.contains("No setup prompt") && !page.contains("vamp add transitions --setup")
+            assert page.contains("app/pages/vamp_transitions.blood") && page.contains("vamp_transitions.head")
+            assert page.contains(r#"${page_transitions()}"#) && page.contains("data-project-art")
+            assert page.contains("data-art-from") && page.contains("reduced motion")
+        }
+        assert found
     }
 }
 

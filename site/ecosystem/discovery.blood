@@ -27,6 +27,7 @@ priv fn keywords(name: str) -> str {
         "otel" => "monitoring observability tracing",
         "llm" => "ai chatbot",
         "image" => "photos pictures resize",
+        "transitions" => "view transitions animation motion navigation shared artwork",
         _ => "",
     }
 }

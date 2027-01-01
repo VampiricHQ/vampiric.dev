@@ -1,4 +1,4 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.19 with Blood 0.0.24 and the <a href="#extension-setup">extension catalog in 0.0.23</a>.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.19 with Blood 0.0.24 and the <a href="#extension-setup">extension catalog in 0.0.24</a>.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
@@ -34,8 +34,13 @@ vamp about
 vamp doctor</code></pre></div>
 <p>Use a fresh directory name. The CLI stages the project, locks dependencies and runs boot tests before handing you the <a href="/docs/structure/">generated tree</a>. Use <code>--yes</code> by itself for a static Hemocortex blog with automatic per-page enhancement and daisyUI. Both <code>--static</code> and <code>--full-stack</code> use automatic enhancement unless you choose <code>--no-wasm</code>, <code>--preact</code>, <code>--islands</code> or <code>--wasm</code>. A developer testing a matching framework checkout can add <code>--local /absolute/path/to/framework/web</code> to an explicit starter.</p>
 <h2 id="extension-setup">Install an extension</h2>
-<p><a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.23">Vamp CLI 0.0.23</a> includes <a href="/ecosystem/">49 extension starters</a>. This release introduces <a href="/ecosystem/docs/">Vampiric Docs</a>. Run <code>vamp update --cli-only</code> to update the CLI. In an older app, preview <code>vamp web update --dry-run</code> before applying <code>vamp web update</code>.</p>
-<p>For a documentation site, start in an HTML app. Preview the files before installing.</p>
+<p><a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.24">Vamp CLI 0.0.24</a> includes <a href="/ecosystem/">50 extension starters</a>. This release adds <a href="/ecosystem/transitions/">page transitions</a>. Run <code>vamp update --cli-only</code> to update the CLI. In an older app, preview <code>vamp web update --dry-run</code> before applying <code>vamp web update</code>.</p>
+<p>Animate links between pages in a generated HTML app. Preview the files first.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Add page transitions @copy</div><pre class="brief"><code data-lang="shell">vamp docs transitions
+vamp add transitions --dry-run --json
+vamp add transitions</code></pre></div>
+<p>The command pins <code>vamp_transitions</code> and creates <code>app/pages/vamp_transitions.blood</code>. Add <code>${page_transitions()}</code> once after the charset declaration in your shared <code>&lt;head&gt;</code>. Keep your regular links. See <a href="/ecosystem/transitions/#layout">the field guide example</a> to carry an image from an index to a detail page and test reduced motion.</p>
+<p>For a documentation site, install <a href="/ecosystem/docs/">Vampiric Docs</a> in an HTML app.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Add documentation pages @copy</div><pre class="brief"><code data-lang="shell">vamp docs docs
 vamp add docs --dry-run --json
 vamp add docs

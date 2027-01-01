@@ -553,6 +553,24 @@
     }
   },
   {
+    "name": "transitions",
+    "title": "Page transitions",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Animate navigation between static pages with browser view transitions, shared artwork and reduced-motion support.",
+    "use_case": "Carry an illustration from a field guide index into its entry while keeping ordinary links and browser history.",
+    "steps": [
+      "Add page_transitions() once after the character encoding in the shared head on every participating page.",
+      "Set route depths for sections that differ from their URL hierarchy. Optionally supply a local mark.",
+      "Give matching elements the same data-project-art detail path and data-art-name. Use data-art-from to specify a list page at the same depth."
+    ],
+    "check": "Run vamp build --release and vamp preview. Follow the index link and use Back in a browser with cross-document view transitions. Enable reduced motion and confirm the pages still open without animation.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
     "name": "content",
     "title": "Markdown collections",
     "category": "Publishing",

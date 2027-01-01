@@ -136,7 +136,8 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert landing.contains("href=\"/cli/\" aria-current=\"page\"")
         assert landing.contains("id=\"install\"") && landing.contains("href=\"/docs/cli/\"")
         let install = "<code data-lang=\"shell\">curl -fsSL https://vampiric.dev/cli/install.sh | bash</code>"
-        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.23")
+        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.24")
+        assert landing.contains("/ecosystem/transitions/")
         assert landing.contains("${starter_count(items)} extension starters") && landing.contains("vamp update --cli-only")
         let installer = std.sys.Fs.read_text(dir.join("cli/install.sh")?)?
         assert installer.contains("/latest/download/SHA256SUMS") && installer.contains("sha256sum -c -")
@@ -228,6 +229,11 @@ test "all public pages use the Web route plan and the same catalog and report li
         let docs = std.sys.Fs.read_text(dir.join("ecosystem/docs/index.html")?)?
         assert docs.contains("vamp add docs --dry-run --json") && docs.contains("No setup prompt")
         assert docs.contains("vamp_docs@v0.0.1") && docs.contains("app/pages/vamp_docs.blood")
+        let transitions = std.sys.Fs.read_text(dir.join("ecosystem/transitions/index.html")?)?
+        assert directory_page.count("href=\"/ecosystem/transitions/\"") == 1
+        assert transitions.contains("Vamp CLI 0.0.24") && transitions.contains("vamp add transitions --dry-run --json")
+        assert transitions.contains("vamp_transitions@v0.0.1") && transitions.contains("app/pages/vamp_transitions.blood")
+        assert transitions.contains("id=\"layout\"") && transitions.contains("data-art-from=&quot;/ /atlas&quot;")
         for item in items {
             let trial = item.trial ?? continue
             let url = "/ecosystem/${item.name}/"
@@ -247,6 +253,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert directory_page.contains("/docs/contributing/#extension-setup")
         let cli = std.sys.Fs.read_text(dir.join("docs/cli/index.html")?)?
         for part in ["id=\"extension-setup\"", "vamp help add", "vamp add image --setup", "--no-setup",
+                     "vamp docs transitions", "vamp add transitions --dry-run --json", "app/pages/vamp_transitions.blood", "/ecosystem/transitions/",
                      "vamp docs docs", "vamp add docs --dry-run --json", "app/pages/vamp_docs.blood", "/ecosystem/docs/",
                      "vamp settings auto-run-setup true", "vamp settings auto-run-setup false", "data.setup.status"] {
             assert cli.contains(part)

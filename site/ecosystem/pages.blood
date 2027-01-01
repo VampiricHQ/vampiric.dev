@@ -1,7 +1,7 @@
 namespace ecosystem
 
 priv const SOURCE: str = "https://github.com/VampiricHQ/vampiric.dev"
-priv const EXTENSION_CLI: str = r#"<a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.23">Vamp CLI 0.0.23</a>"#
+priv const EXTENSION_CLI: str = r#"<a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.24">Vamp CLI 0.0.24</a>"#
 priv const SKILL: str = "https://github.com/VampiricHQ/vampiric.dev/blob/main/skills/vampiric-extension/SKILL.md"
 priv const ARROW: str = r#"<svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>"#
 
@@ -108,6 +108,29 @@ priv fn directory(items: Vec<Extension>) -> str {
     html
 }
 
+priv fn transitions_example() -> str {
+    let html = "<h3 id=\"layout\">Connect the shared layout</h3>"
+    html.push("<p>The starter creates <code>app/pages/vamp_transitions.blood</code>. If you installed with Blood, add the helper below to your page namespace. If you used the starter, edit the existing helper to change the route depths.</p>")
+    html.push(example("Page helper", r#"pub fn page_transitions() -> html.Html {
+    vamp_transitions.head(.{
+        ranks: [
+            .{ path: "/atlas", depth: 1 },
+            .{ path: "/heron", depth: 2 },
+        ],
+    }) ?? html.Html.empty()
+}"#, "blood"))
+    html.push("<p>In a <a href=\"/docs/static/#fixed\">generated static app</a>, open <code>app/pages/pages.blood</code>. Insert this expression once inside <code>&lt;head&gt;</code>, just after the character encoding, in the layout used by both pages.</p>")
+    html.push(example("Inside the Blood HTML template", r#"${page_transitions()}"#, "blood"))
+    html.push("<p>The browser can now animate links between pages on the same origin. A lower destination depth reverses the wipe. Routes without a rank use the number of path segments. If the configuration is invalid, the helper returns empty HTML and navigation still works.</p>")
+    html.push("<h3 id=\"artwork\">Carry a photograph between pages</h3>")
+    html.push("<p>On the index, wrap the image in a link to <code>/heron/</code>. Use the same image attributes on the detail page. Both images name the detail path and identify the same photograph.</p>")
+    html.push(example("Image on both pages", r#"<img src="/assets/heron.jpg" alt="Grey heron"
+     data-project-art="/heron" data-art-name="heron-photo"
+     data-art-from="/ /atlas">"#, "html"))
+    html.push("<p>The optional <code>data-art-from</code> limits the shared photograph to links between the detail page and the listed indexes. Omit it to allow any index with a lower rank. Fragment links and ordinary navigation still work when animations are unavailable.</p>")
+    html
+}
+
 priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str {
     let repo = "https://github.com/${item.owner}/vamp_${item.name}/tree/${item.version}"
     let html = "<div class=\"wrap docs eco-guide\"><aside><a class=\"text-link\" href=\"/ecosystem/\">← All extensions</a>"
@@ -134,7 +157,7 @@ priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str
     html.push("</p>")
     if item.cli {
         html.push("<p>Use $EXTENSION_CLI to install the editable starter.")
-        if item.name == "docs" || item.name == "theme" || item.name == "job_dashboard" {
+        if item.name == "docs" || item.name == "transitions" || item.name == "theme" || item.name == "job_dashboard" {
             html.push(" This starter needs an HTML app.")
         }
         html.push(" In an existing app, run <code>vamp web update --dry-run</code> to review changes to the bundled framework first.</p>")
@@ -162,6 +185,7 @@ priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str
     html.push("<p class=\"lede\">${escape(item.use_case)}</p><ol>")
     for step in item.steps { html.push("<li>${escape(step)}</li>") }
     html.push("</ol>")
+    if item.name == "transitions" && item.owner == "VampiricHQ" { html.push(transitions_example()) }
     if !documentation.is_empty() { html.push("</details>") }
     if !documentation.is_empty() {
         html.push("<section class=\"package-guide\" id=\"guide\" aria-labelledby=\"guide-title\"><h2 id=\"guide-title\">Usage guide</h2>$documentation</section>")
