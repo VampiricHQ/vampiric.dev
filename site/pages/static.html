@@ -46,20 +46,20 @@ grep -F 'A walk to the light.' dist/walks/index.html</code></pre></div>
 <h2 id="preview">Preview the exported files</h2>
 <p>Run <code>vamp preview</code> from the project folder after <code>vamp build</code>. Vamp’s built-in Blood server uses <code>dist/</code> as the web root, so paths such as <code>/assets/</code> resolve just as they will on your static host.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Local preview @copy</div><pre class="brief"><code data-lang="shell">vamp preview</code></pre></div>
-<p>Run <code>vamp help preview</code> to check your installation. If Vamp doesn’t recognize the command, <a href="/cli/#install">upgrade to Vamp CLI v0.0.17</a>.</p>
+<p>Run <code>vamp help preview</code> to check your installation. If Vamp doesn’t recognize the command, <a href="/cli/#install">upgrade to Vamp CLI v0.0.18</a>.</p>
 <p>Open <code>http://127.0.0.1:8000/</code> and follow the Walks link. Check the heading, active link and stylesheet. If the port is busy, use <code>vamp preview --port 8080</code> and open the address Vamp prints.</p>
 <p>Leave the preview running. After edits, run <code>vamp build</code> in a second terminal and refresh the page. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the preview. You can check the blog below the same way, including article URLs that exist only in the export.</p>
 <h2 id="style">Change the look and browser code</h2>
 <p>Edit the CSS in <code>public/assets/vamp.css</code> and rebuild. Keep changes in the source recipe under <code>app/assets</code> if you recompile Tailwind. The starter already ships compiled Tailwind and daisyUI styles.</p>
 <p>The explicit <code>--static</code> command above generates plain HTML and CSS. Add <code>--wasm</code> for a Blood browser module and loader. After the <code>vamp:ready</code> event, try <code>window.VampBrowser.titleStatus("First frost")</code> in the console. Choose <code>--preact</code> for a local reading-size control you can edit in <code>public/frontend/application.js</code>. Neither option needs a CDN. Use <code>--style tailwind</code> to leave out daisyUI.</p>
 <h2 id="development">Try islands and mixed releases</h2>
-<p class="note">These features use the matching <strong>0.0.18 development checkouts</strong> of Vamp CLI and Web. The downloadable 0.0.17 CLI still uses the commands above.</p>
-<p><a href="/docs/delivery/">Try the two worked examples</a> to compare a file and a live response at the same address, then check which pages load browser code.</p>
+<p class="note"><a href="/cli/#install">Vamp CLI 0.0.18</a> includes Vampiric Web 0.0.18. Use <code>vamp version</code> to check the installed version.</p>
+<p><a href="/docs/delivery/">Follow the delivery guide</a> to compare a file and a live response at the same address, then check which pages load browser code.</p>
 <p>Keep an article or native disclosure in plain HTML. For an archive that needs client-side filtering, the <a href="https://github.com/VampiricHQ/web/blob/main/framework/web/ISLANDS.md">islands starter</a> adds independent Blood controls with <code>--static --islands</code> or <code>--full-stack --islands</code>. It requires the pinned Blood Web DOM host and a Wasm linker. Two copies of a filter share the module and keep separate input. The form still works when the module cannot load.</p>
 <p>For a publication with a private preview, follow the <a href="https://github.com/VampiricHQ/web/blob/main/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview">Field Notes walkthrough</a>. It moves article details between files and server responses while keeping the same public URLs and visibility query. Only the public directory belongs on a static host. Keep the server, database and release manifest private.</p>
 <p>See the <a href="https://github.com/VampiricHQ/web/blob/main/BENCHMARKS.md#blood-web-comparison">paired Blood Web measurements</a> for full export and SQLite read times. Selective rebuilds have a separate correctness check.</p>
 <h2 id="jamstack">Build a Jamstack blog with Studio</h2>
-<p class="note">If you followed <a href="/docs/#new">the guided setup</a>, skip creation and open Studio in <code>field_notes</code>. To try the blog without a WASM toolchain, <a href="/cli/#install">install Vamp CLI v0.0.17</a> and start a new project with these explicit options.</p>
+<p class="note">If you followed <a href="/docs/#new">the guided setup</a>, skip creation and open Studio in <code>field_notes</code>. To try the blog without a WASM toolchain, <a href="/cli/#install">install Vamp CLI v0.0.18</a> and start a new project with these explicit options.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Create the blog @copy</div><pre class="brief"><code data-lang="shell">vamp new field_notes --static --hemocortex --no-wasm
 cd field_notes
 vamp build --release
@@ -79,7 +79,7 @@ vamp db studio</code></pre></div>
 <div class="editor"><div class="filebar">@icon(terminal) MCP command @copy</div><pre class="brief"><code data-lang="shell">vamp db studio --mcp --database hc://127.0.0.1:4949</code></pre></div>
 <p>The client can inspect <code>posts</code>, upload images and save edits. Review write calls because they commit immediately. Keep the listener on loopback. See the <a href="https://github.com/VampiricHQ/hemocortex/blob/main/studio/MCP.md">MCP setup and tool reference</a>.</p>
 <h2 id="exporters">How a static build works</h2>
-<p><code>vamp build</code> compiles the entry point in <code>config/static.blood</code> and runs it from the project root. With <code>--release</code>, Vamp CLI v0.0.17 checks whether it can use the built-in Studio renderer or a matching local exporter. Every build reads the project’s current content and writes all pages.</p>
+<p><code>vamp build</code> compiles the entry point in <code>config/static.blood</code> and runs it from the project root. With <code>--release</code>, Vamp CLI v0.0.18 checks whether it can use the built-in Studio renderer or a matching local exporter. Every build reads the project’s current content and writes all pages.</p>
 <dl>
   <dt>Coast returns a page list</dt>
   <dd>The exporter receives a fingerprinted stylesheet URL, renders each page and prints a JSON array of <code>path</code> and <code>markup</code> pairs. Keep logs off standard output. The CLI validates the paths and writes the files. This format has a 4 MiB limit for the whole array.</dd>
@@ -88,7 +88,7 @@ vamp db studio</code></pre></div>
 </dl>
 <p>The CLI passes the selected database to <code>config/static.blood</code> as <code>VAMP_DATABASE</code>. Edit <code>app/data/publication.blood</code> to change the public query and <code>app/pages/publication.blood</code> to change the pages. The <a href="https://github.com/VampiricHQ/cli/blob/main/STATIC.md#bring-an-existing-blood-renderer">directory exporter</a> uses <code data-lang="blood">vamp_web.static_pages</code> to map named routes to files. A live comments form would still need a separate <a href="/docs/conventions/#api">API</a>.</p>
 <p>Run <code>vamp test test/publication_tests.blood</code> in Field Notes to check escaping and draft visibility. For both starters, the CLI checks the staged output before replacing <code>dist/</code>. Keep <code>tmp/static.sha256</code> with your local build. If the CLI reports changed or untracked output, save that directory elsewhere, move any intentional edits into source and rebuild.</p>
-<p>In a Studio starter generated with v0.0.17, you can also read a <a href="https://github.com/VampiricHQ/cli/blob/v0.0.17/STATIC.md#build-from-a-local-json-feed">local JSON feed</a>. Save the following array as <code>stories.json</code> at the project root and run <code>vamp build --release --feed stories.json</code>. Omit <code>--database</code> when using a feed.</p>
+<p>In a Studio starter generated with v0.0.18, you can also read a <a href="https://github.com/VampiricHQ/cli/blob/v0.0.18/STATIC.md#build-from-a-local-json-feed">local JSON feed</a>. Save the following array as <code>stories.json</code> at the project root and run <code>vamp build --release --feed stories.json</code>. Omit <code>--database</code> when using a feed.</p>
 <div class="editor"><div class="filebar">@icon(book) stories.json @copy</div><pre class="brief"><code data-lang="json">[
   {"slug":"river-walk","title":"River walk","body":"We took the ferry home.","published":true},
   {"slug":"trail-notes","title":"Trail notes","body":"Check the route.","published":false}

@@ -1,4 +1,4 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.17 with Blood 0.0.24.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.18 with Blood 0.0.24.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
@@ -119,7 +119,7 @@ vamp test
 vamp ci --parallel 2</code></pre></div>
 <p>The first command checks types, ownership and bindings, then runs lint. The second runs the suite. In automation, <code>vamp ci</code> covers those checks plus the toolchain, frozen dependencies and a build. It stops at the first failed stage. Add <code>--system</code> for a browser run with Chromium and a matching ChromeDriver, or run <code>vamp test system</code> separately.</p>
 <h2 id="assets">Build browser assets</h2>
-<p>For the optional <code>--islands</code> starter, use the <a href="/docs/delivery/#islands">0.0.18 development guide</a>. The following commands cover the released browser module.</p>
+<p>For the optional <code>--islands</code> starter, use the <a href="/docs/delivery/#islands">island setup guide</a>. The following commands cover the <code>--wasm</code> browser module.</p>
 <p>For a server, <code>vamp assets build</code> fingerprints the files in <code>app/assets/manifest.json</code> and publishes a mapping in <code>public/assets/manifest.json</code>. It uses the <a href="/docs/structure/#assets">compiled stylesheet</a> directly. Wait until old pages no longer need previous filenames before running <code>vamp assets clean</code>.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Server with Blood WASM @copy</div><pre class="brief"><code data-lang="shell">vamp doctor --browser
 blood test clients/browser

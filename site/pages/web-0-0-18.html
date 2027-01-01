@@ -1,42 +1,64 @@
 <article class="wrap reading">
   <div class="eyebrow">@glyph(night-journal) <a href="/blog/">Vampiric Web blog</a></div>
-  <h1>What happens when you <em>unpublish</em> a story?</h1>
-  <p><time datetime="2026-12-31">31 December 2026</time> · Web 0.0.18 in development</p>
+  <h1>Vampiric Web and Blood Web, <em>one story</em> at a time</h1>
+  <p><time datetime="2026-12-31">31 December 2026</time> · <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.18">Vamp CLI 0.0.18</a> · <a href="@repo/tree/v0.0.18">Vampiric Web 0.0.18</a></p>
   <p class="lede">An editor takes down a story. The archive still lists it. A bookmark returns a 404. On a phone, a request that left before the editor clicked is about to bring the whole thing back.</p>
-  <p>We used that awkward moment to test a question about Vampiric Web. How much of a publication can stay static when one page needs to change right away?</p>
+  <p>How much of a publication can stay static when one page needs to change right away? We followed a story through Vampiric Web 0.0.18, then <a href="#benchmarks">compared it with Blood Web</a> on a full export and a live article read.</p>
 
   <h2>Give the bookmark a long life</h2>
   <p>Start with Field Notes, a small publication backed by SQLite. A reader bookmarks <code>/posts/1/</code>. In the first build, the host serves <code>public/posts/1/index.html</code>. The author can close the database and go home. That’s a lovely property for a field guide.</p>
   <p>It also explains why unpublishing feels odd. Changing a row in SQLite has no effect on a file that’s already on a web server. To take the page down, we have to rebuild and replace the public files, then deal with any cached copies.</p>
-  <p>In the 0.0.18 development build, Field Notes can hand the detail route to a native server. Here’s the decision in <a href="@repo/blob/main/framework/probes/publication/config/mixed.blood">its route registration</a>.</p>
+  <p>In 0.0.18, Field Notes can hand the detail route to a native server. Here’s the decision in <a href="@repo/blob/v0.0.18/framework/probes/publication/config/mixed.blood">its route registration</a>.</p>
   <div class="editor"><div class="filebar">@icon(book) config/mixed.blood @copy</div><pre class="brief"><code data-lang="blood">let site = publication_routes()
 site.article.export = !live</code></pre></div>
   <p>The bookmark stays put. With live delivery, the build leaves out the detail file and the server asks the same public query for the story on each request. Once the editor withdraws it, the next uncached request gets a 404.</p>
   <p>There’s still a title in the static archive. If even that title has to disappear immediately, the archive needs a live read too. When a rebuild is fast enough, we can leave the archive alone and publish a fresh copy. That choice belongs to the person who knows what a withdrawal means for this publication.</p>
   <p>The editor’s preview has a simpler rule. Every request must prove that this reader has access to this story. A missing or expired grant gets a 404. A successful preview stays out of the public directory too.</p>
-  <p>We want the next person to find that kind of rule quickly. In the separate <a href="/docs/delivery/#hemocortex">Hemocortex blog starter</a>, Vamp CLI writes an <code>AGENTS.md</code> that points to the public query, the page and a test for draft images. A teammate and a coding agent can run the same check before changing a line. That’s the <a href="/doctrine/#agents">Vampiric Doctrine</a> at work.</p>
+  <p>We want the next person to find that kind of rule quickly. In the separate <a href="/docs/delivery/#hemocortex">Hemocortex blog starter</a>, Vamp CLI writes an <code>AGENTS.md</code> that points to the public query in <code>app/data/publication.blood</code> and the page in <code>app/pages/publication.blood</code>. A teammate and a coding agent can both run <code>vamp test test/publication_tests.blood</code> to check that a draft photo stays out of the build. That’s the <a href="/doctrine/#agents">Vampiric Doctrine</a> at work.</p>
 
   <h2>What the reader downloads</h2>
   <p>A long article needs a headline, some paragraphs and a link back. The plain static starter sends zero JavaScript by default. You can get the same starting point on the server with <code>--full-stack --no-wasm</code>. The interactive setup wizard makes different choices, so use explicit flags if page weight matters.</p>
   <p>An archive is more interesting. In a second example called Soundings, readers can compare two searches side by side. Each filter has a text field and a result. We wanted to reuse the Blood code without having the second search erase the first.</p>
   <p>The new <code>--islands</code> starter renders the forms as HTML. Each filter gets its own state and both use the same WebAssembly module. A third control shows a summary. In Chromium we saw one JavaScript host and two Wasm modules on the archive. The ordinary home page requested none of them. We use <a href="https://github.com/anomalyco/blood-web">Blood Web’s</a> unmodified DOM host for that work.</p>
-  <p>Try a deliberately slow connection. Type <kbd>A</kbd> and <kbd>b</kbd> before the module arrives. When it takes over, the original text box should still have focus, the text should still read <code>Ab</code> and the cursor should be after the <code>b</code>. The <a href="@repo/blob/main/framework/test/browser/island_mount_tests.blood">browser test</a> checks all three. If the module never arrives, you can still submit the form.</p>
+  <p>Try a deliberately slow connection. Type <kbd>A</kbd> and <kbd>b</kbd> before the module arrives. When it takes over, the original text box should still have focus, the text should still read <code>Ab</code> and the cursor should be after the <code>b</code>. The <a href="@repo/blob/v0.0.18/framework/test/browser/island_mount_tests.blood">browser test</a> checks all three. If the module never arrives, you can still submit the form.</p>
 
   <section id="benchmarks">
-    <h2>How long does a withdrawal take?</h2>
-    <p>We gave Vampiric and <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web</a> the same feed, two images and a 252-page site. Then we withdrew the newest story. Both exporters had to remove its file, update the two listings and keep a draft private. The median time for that export was <strong>7.61 ms for Vampiric and 8.61 ms for Blood Web</strong>. Uploads and cache expiry would add time before a visitor sees the change.</p>
-    <p>We found that assembling the same navigation hundreds of times was expensive. The 0.0.18 blog starter now builds the shared parts of the layout once per export. It writes new article files directly into a temporary directory. Every write and close must succeed before the CLI replaces the public site. We checked all 255 files against the previous output and tried a build with a missing image. The previous site stayed intact.</p>
-    <p>Both precompiled exporters rendered every page again on each pass. On the first export, the medians were 5.24 ms for Vampiric and 6.52 ms for Blood Web. With no changes they were 7.61 and 8.79 ms. After one body edit they were 7.64 and 8.67 ms. An unchanged export still has to replace the previous directory.</p>
+    <h2>Vampiric Web and Blood Web on the same publication</h2>
+    <p>Our first question was practical. If the editor presses “Unpublish”, how long does it take to replace the files? For this test, we gave the Hemocortex starter and a Blood Web exporter the same feed of 250 public stories, a private draft and two images. In each trial we built 252 pages, repeated the build unchanged, edited one story and withdrew the newest. That last step had to remove the old page and update both listings.</p>
+    <table class="study-budgets">
+      <caption>Whole export · Median time over 48 pairs</caption>
+      <thead><tr><th scope="col">Operation</th><th scope="col">Vampiric</th><th scope="col">Blood Web</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">First export</th><td>5.24 ms</td><td>6.52 ms</td></tr>
+        <tr><th scope="row">Unchanged</th><td>7.61 ms</td><td>8.79 ms</td></tr>
+        <tr><th scope="row">One edit</th><td>7.64 ms</td><td>8.67 ms</td></tr>
+        <tr><th scope="row">Withdrawal</th><td>7.61 ms</td><td>8.61 ms</td></tr>
+      </tbody>
+    </table>
+    <p>Vampiric had a lower median time on all four operations. It finished the withdrawal first in 38 of 48 pairs. Why was the second build slower than the first? Both precompiled programs rendered every page each time. After the first run they also had to replace the old directory. The clock stopped before upload and cache expiry, so the visitor could still see the old page for longer.</p>
+    <p>Blood Web was faster in our <a href="@repo/blob/v0.0.18/bench/blood_web/confirmation.csv">earlier run</a>. We found that Vampiric kept assembling the same navigation hundreds of times. The 0.0.18 starter now builds the shared layout once per export. It writes new article files directly into a temporary directory, checking each write and close before the CLI replaces the site. All 255 files matched the previous output byte for byte. A missing image stopped a test build and left the previous site intact.</p>
     <h3>What if the page is live?</h3>
-    <p>We sent one request at a time over fresh local connections to two SQLite readers. Each request ran the public query. With both readers reusing prepared statements, Vampiric served <strong>9,719 requests per second</strong> and Blood Web served <strong>10,054</strong>. All 57,600 measured responses across both comparisons passed. Both running servers stopped returning the article after a separate connection withdrew it.</p>
-    <p>Why mention prepared statements? With the Blood Web adapter’s default SQL policy, the result went the other way, 9,773 versus 8,020 requests per second. That one setting mattered more than the gap between the two readers.</p>
-    <p>Each comparison used 48 alternating pairs on a shared Linux machine. Vampiric used Blood 0.0.24 and Blood Web used 0.0.28. The HTML wrappers and image checks differ. The <a href="@repo/blob/main/BENCHMARKS.md#blood-web-comparison">measurements, raw runs and reproduction steps</a> cover these examples. They don’t predict capacity under concurrent traffic.</p>
+    <p>For this comparison, we went back to Field Notes and paired it with a Blood Web server. Both applications read SQLite on every request. Both stopped returning the story after a separate connection withdrew it. Reusing a prepared statement saves the database the work of preparing the same query again. The result still reflects the current data.</p>
+    <table class="study-budgets">
+      <caption>SQLite article · Median requests per second over 48 pairs per comparison</caption>
+      <thead><tr><th scope="col">Statement policy</th><th scope="col">Vampiric</th><th scope="col">Blood Web</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Both prepared</th><td>9,719</td><td>10,054</td></tr>
+        <tr><th scope="row">Blood Web adapter on automatic</th><td>9,773</td><td>8,020</td></tr>
+      </tbody>
+    </table>
+    <p>With both readers reusing statements, Blood Web led in 28 of 48 pairs and served about 3% more requests per second at the median. Leaving the Blood Web adapter on its default SQL policy changed the outcome. The optional article ID made the query count as dynamic, so the database prepared it again for each read. That one setting mattered more than the gap between frameworks.</p>
+    <p>Every one of the 57,600 timed responses passed. We sent one request at a time over fresh local connections on a shared Linux machine. This tells us little about concurrent traffic. We measured the 0.0.18 development builds of <a href="@repo/commit/b7dc248fe42cfadc5c7f5873be63ee2a8cf82c19">Web</a> and <a href="https://github.com/VampiricHQ/cli/commit/1fc98fa5c354d2ce2b6c6ef67aa46f479725ffef">Vamp CLI</a> with Blood 0.0.24 and <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web at 6c5bf35</a> with 0.0.28. The HTML wrappers and image checks differ. See the <a href="@repo/blob/v0.0.18/BENCHMARKS.md#blood-web-comparison">reproduction steps and raw results</a>.</p>
   </section>
+
+  <h2>Which one would we use?</h2>
+  <p>For an editor where several searches can be in flight, we’d start with Blood Web. Its <a href="https://github.com/anomalyco/blood-web/blob/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa/pkg/web/query.blood">typed queries</a> can cancel a previous request and reject a late reply when the search changes. <a href="https://github.com/anomalyco/blood-web/blob/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa/pkg/sync/room.blood">Room</a> tracks pending operations while a client catches up. That’s a broader browser toolkit than Vampiric offers today.</p>
+  <p>For a small publication that needs a private editor next month, we’d choose Vampiric. A new maintainer can follow a URL to its data rule, page and test. They can preview a change with the CLI, work on ordinary Blood files and leave the public archive on a static host. The <a href="/docs/delivery/#hemocortex">Hemocortex starter</a> gives an editor a local database and Studio. The <a href="/docs/delivery/#mixed">Field Notes example</a> shows how to introduce a live route. Those are separate starting points.</p>
 
   <h2>Back to the phone</h2>
   <p>In our connected reader test, a story called “Snow” becomes “Fresh snow”. We hold back the reply, put the reader in the background and withdraw the story. Now the reply is perfectly good HTTP carrying a story the reader should no longer see.</p>
   <p>The reader retires the old request when it leaves the foreground. It can reject the reply even if the network finished before cancellation reached the worker. When the reader comes back, it asks for a fresh list. “Lake” and “Ridge” return. “Fresh snow” stays gone.</p>
   <p>We ran that exercise on Linux with two Blood UI readers, Chromium and one local server. The iOS and Android versions still need installed trials. In particular, we need to see what happens when the operating system takes the screen away and gives it back.</p>
-  <p>For now, try the <a href="/docs/delivery/">two development examples</a>. Pick a URL people bookmark and ask how long it’s acceptable for the old page to stay visible. That answer tells you where to start.</p>
+  <p>For now, try the <a href="/docs/delivery/">delivery examples</a>. Pick a URL people bookmark and ask how long it’s acceptable for the old page to stay visible. That answer tells you where to start.</p>
   <div class="actions"><a class="button primary" href="/docs/delivery/">Try Web 0.0.18</a><a class="button" href="/roadmap/#mobile">Follow mobile progress @icon(arrow)</a></div>
 </article>

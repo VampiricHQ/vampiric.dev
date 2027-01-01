@@ -76,7 +76,7 @@ test "all public pages use the Web route plan and the same catalog and report li
         let post = std.sys.Fs.read_text(dir.join("blog/web-0-0-18/index.html")?)?
         let delivery = std.sys.Fs.read_text(dir.join("docs/delivery/index.html")?)?
         assert home.contains("href=\"/blog/\"") && home.contains("href=\"/roadmap/#mobile\"")
-        for page in [home.clone(), blog, roadmap.clone()] {
+        for page in [home.clone(), blog.clone(), roadmap.clone()] {
             assert page.contains("href=\"/blog/web-0-0-18/\"")
         }
         assert roadmap.contains("id=\"mobile\"") && roadmap.contains("Coming soon · iOS and Android")
@@ -84,8 +84,13 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert roadmap.contains("href=\"/blog/web-0-0-18/#benchmarks\"") && post.contains("id=\"benchmarks\"")
         assert post.contains("href=\"/docs/delivery/\"") && post.contains("href=\"/roadmap/#mobile\"")
         assert delivery.contains("href=\"/docs/delivery/\" aria-current=\"page\"")
-        assert delivery.contains("0.0.18 in development") && delivery.contains("downloadable 0.0.17")
-        assert delivery.contains("id=\"islands\"") && delivery.contains("--static --islands --local")
+        assert roadmap.contains("Released · Web 0.0.18") && post.contains("releases/tag/v0.0.18")
+        assert blog.contains("Vampiric Web and Blood Web") && post.contains("57,600 timed responses")
+        assert post.contains("Both prepared") && post.contains("Blood Web adapter on automatic")
+        assert post.contains("/blob/v0.0.18/BENCHMARKS.md#blood-web-comparison")
+        assert delivery.contains("Install Vamp CLI 0.0.18") && delivery.contains("git clone --depth 1 --branch v0.0.18")
+        assert delivery.contains("id=\"islands\"") && delivery.contains("vamp new soundings --static --islands")
+        assert delivery.contains("VAMP_BLOOD_WEB=") && !delivery.contains("--static --islands --local")
         assert delivery.contains("field_notes.mixed.main") && delivery.contains("// vamp:mixed v1 live")
         assert delivery.contains("id=\"hemocortex\"") && delivery.contains("test/publication_tests.blood")
         assert post.contains("href=\"/docs/delivery/#hemocortex\"") && post.contains("href=\"/doctrine/#agents\"")
@@ -113,7 +118,9 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert landing.contains("href=\"/cli/\" aria-current=\"page\"")
         assert landing.contains("id=\"install\"") && landing.contains("href=\"/docs/cli/\"")
         let install = "<code data-lang=\"shell\">curl -fsSL https://vampiric.dev/cli/install.sh | bash</code>"
-        assert landing.contains(install)
+        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.18")
+        let installer = std.sys.Fs.read_text(dir.join("cli/install.sh")?)?
+        assert installer.contains("/latest/download/SHA256SUMS") && installer.contains("sha256sum -c -")
         assert std.sys.Fs.read(dir.join("cli/install.sh")?)? == std.sys.Fs.read("../install.sh")?
         assert landing.contains("vamp new notebook --full-stack --no-wasm")
         assert landing.contains("vamp new coast --static") && landing.contains("vamp preview")

@@ -88,7 +88,7 @@
     <div class="eyebrow">@glyph(blood-lock) Optional starter</div>
     <h2>Start with Vamp CLI</h2>
     <p>The CLI downloads the same revision as the Git walkthrough and configures a development database for you.</p>
-    <p>Open a fresh directory with Blood 0.0.24, Git, curl, tar and sha256sum on Linux x86-64. Run the <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.17">Vamp CLI v0.0.17</a> installer once, including when upgrading from 0.0.2. Keep <code>~/.local/bin</code> on your PATH.</p>
+    <p>Open a fresh directory with Blood 0.0.24, Git, curl, tar and sha256sum on Linux x86-64. Run the <a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.18">Vamp CLI v0.0.18</a> installer once, including when upgrading from 0.0.2. Keep <code>~/.local/bin</code> on your PATH.</p>
     <p>The CLI checks its examples before fetching missing packages. All three examples use the same lockfile. On a fresh machine, fetch once from the checked Nightwire archive. The seed directory can then be removed.</p>
     <p>Return to <a href="#nightwire">Nightwire</a>, <a href="#coven">Coven</a> or <a href="#fangmates">Fangmates</a> and open <strong>Create the Vamp CLI starter instead</strong>. Four migrations should apply. A second pass should have nothing left to do.</p>
   </div>
@@ -96,16 +96,16 @@
     <div class="editor">
       <div class="filebar">@icon(terminal) Verify and install @copy</div>
       <pre class="brief"><code data-lang="shell">mkdir cli seed
-curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.17/vamp-0.0.17-linux-x64.tar -o vamp-0.0.17-linux-x64.tar
-curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.17/SHA256SUMS -o SHA256SUMS
-sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.17-linux-x64.tar -C cli &amp;&amp; (cd cli &amp;&amp; ./bin/vamp install)
+curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.18/vamp-0.0.18-linux-x64.tar -o vamp-0.0.18-linux-x64.tar
+curl -fsSL https://github.com/VampiricHQ/cli/releases/download/v0.0.18/SHA256SUMS -o SHA256SUMS
+sha256sum -c SHA256SUMS &amp;&amp; tar -xf vamp-0.0.18-linux-x64.tar -C cli &amp;&amp; (cd cli &amp;&amp; ./bin/vamp install)
 export PATH="$HOME/.local/bin:$PATH"
 vamp version</code></pre>
     </div>
     <div class="editor">
       <div class="filebar">@icon(terminal) Populate an empty package cache @copy</div>
-      <pre class="brief"><code data-lang="shell">curl -fsSL https://codeload.github.com/VampiricHQ/nightwire/tar.gz/804017692674a09d72fb567062d82cbd71877de9 -o src.tar.gz
-printf '%s  src.tar.gz\n' 15375edfeb601449361db9f2afae65fd9cdfb2dbb7647983ac1eae4968b41831 | sha256sum -c - &amp;&amp; tar -xzf src.tar.gz -C seed --strip-components=1
+      <pre class="brief"><code data-lang="shell">curl -fsSL https://codeload.github.com/VampiricHQ/nightwire/tar.gz/34eda8133dfc4bbf5761700cc730034d10944ba8 -o src.tar.gz
+printf '%s  src.tar.gz\n' 8dd08d5b36c584e9b1072a13972691dabcfbcdc1d95d4a3b803a2d94b31b6093 | sha256sum -c - &amp;&amp; tar -xzf src.tar.gz -C seed --strip-components=1
 (cd seed &amp;&amp; blood pkg fetch)</code></pre>
     </div>
   </div>

@@ -1,9 +1,9 @@
 namespace ecosystem
 
-test "the static guide separates the development island workflow from released commands" {
+test "the static guide connects the released CLI with mixed and interactive starters" {
     provide { std.sys.SystemFs } {
         let page = fragment("static")?
-        assert page.contains("0.0.18 development checkouts") && page.contains("downloadable 0.0.17")
+        assert page.contains("Vamp CLI 0.0.18") && page.contains("Vampiric Web 0.0.18")
         assert page.contains("--static --islands") && page.contains("--full-stack --islands")
         assert page.contains("ISLANDS.md") && page.contains("APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview")
         assert page.contains("BENCHMARKS.md#blood-web-comparison")
@@ -16,9 +16,9 @@ test "the app guide uses the released CLI and the journal builds directly with B
         let app = fragment("conventions")?
         let journal = fragment("journal")?
         assert start.contains("https://github.com/VampiricHQ/cli/releases/latest")
-        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.17")
-        assert start.contains("Vampiric Web 0.0.17") && app.contains("Vamp CLI v0.0.17")
-        assert start.contains("vamp-0.0.17-linux-x64.tar") && start.contains("./bin/vamp install")
+        assert start.contains("https://github.com/VampiricHQ/cli/releases/tag/v0.0.18")
+        assert start.contains("Vampiric Web 0.0.18") && app.contains("Vamp CLI v0.0.18")
+        assert start.contains("vamp-0.0.18-linux-x64.tar") && start.contains("./bin/vamp install")
         assert start.contains(r#"$HOME/.local/bin"#) && start.contains("sha256sum -c SHA256SUMS")
         assert start.contains("git clone https://github.com/VampiricHQ/web.git")
         assert app.contains("vamp new notebook --full-stack\ncd notebook")
@@ -105,7 +105,7 @@ test "home and benchmarks link the database report and preserve the HTTP section
             assert plan.contains("href=\"https://github.com/VampiricHQ/$repo\"")
         }
         assert plan.contains("href=\"/benchmarks/#performance\"")
-        assert plan.contains("Vamp CLI v0.0.17") && plan.contains("vamp add hemocortex --dry-run")
+        assert plan.contains("Vamp CLI v0.0.18") && plan.contains("vamp add hemocortex --dry-run")
         assert plan.contains("<code>vamp add hemocortex</code>") && plan.contains("#released-cli")
         for page in [home, topics, plan] { assert page.contains("href=\"/benchmarks/databases/\"") }
     }
@@ -200,19 +200,23 @@ test "example walkthroughs pin the code behind both Hemocortex paths and retain 
     provide { std.sys.SystemFs } {
         let page = example_apps()?
         assert page.contains("href=\"/ecosystem/hemocortex/\"")
-        assert page.contains("vamp-0.0.17-linux-x64.tar") && page.contains("blood pkg fetch")
-        assert page.contains("releases/download/v0.0.17/vamp-0.0.17-linux-x64.tar")
-        assert page.contains("releases/download/v0.0.17/SHA256SUMS")
+        assert page.contains("vamp-0.0.18-linux-x64.tar") && page.contains("blood pkg fetch")
+        assert page.contains("releases/download/v0.0.18/vamp-0.0.18-linux-x64.tar")
+        assert page.contains("releases/download/v0.0.18/SHA256SUMS")
         assert page.contains("./bin/vamp install") && page.contains("sha256sum -c SHA256SUMS")
         assert page.contains("vamp db prepare") && page.contains("vamp server --port 0 --workers 2")
-        for name in ["nightwire", "coven", "fangmates"] {
+        assert page.contains("8dd08d5b36c584e9b1072a13972691dabcfbcdc1d95d4a3b803a2d94b31b6093")
+        for (name, pin) in [("nightwire", "34eda8133dfc4bbf5761700cc730034d10944ba8"),
+                            ("coven", "58bb7b901142eb23d6a8eb7c09313c322c5c3a4b"),
+                            ("fangmates", "c2643f1ef08c71298f23e933b13724988788e3ea")] {
             let section = page.split("id=\"$name\"")[1].split("</section>")[0]
             assert section.contains("--example $name --database hemocortex")
             assert section.contains("Watch live") && section.contains("test/tutorial_tests.blood")
             let after = section.split("https://github.com/VampiricHQ/$name/blob/")
             assert after.len() > 1
             let revision = after[1].split("/")[0]
-            assert revision.len() == 40 && std.enc.is_lower_hex(revision)
+            assert revision == pin
+            if name == "nightwire" { assert page.contains("nightwire/tar.gz/$revision") }
             for resource in ["database/changes/", "app/actions/", "app/data/", "test/tutorial_tests.blood", "POSTGRES.md", "MYSQL.md"] {
                 assert section.contains("/$name/blob/$revision/$resource")
             }
