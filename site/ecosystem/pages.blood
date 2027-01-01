@@ -1,7 +1,7 @@
 namespace ecosystem
 
 priv const SOURCE: str = "https://github.com/VampiricHQ/vampiric.dev"
-priv const EXTENSION_CLI: str = r#"<a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.22">Vamp CLI 0.0.22</a>"#
+priv const EXTENSION_CLI: str = r#"<a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.23">Vamp CLI 0.0.23</a>"#
 priv const SKILL: str = "https://github.com/VampiricHQ/vampiric.dev/blob/main/skills/vampiric-extension/SKILL.md"
 priv const ARROW: str = r#"<svg class="icon" width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>"#
 
@@ -134,7 +134,7 @@ priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str
     html.push("</p>")
     if item.cli {
         html.push("<p>Use $EXTENSION_CLI to install the editable starter.")
-        if item.name == "theme" || item.name == "job_dashboard" {
+        if item.name == "docs" || item.name == "theme" || item.name == "job_dashboard" {
             html.push(" This starter needs an HTML app.")
         }
         html.push(" In an existing app, run <code>vamp web update --dry-run</code> to review changes to the bundled framework first.</p>")

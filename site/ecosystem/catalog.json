@@ -423,17 +423,18 @@
     "title": "Vampiric Docs",
     "category": "Publishing",
     "owner": "VampiricHQ",
+    "cli": true,
     "version": "v0.0.1",
     "guide": {
-      "commit": "3192a702f5c436aa8366890cbca4b7579777fd7b",
-      "sha256": "f80477bba3b02f922d68d9bfbd8870f126ab537bf732c053d4c0c0c1ccde586c"
+      "commit": "d7650232143f339214b8d16370382e3e9d72b741",
+      "sha256": "f4af4ec40d3cdb67dab7bd8d79d4a56d9ede7fc97f16040be18d6cf35a3dbc7f"
     },
     "summary": "Build a documentation site with Markdown, grouped navigation, linked section headings, callouts and keyboard-friendly code tabs.",
     "use_case": "Publish a quickstart and a reference page that readers can navigate on a phone or with a keyboard.",
     "steps": [
-      "Install the tagged Blood package in a Web app. The package has no setup prompt or generated starter.",
-      "List pages in reading order and give each section a stable ID. Use cards to link to another page or heading.",
-      "Return vamp_docs.document from the page renderer. Leave search_path empty for a static export, or connect it to a GET handler in a server app."
+      "Run vamp add docs in an HTML app with Vamp CLI 0.0.23 or later. Edit app/pages/vamp_docs.blood to name your site and list pages in reading order.",
+      "Connect extension_docs_pages() to your page list and call extension_docs(path, stylesheet) from your renderer. The starter leaves route registration to your app.",
+      "Give sections stable IDs and link to them with cards. Leave search_path empty on a static host, or connect it to a GET handler in a server app."
     ],
     "check": "Build the Field Notes example and open the preview. Switch from JSON to CSV with the arrow keys, follow Blue markers to its heading and use the mobile menu to return to Quickstart.",
     "caps": [],

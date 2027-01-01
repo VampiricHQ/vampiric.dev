@@ -8,7 +8,7 @@ priv fn sample() -> Extension {
     }
 }
 
-test "the docs guide includes the static app example and its package-only install" {
+test "the docs guide pairs the HTML starter with a manual package install and static example" {
     provide { std.sys.SystemFs } {
         let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
         let found = false
@@ -16,9 +16,12 @@ test "the docs guide includes the static app example and its package-only instal
             if item.name != "docs" { continue }
             found = true
             let page = guide(item, items, read_guide(item)?)
-            assert item.caps.is_empty() && !item.allow_ffi
+            assert item.cli && item.setup.is_empty() && item.caps.is_empty() && !item.allow_ffi
+            assert page.contains("Vamp CLI 0.0.23") && page.contains("needs an HTML app")
+            assert page.contains("vamp docs docs") && page.contains("vamp add docs --dry-run --json")
+            assert page.contains("vamp add docs</code>") && page.contains("No setup prompt")
+            assert page.contains("app/pages/vamp_docs.blood") && !page.contains("vamp add docs --setup")
             assert page.contains("blood pkg add github:VampiricHQ/vamp_docs@v0.0.1")
-            assert !page.contains("vamp add docs")
             assert page.contains("Best practices for documentation")
             assert page.contains("examples/pages.blood.in") && page.contains("examples/docs_tests.blood.in")
             assert page.contains("/signs#blue") && page.contains("search_path")
@@ -65,7 +68,7 @@ test "the 25 Web trials have tagged starters at their original guide URLs" {
             assert list.count("href=\"/ecosystem/${item.name}/\"") == 1
             let page = guide(item, items, read_guide(item)?)
             assert page.contains(escape(trial.result)) && page.contains(escape(trial.limit))
-            assert page.contains("Vamp CLI 0.0.22") && page.contains("vamp web update --dry-run")
+            assert page.contains(EXTENSION_CLI) && page.contains("vamp web update --dry-run")
             assert page.contains("vamp docs ${item.name}") && page.contains("vamp add ${item.name}</code>")
             assert page.contains("needs an HTML app") == (item.name == "theme" || item.name == "job_dashboard")
             assert !page.contains("Source only") && !page.contains("no tagged release")

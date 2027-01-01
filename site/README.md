@@ -2,7 +2,7 @@
 
 [Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Vamp CLI](https://vampiric.dev/cli/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. The [manual installation guide](https://vampiric.dev/docs/#manual) uses Vamp CLI 0.0.19. To reproduce a deployment, use the archive and checksum pinned in the [deployment workflow](../.github/workflows/deploy.yml). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI 0.0.19](https://github.com/VampiricHQ/cli/releases/tag/v0.0.19) separately to match the site's bundled Web runtime. To reproduce a deployment, use the archive and checksum pinned in the [deployment workflow](../.github/workflows/deploy.yml). The [manual installation guide](https://vampiric.dev/docs/#manual) covers the current CLI for new apps.
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -48,7 +48,7 @@ The [Studio walkthrough](pages/hemocortex.html) and the `vamp new field_notes --
 
 Edit fragments in [pages](pages/) and route registrations in [site.blood](ecosystem/app/pages/site.blood). The [doctrine](pages/doctrine.html) describes our defaults. Documentation navigation is defined in [guides.blood](ecosystem/app/pages/guides.blood). The comparison reads [WHY-BLOOD.md](../WHY-BLOOD.md) and the effects example. The demo uses [demo/index.html](../demo/index.html).
 
-The [extension catalog](ecosystem/catalog.json) supplies the tagged releases, install instructions and optional Web trial results for [each guide](https://vampiric.dev/ecosystem/). To try the 25 new starters, use [Vamp CLI 0.0.22](https://github.com/VampiricHQ/cli/releases/tag/v0.0.22) with Blood 0.0.24. Follow the [contribution guide](ecosystem/README.md) to add or update a listing.
+The [extension catalog](ecosystem/catalog.json) supplies the tagged releases, install instructions and optional Web trial results for [each guide](https://vampiric.dev/ecosystem/). To try [Vampiric Docs](https://vampiric.dev/ecosystem/docs/) in a fresh HTML app, use [Vamp CLI 0.0.23](https://github.com/VampiricHQ/cli/releases/tag/v0.0.23) with Blood 0.0.24. Follow the [contribution guide](ecosystem/README.md) to add or update a listing.
 
 The dated benchmark sections in [the report](../benchmarks/http/report/sections.html) preserve the published charts and tables. The build verifies the two data files by digest before publishing. Refresh the report, sections, homepage figures and digests together after a new measurement. The [icon release](../brand/library/releases/) includes the offline picker and npm tarball. The Blood exporter checks paths and CRCs and extracts the public subset. The historical Python renderer and asset preparation tools are outside the website build.
 

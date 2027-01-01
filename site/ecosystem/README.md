@@ -4,15 +4,17 @@ Each entry in [catalog.json](catalog.json) generates a directory listing, instal
 
 ## Install a starter
 
-Use [Vamp CLI 0.0.22](https://github.com/VampiricHQ/cli/releases/tag/v0.0.22) with Blood 0.0.24 to try the 25 new starters. From a generated Web app, preview the exact version, grants and starter files before installing. For an existing app, review `vamp web update --dry-run` first. The Theme and Job Dashboard starters need HTML apps.
+Use [Vamp CLI 0.0.23](https://github.com/VampiricHQ/cli/releases/tag/v0.0.23) with Blood 0.0.24 to try the 49 starters. From a generated Web app, preview the exact version, grants and starter files before installing. For an existing app, review `vamp web update --dry-run` first. The Docs, Theme and Job Dashboard starters need HTML apps.
 
 ```sh
-vamp docs search
-vamp add search --dry-run --json
-vamp add search
+vamp docs docs
+vamp add docs --dry-run --json
+vamp add docs
 vamp check
 vamp test
 ```
+
+The [Docs starter](https://vampiric.dev/ecosystem/docs/#guide) adds `app/pages/vamp_docs.blood` without a setup prompt. Connect its page list and renderer to the app's routes before previewing the site.
 
 Use the manual Blood instructions on a package page to skip the starter. In a generated app, Content, Media, Redis, Retrieval, Sign-in and Webhooks require additional workspace grants. Add each target only once, even across multiple extensions. Remove the transitive grant if you make the target a direct dependency. Sign-in uses Botan 3 through Auth and OpenID Connect. The native permissions belong on those two dependencies.
 

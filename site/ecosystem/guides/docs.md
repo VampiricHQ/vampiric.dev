@@ -2,61 +2,45 @@ Build Field Notes, a two-page guide to a fictional walking trail. Readers can sw
 
 ## Start with a new Web app
 
-This example uses Blood 0.0.24 and Vamp CLI 0.0.21. Run these commands in an empty working directory. If you already installed the package in an existing app, adapt the functions below to your namespace and preserve your own page registrations.
+Use Blood 0.0.24 and [Vamp CLI 0.0.23](https://github.com/VampiricHQ/cli/releases/tag/v0.0.23). Start in an empty directory. If you already have a matching HTML app, run the last four commands from its root and keep your existing routes.
 
 ```sh
 vamp new guide --static --no-seo --no-wasm
 cd guide
-blood pkg add github:VampiricHQ/vamp_docs@v0.0.1
+vamp docs docs
+vamp add docs --dry-run --json
+vamp add docs
 blood pkg why vamp_docs
 ```
 
-There is no setup prompt. The [starter source](https://github.com/VampiricHQ/vamp_docs/blob/v0.0.1/examples/pages.blood.in) and [two app tests](https://github.com/VampiricHQ/vamp_docs/blob/v0.0.1/examples/docs_tests.blood.in) are ordinary Blood files. In the new app, replace the contents of `app/pages/pages.blood` with the following code.
+The dry run previews the files offline. Installation pins `vamp_docs` v0.0.1 and adds an editable starter in `app/pages/vamp_docs.blood`. There is no setup prompt. Running `vamp add vamp_docs` selects the same package and preserves edits to an installed starter.
+
+## Connect the pages
+
+The installer leaves your routes and existing pages alone. In the fresh `guide` app, replace the sample in `app/pages/pages.blood` with these functions. In an existing app, adapt the calls to your namespace and page list.
 
 ```blood
 namespace guide
 
 pub fn site_pages() -> Vec<vamp_docs.Page> {
-    [
-        .{ path: "/", group: "Guides", title: "Quickstart",
-            description: "Plan your first walk and save a trail log.", sections: [
-                .{ id: "pack", title: "Pack a bag", body: "Check the forecast before you leave.", blocks: [
-                    .Tip("Bring **water**. You can refill your bottle at the trailhead.")
-                ] },
-                .{ id: "log", title: "Save a trail log", body: "Choose a format for your first entry.", blocks: [
-                    .Tabs { title: "Log format", samples: [
-                        .{ label: "JSON", source: r#"{"trail": "Lake loop", "km": 4}"# },
-                        .{ label: "CSV", source: "trail,km\nLake loop,4" }
-                    ] },
-                    .Cards([.{ title: "Blue markers", path: "/signs#blue",
-                        description: "Learn how to spot the lake loop." }])
-                ] }
-            ] },
-        .{ path: "/signs", group: "Reference", title: "Trail signs",
-            description: "Read the markers on the lake loop.", sections: [
-                .{ id: "blue", title: "Blue markers", body: "Look for a **blue circle** on a white post.", blocks: [
-                    .Steps([
-                        .{ title: "Find the first post", body: "Start beside the boat launch." },
-                        .{ title: "Follow the circles", body: "At the bridge, turn toward the lake." }
-                    ]),
-                    .Details { title: "Where does the loop end?", body: "Back at the boat launch." }
-                ] }
-            ] }
-    ]
+    extension_docs_pages()
 }
 
 pub fn render_site_page(page: vamp_docs.Page, stylesheet: str) -> html.Html
     fails { vamp_docs.Error } {
-    let site = vamp_docs.Site { name: "Field Notes", pages: site_pages() }
-    vamp_docs.document(site, page.path, stylesheet)?
+    extension_docs(page.path, stylesheet)?
 }
 ```
 
-The generated router and exporter call `site_pages()` and `render_site_page()`. Passing the supplied stylesheet keeps the app's fingerprinted asset in the document. The extension adds its own light and dark styles. For a project with a strict style policy, use `vamp_docs.render(site, page.path)` inside your layout and serve `vamp_docs.CSS` as a local stylesheet.
+Edit the titles, Markdown and sections in `extension_docs_pages()` in the starter. The generated router and exporter both use that list. Passing the supplied stylesheet keeps the app's fingerprinted asset in the document. The extension adds light and dark styles. For a project with a strict style policy, use `vamp_docs.render(site, page.path)` inside your layout and serve `vamp_docs.CSS` as a local stylesheet.
+
+### Install manually on an older CLI
+
+For an HTML app on an earlier CLI, run `blood pkg add github:VampiricHQ/vamp_docs@v0.0.1`. This installs only the package. For a fresh app named `guide`, use the [complete Field Notes example](https://github.com/VampiricHQ/vamp_docs/blob/v0.0.1/examples/pages.blood.in) as `app/pages/pages.blood`. It includes both pages and their renderer, so you can skip the starter calls above.
 
 ## Check the reader journey
 
-Copy the two app tests into `test/docs_tests.blood`. Then run
+Copy the [two app tests](https://github.com/VampiricHQ/vamp_docs/blob/v0.0.1/examples/docs_tests.blood.in) into `test/docs_tests.blood`. Then run
 
 ```sh
 vamp check
@@ -66,7 +50,7 @@ vamp build --release
 vamp preview
 ```
 
-Open the printed address. Follow **Pack a bag** from the outline. Tab to the JSON sample and press the right arrow to show CSV. Open **Blue markers** and check that the browser lands at the matching heading on the second page. Use **Previous** to return. At phone width, open **Browse documentation** to reach either page or a section of the current one.
+Open the printed address. Follow **Pack a bag** from the outline. Tab to the JSON sample and press the right arrow to show CSV. Follow the **Blue markers** card to `/signs#blue` and check that the browser lands on the matching heading. Use **Previous** to return. At phone width, open **Browse documentation** to reach either page or a section of the current one.
 
 The export includes `dist/index.html` and `dist/signs/index.html`. Serve the directory at the site root so the card and stylesheet resolve. Changing the second path without updating its card should return `.MissingTarget`. The second app test exercises that failure without changing your files.
 
