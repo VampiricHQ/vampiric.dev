@@ -419,6 +419,27 @@
     "allow_ffi": false
   },
   {
+    "name": "docs",
+    "title": "Vampiric Docs",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "version": "v0.0.1",
+    "guide": {
+      "commit": "3192a702f5c436aa8366890cbca4b7579777fd7b",
+      "sha256": "f80477bba3b02f922d68d9bfbd8870f126ab537bf732c053d4c0c0c1ccde586c"
+    },
+    "summary": "Build a documentation site with Markdown, grouped navigation, linked section headings, callouts and keyboard-friendly code tabs.",
+    "use_case": "Publish a quickstart and a reference page that readers can navigate on a phone or with a keyboard.",
+    "steps": [
+      "Install the tagged Blood package in a Web app. The package has no setup prompt or generated starter.",
+      "List pages in reading order and give each section a stable ID. Use cards to link to another page or heading.",
+      "Return vamp_docs.document from the page renderer. Leave search_path empty for a static export, or connect it to a GET handler in a server app."
+    ],
+    "check": "Build the Field Notes example and open the preview. Switch from JSON to CSV with the arrow keys, follow Blue markers to its heading and use the mobile menu to return to Quickstart.",
+    "caps": [],
+    "allow_ffi": false
+  },
+  {
     "name": "markdown",
     "title": "Markdown",
     "category": "Publishing",

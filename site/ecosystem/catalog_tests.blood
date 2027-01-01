@@ -8,6 +8,25 @@ priv fn sample() -> Extension {
     }
 }
 
+test "the docs guide includes the static app example and its package-only install" {
+    provide { std.sys.SystemFs } {
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let found = false
+        for item in items {
+            if item.name != "docs" { continue }
+            found = true
+            let page = guide(item, items, read_guide(item)?)
+            assert item.caps.is_empty() && !item.allow_ffi
+            assert page.contains("blood pkg add github:VampiricHQ/vamp_docs@v0.0.1")
+            assert !page.contains("vamp add docs")
+            assert page.contains("Best practices for documentation")
+            assert page.contains("examples/pages.blood.in") && page.contains("examples/docs_tests.blood.in")
+            assert page.contains("/signs#blue") && page.contains("search_path")
+        }
+        assert found
+    }
+}
+
 test "one catalog entry produces a directory link and a matching package guide" {
     provide { std.sys.SystemFs } {
         let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
