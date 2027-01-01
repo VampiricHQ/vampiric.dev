@@ -827,3 +827,26 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
   .councillor > img { width:166px; height:auto }
   .ranking li { gap:8px; font-size:14px }
 }
+
+.eco [hidden] { display:none }
+.eco-search { min-width:0 }
+.eco-search label { display:block; font-weight:700; margin-bottom:8px }
+.eco-search div { display:flex; background:var(--deep); border:1px solid var(--line); border-radius:9px }
+.eco-search div:focus-within { outline:2px solid var(--vw-cyan) }
+.eco-search input { flex:1; min-width:0; background:none; border:none; color:inherit; font:inherit; padding:14px; outline:none }
+.eco-search input::placeholder { color:var(--muted) }
+.eco-search button { display:grid; place-items:center; width:50px; background:var(--pink); color:var(--deep); border-radius:0 8px 8px 0 }
+.eco-search button:hover { background:var(--vw-paper) }
+.eco-guide .eco-search { margin-top:18px; font-size:15px }
+.eco-guide .eco-search input { padding:9px }
+.eco-guide .eco-search button { width:36px }
+.eco-results button { float:right; color:var(--accent); text-decoration:underline; padding:6px }
+.eco-featured { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:18px }
+.eco-featured a { display:flex; flex-direction:column; gap:14px; padding:24px; background:var(--surface); border:1px solid var(--line); border-radius:12px; text-decoration:none; color:var(--vw-paper) }
+.eco-featured a:nth-child(2) { --mark:var(--vw-mint) }
+.eco-featured a:nth-child(3) { --mark:var(--vw-cyan) }
+.eco-featured h3 { display:flex; justify-content:space-between; gap:10px; align-items:center }
+.eco-featured p { color:var(--muted) }
+.eco-featured code { margin-top:auto; font-size:15px }
+.eco-featured code,.eco-featured svg { color:var(--mark) }
+.eco-featured a:is(:hover,:focus-visible) { border-color:var(--mark) }

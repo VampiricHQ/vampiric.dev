@@ -1,0 +1,26 @@
+namespace ecosystem
+
+test "search covers every extension and featured picks have CLI installers" {
+    provide { std.sys.SystemFs } {
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let page = directory(items)
+        assert page.contains(EXTENSION_SEARCH) && page.contains(SEARCH_RESULTS)
+        let picks = featured(items)
+        for name in ["auth", "resend", "stripe"] {
+            assert picks.contains("vamp add $name")
+        }
+        for item in items {
+            let row = directory_row(item)
+            assert row.contains("data-search=") && row.contains(escape(item.use_case))
+            assert page.contains(row)
+            assert guide(item, items, "").contains(EXTENSION_SEARCH)
+        }
+    }
+}
+
+test "search metadata escapes catalog text" {
+    let item = sample()
+    item.use_case = "Find \"new\" events & <shows>."
+    assert directory_row(item).contains("Find &quot;new&quot; events &amp; &lt;shows&gt;.")
+    assert featured([item]).is_empty()
+}

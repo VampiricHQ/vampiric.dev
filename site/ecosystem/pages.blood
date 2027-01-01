@@ -50,7 +50,8 @@ priv fn contribute() -> str {
 }
 
 priv fn directory_row(item: Extension) -> str {
-    let row = "<a href=\"/ecosystem/${item.name}/\"><div><h3>${escape(item.title)}</h3><code>vamp_${item.name}</code></div>"
+    let search = "${item.category} ${item.owner} ${item.use_case} ${keywords(item.name)}"
+    let row = "<a href=\"/ecosystem/${item.name}/\" data-search=\"${escape(search)}\"><div><h3>${escape(item.title)}</h3><code>vamp_${item.name}</code></div>"
     row.push("<p>${escape(item.summary)}</p><span>${item.version}</span>$ARROW</a>")
     row
 }
@@ -77,14 +78,9 @@ priv fn web_trial(name: str, trial: WebTrial) -> str {
 priv fn directory(items: Vec<Extension>) -> str {
     let html = "<div class=\"wrap eco\"><div class=\"eco-head\"><div><div class=\"status\">Blood 0.0.24 · Pre-release</div>"
     html.push("<h1>Ecosystem</h1><p class=\"lede\">Choose from ${items.len()} tagged extensions. Install any package with Blood. $EXTENSION_CLI offers ${starter_count(items)} editable starters with a preview of the files and permissions.</p></div>")
-    let preview = "vamp docs extensions"
-    for item in items {
-        if item.name == "cart" && item.cli {
-            preview.push("\nvamp docs cart\nvamp add cart --dry-run --json")
-        }
-    }
-    html.push(terminal("Preview from your app", preview))
-    html.push("</div><nav class=\"eco-jump\" aria-label=\"Jump to section\">")
+    html.push("$EXTENSION_SEARCH</div>$SEARCH_RESULTS<div class=\"eco-browse\">")
+    html.push(featured(items))
+    html.push("<nav class=\"eco-jump\" aria-label=\"Jump to section\">")
     for category in categories() {
         if has_category(items, category) { html.push("<a href=\"#${std.text.ascii_lower_str(category)}\">$category</a>") }
     }
@@ -106,6 +102,7 @@ priv fn directory(items: Vec<Extension>) -> str {
     html.push("<section class=\"eco-group\" aria-labelledby=\"source\"><h2 id=\"source\">Test extensions in Web</h2>")
     html.push("<p>To repeat a local trial, open the <a href=\"$FRAMEWORK/tree/main/extensions\">Web checkout</a> and follow the package guide. The trials use the source tree and some require a development CLI. Each guide with a trial links to its test and explains its limits.</p>")
     html.push("<p><a href=\"/examples/#app-trials\">Explore 12 application trials</a> · <a href=\"/roadmap/#progress\">Read the progress report</a></p></section>")
+    html.push("</div>")
     html.push(contribute())
     html.push("</div>")
     html
@@ -114,6 +111,7 @@ priv fn directory(items: Vec<Extension>) -> str {
 priv fn guide(item: Extension, items: Vec<Extension>, documentation: str) -> str {
     let repo = "https://github.com/${item.owner}/vamp_${item.name}/tree/${item.version}"
     let html = "<div class=\"wrap docs eco-guide\"><aside><a class=\"text-link\" href=\"/ecosystem/\">← All extensions</a>"
+    html.push(EXTENSION_SEARCH)
     html.push(links(items, item))
     html.push("</aside><article><div class=\"eyebrow\">${item.category} · ${item.version}</div><h1>${escape(item.title)}</h1>")
     html.push("<p class=\"lede\">${escape(item.summary)}</p><a class=\"text-link\" href=\"$repo\">${item.owner}/vamp_${item.name} $ARROW</a>")

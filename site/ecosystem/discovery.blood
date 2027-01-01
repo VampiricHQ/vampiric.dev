@@ -1,0 +1,44 @@
+namespace ecosystem
+
+priv const EXTENSION_SEARCH: str = r#"<form class="eco-search" role="search" action="/ecosystem/" method="get">
+<label for="extension-query">Search extensions</label>
+<div><input id="extension-query" type="search" name="q" placeholder="Try login, email or payments">
+<button type="submit" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button></div></form>"#
+
+priv const SEARCH_RESULTS: str = r#"<section class="eco-results eco-group" hidden>
+<button type="button">Clear search</button><h2 role="status"></h2>
+<p>Try a shorter phrase, a package name or a category.</p><div class="eco-list"></div></section>"#
+
+priv fn keywords(name: str) -> str {
+    match name {
+        "auth" => "login log in sign in 2fa two factor password security",
+        "oidc" => "sso single sign on login oauth",
+        "stripe" => "accept payments credit cards subscriptions checkout",
+        "hemocortex" => "sql relational database embedded",
+        "sqlite" => "sql relational database embedded",
+        "mysql" => "sql relational database",
+        "mongodb" => "nosql document database",
+        "redis" => "cache caching key value store",
+        "permissions" => "roles authorization access control rbac",
+        "billing" => "recurring payments subscriptions invoices",
+        "resend" => "send emails transactional mail",
+        "s3" => "file uploads cloud storage",
+        "throttle" => "rate limiting abuse prevention",
+        "otel" => "monitoring observability tracing",
+        "llm" => "ai chatbot",
+        "image" => "photos pictures resize",
+        _ => "",
+    }
+}
+
+priv fn featured(items: Vec<Extension>) -> str {
+    let cards = ""
+    for name in ["auth", "resend", "stripe"] {
+        for item in items {
+            if item.name != name || item.owner != "VampiricHQ" || !item.cli { continue }
+            cards.push("<a href=\"/ecosystem/$name/\"><h3>${escape(item.title)} $ARROW</h3><p>${escape(item.summary)}</p><code>vamp add $name</code></a>")
+        }
+    }
+    if cards.is_empty() { return "" }
+    "<section class=\"eco-group\"><h2>Featured extensions</h2><div class=\"eco-featured\">$cards</div></section>"
+}

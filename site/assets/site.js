@@ -64,3 +64,69 @@ if (scene) {
   reduced.onchange = () => { if (reduced.matches) scene.pause() }
   if (!reduced.matches && !navigator.connection?.saveData) play()
 }
+
+const catalog = document.querySelector('.eco-browse')
+if (catalog) {
+  const form = document.querySelector('.eco-search')
+  const input = form.elements.q
+  const results = document.querySelector('.eco-results')
+  const list = results.querySelector('.eco-list')
+  const status = results.querySelector('[role=status]')
+  const normalize = text => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const entries = Array.from(catalog.querySelectorAll('.eco-list a'), row => {
+    const name = normalize(row.querySelector('code').textContent)
+    const title = normalize(row.querySelector('h3').textContent)
+    const description = normalize(row.querySelector('p').textContent + ' ' + row.dataset.search)
+    return { row, name, title, description }
+  })
+
+  function search() {
+    const query = normalize(input.value).replace(/^vamp (add )?/, '')
+    const terms = query.split(' ')
+    const matches = []
+    if (query) {
+      for (const { row, name, title, description } of entries) {
+        let score = name === 'vamp ' + query || title === query ? 100 : 0
+        for (const term of terms) {
+          if (name.slice(5).includes(term) || title.includes(term)) score += 3
+          else if (description.includes(term)) score++
+          else { score = 0; break }
+        }
+        if (score) matches.push({ row, score })
+      }
+    }
+    matches.sort((a, b) => b.score - a.score)
+    list.replaceChildren(...matches.map(match => match.row.cloneNode(true)))
+    catalog.hidden = !!query
+    results.hidden = !query
+    status.textContent = matches.length === 1 ? '1 extension' : matches.length + ' extensions'
+    results.querySelector('p').hidden = matches.length > 0
+  }
+
+  function updateSearch() {
+    search()
+    const url = new URL(location.href)
+    url.hash = ''
+    if (input.value.trim()) url.searchParams.set('q', input.value.trim())
+    else url.searchParams.delete('q')
+    history.replaceState(null, '', url)
+  }
+
+  form.addEventListener('submit', event => {
+    event.preventDefault()
+    updateSearch()
+    list.querySelector('a')?.focus()
+  })
+  input.addEventListener('input', updateSearch)
+  results.querySelector('button').onclick = () => {
+    input.value = ''
+    updateSearch()
+    input.focus()
+  }
+  function restoreSearch() {
+    input.value = new URLSearchParams(location.search).get('q') || ''
+    search()
+  }
+  window.addEventListener('popstate', restoreSearch)
+  restoreSearch()
+}
