@@ -1,12 +1,12 @@
 <p class="lede">Build a blog called Notebook, save a post in SQLite and see what readers can open. For a mobile or browser client, <a href="#api">add JSON to the same app</a>.</p>
 <p>In server mode, Blood compiles your routes, actions, data and pages into a native HTTP server. If everyone can read the same published files until the next build, <a href="/docs/modes/">consider static generation</a>.</p>
 <h2 id="create">Create Notebook</h2>
-<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. Vamp CLI v0.0.18 includes the Web runtime and generates the app files used in this guide. Choose a new app name if <code>notebook</code> already exists.</p>
+<p><a href="/cli/#install">Install Vamp CLI, Blood and Clang</a>. Vamp CLI v0.0.19 includes the Web runtime and generates the app files used in this guide. Choose a new app name if <code>notebook</code> already exists.</p>
 <div class="editor"><div class="filebar">@icon(scaffold) Create the app @copy</div><pre><code data-lang="shell">vamp version
 vamp new notebook --full-stack
 cd notebook</code></pre></div>
-<p>This explicit command uses SQLite and includes a Blood WebAssembly package in <code>clients/browser</code> and compiled Tailwind CSS with daisyUI. Run <code>vamp doctor --browser</code> before building the module. Use <code>--no-wasm</code> to skip it or <code>--api</code> for a JSON service.</p>
-<p>For <a href="/docs/#new">guided setup</a>, run <code>vamp new notebook</code> and choose Server. Accept the remaining defaults to use Hemocortex, Blood WASM and daisyUI. For a JavaScript frontend and Tailwind alone, try <code>vamp new garden --full-stack --hemocortex --preact --style tailwind</code>. You can add <a href="#api">JSON endpoints for mobile apps</a> alongside these pages.</p>
+<p>This command uses SQLite, automatic per-page enhancement and compiled Tailwind CSS with daisyUI. An ordinary scaffold needs no browser module. Choose <code>--wasm</code> at creation for the original <code>clients/browser</code> package or <code>--no-wasm</code> for HTML and CSS alone. See the <a href="/docs/modes/#frontend">frontend choices</a>.</p>
+<p>For <a href="/docs/#new">guided setup</a>, run <code>vamp new notebook</code> and choose Server. Accept the remaining defaults to use Hemocortex, automatic enhancement and daisyUI. For a JavaScript frontend and Tailwind alone, try <code>vamp new garden --full-stack --hemocortex --preact --style tailwind</code>. You can add <a href="#api">JSON endpoints for mobile apps</a> alongside these pages.</p>
 <h2 id="scaffold">Add posts</h2>
 <p>A scaffold is a set of starter files for one kind of record. Give each post two text fields (<code data-lang="blood">str</code>) and a yes-or-no field (<code data-lang="blood">bool</code>). Then create the database and run the generated tests.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Add a post editor @copy</div><pre class="brief"><code data-lang="shell">vamp generate scaffold Post title:str body:str published:bool

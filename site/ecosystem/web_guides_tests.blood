@@ -1,20 +1,32 @@
 namespace ecosystem
 
-test "starter instructions separate the installed CLI from development and phone previews" {
+test "release guides keep the automatic starter separate from development and phone previews" {
     provide { std.sys.SystemFs } {
         let roadmap = fragment("roadmap")?
-        assert roadmap.contains(r#"id="automatic">In development · Web and CLI 0.0.19"#)
+        assert roadmap.contains(r#"id="automatic">Released · Web and CLI 0.0.19"#)
         assert roadmap.contains("Released · Web 0.0.18") && roadmap.contains("VAMP_COMING_SOON")
         assert roadmap.contains("vamp generate client desktop Post")
         assert roadmap.contains("vamp generate mobile Post --dry-run --json")
         assert roadmap.contains("Neither has a verified installed launch")
         let delivery = fragment("delivery")?
         for guide in [delivery.clone(), fragment("static")?] {
-            assert guide.contains("/blob/v0.0.18/framework/web/ISLANDS.md")
-            assert guide.contains("/blob/v0.0.18/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview")
+            assert guide.contains("/blob/v0.0.19/framework/web/ISLANDS.md")
+            assert guide.contains("/blob/v0.0.19/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview")
         }
         for guide in [delivery, fragment("start")?, fragment("modes")?] {
             assert guide.contains(r#"href="/roadmap/#automatic""#)
+        }
+        let start = fragment("start")?
+        assert start.contains("Automatic") && !start.contains("vamp doctor --browser")
+        let modes = fragment("modes")?
+        assert modes.contains("--no-wasm") && modes.contains("--islands") && modes.contains("--wasm")
+        assert !modes.contains("includes the package by default")
+        let cli = fragment("cli")?
+        let sections = cli.split(r#"<h2 id="development">Unreleased commands</h2>"#)
+        assert sections.len() == 2
+        assert sections[1].contains("outside the 0.0.19 release") && sections[1].contains("VAMP_COMING_SOON")
+        for example in ["vamp db schema check", "vamp db start", "vamp deploy --dry-run", "vamp blood pin"] {
+            assert !sections[0].contains(example) && sections[1].contains(example)
         }
         let database = fragment("hemocortex")?
         assert database.contains("defaults to Hemocortex") && database.contains("use SQLite unless")

@@ -1,5 +1,5 @@
 <p class="lede">When should a page read its data? Which controls need code in the browser? These examples let you change one decision at a time.</p>
-<p class="note"><a href="/cli/#install">Install Vamp CLI 0.0.18</a> and Blood 0.0.24 on Linux x86-64. The CLI bundles the Web runtime for the island and Hemocortex starters. The mixed example uses a sample app in the <a href="@repo/tree/v0.0.18/framework/probes/publication">Web 0.0.18 source tree</a>.</p>
+<p class="note"><a href="/cli/#install">Install Vamp CLI 0.0.19</a> and Blood 0.0.24 on Linux x86-64. The CLI bundles the Web runtime for the island and Hemocortex starters. The mixed example uses a sample app in the <a href="@repo/tree/v0.0.19/framework/probes/publication">Web 0.0.19 source tree</a>.</p>
 <nav class="actions" aria-label="Examples">
   <a href="#mixed">Pair files and a server</a>
   <a href="#islands">Try a Wasm filter</a>
@@ -8,8 +8,8 @@
 </nav>
 
 <h2 id="mixed">Serve a story at the same URL in two ways</h2>
-<p>Clone the Web 0.0.18 source in a new folder. Field Notes is a self-contained example. Its sample clock stays at Unix second <code>43200</code> so both builds see the same published posts. The commands use a temporary folder and a fictional SQLite database.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Build both versions @copy</div><pre><code data-lang="shell">git clone --depth 1 --branch v0.0.18 https://github.com/VampiricHQ/web.git
+<p>Clone the Web 0.0.19 source in a new folder. Field Notes is a self-contained example. Its sample clock stays at Unix second <code>43200</code> so both builds see the same published posts. The commands use a temporary folder and a fictional SQLite database.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Build both versions @copy</div><pre><code data-lang="shell">git clone --depth 1 --branch v0.0.19 https://github.com/VampiricHQ/web.git
 git -C web describe --tags --exact-match
 cd web/framework
 work=$(mktemp -d)
@@ -18,7 +18,7 @@ blood build --frozen field_notes.mixed.main -o "$work/notes"
 "$work/notes" package "$work/posts.sqlite3" 43200 "$work/snapshot" static
 "$work/notes" package "$work/posts.sqlite3" 43200 "$work/live" live
 "$work/notes" inspect "$work/live"</code></pre></div>
-<p>Compare the two directories. The inspection lists the owner of each route, the access rule, the view and the test. Follow the paths from the <a href="@repo/tree/v0.0.18/framework/probes/publication">Field Notes project</a>.</p>
+<p>Compare the two directories. The inspection lists the owner of each route, the access rule, the view and the test. Follow the paths from the <a href="@repo/tree/v0.0.19/framework/probes/publication">Field Notes project</a>.</p>
 <dl>
   <dt><code>/</code> · Public archive</dt>
   <dd>Both builds write <code>public/index.html</code>. After a withdrawal, rebuild and replace the public tree to remove a listing. Check any caches too.</dd>
@@ -30,16 +30,13 @@ blood build --frozen field_notes.mixed.main -o "$work/notes"
 <div class="editor"><div class="filebar">@icon(terminal) Start the live version @copy</div><pre><code data-lang="shell">"$work/live/bin/server" serve "$work/live" "$work/posts.sqlite3" 43200</code></pre></div>
 <p>The server prints its loopback port. Open <code>http://127.0.0.1:PORT/posts/1/</code> with that port. Stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd>. To try the file instead, change both occurrences of <code>live</code> in the last command to <code>snapshot</code>.</p>
 <h3>Use Vamp CLI in an app</h3>
-<p>First implement the <a href="@repo/blob/v0.0.18/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview">mixed release entry point</a> and register the routes. In that app, change the marker in <code>config/mixed.blood</code> from <code>// vamp:mixed v1 static</code> to <code>// vamp:mixed v1 live</code>. Run <code>vamp build --release</code>. Change it back and rebuild from current data to return to files.</p>
+<p>First implement the <a href="@repo/blob/v0.0.19/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview">mixed release entry point</a> and register the routes. In that app, change the marker in <code>config/mixed.blood</code> from <code>// vamp:mixed v1 static</code> to <code>// vamp:mixed v1 live</code>. Run <code>vamp build --release</code>. Change it back and rebuild from current data to return to files.</p>
 <p>Look in <code>tmp/releases/mixed/</code>. Only <code>public/</code> belongs on the static host. Keep <code>mixed.json</code>, <code>bin/server</code> and the database private. <code>vamp preview</code> shows the static subset. Use the paired server for live URLs and private previews.</p>
 
 <h2 id="islands">Add a filter to one page</h2>
-<p>For zero JavaScript by default, start with <code>vamp new coast --static</code>. For a server with HTML and CSS, use <code>vamp new notebook --full-stack --no-wasm</code>. The <a href="/docs/modes/#frontend">wizard and frontend presets</a> have different defaults.</p>
-<p>Start in a fresh directory with <code>wasm-ld</code> and WABT’s <code>wasm-validate</code> on your path. This starter needs two files from <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web at 6c5bf35</a>. Vamp CLI verifies the DOM host and license against pinned checksums. Keep <code>VAMP_BLOOD_WEB</code> set when you build.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Create Soundings @copy</div><pre><code data-lang="shell">git clone https://github.com/anomalyco/blood-web.git
-git -C blood-web checkout --detach 6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa
-export VAMP_BLOOD_WEB="$PWD/blood-web"
-vamp new soundings --static --islands
+<p>The <a href="/docs/modes/#frontend">automatic starter</a> leaves ordinary pages script-free. Choose <code>--islands</code> for a working example of two Blood components on one page. Choose <code>--no-wasm</code> if you want only HTML and CSS.</p>
+<p>Start in a fresh directory with <code>wasm-ld</code> and WABT’s <code>wasm-validate</code> on your path. Vamp CLI includes the DOM host and license from <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web at 6c5bf35</a>. You can build directly from the installed CLI.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Create Soundings @copy</div><pre><code data-lang="shell">vamp new soundings --static --islands
 cd soundings
 blood test test/archive_filter_tests.blood test/compact_tests.blood
 vamp build --release
@@ -49,9 +46,9 @@ vamp preview</code></pre></div>
   <li>Open <code>/archive/</code>. Type <code>about</code> into the first filter. Its result should read “About the journal” while the other filter keeps its own value. Both filters share one Wasm module. The summary uses a second module. One JavaScript host connects the controls to the page.</li>
   <li>Disable JavaScript and reload. Submit the form to check the ordinary HTML fallback.</li>
 </ol>
-<p>To change the interaction, start with <code>app/interactions/archive_filter.blood</code>, its registration in <code>config/interactions.blood</code> and <code>test/archive_filter_tests.blood</code>. Keep private fields and credentials out of every browser input.</p>
-<p>To try server rendering, create a separate project with <code>--full-stack --islands</code> in place of <code>--static --islands</code>. The server route is <code>/archive</code> without the trailing slash. In 0.0.18 this starter uses fixed pages. Choose it separately from <code>--wasm</code>, <code>--preact</code>, the Hemocortex blog or API mode. See the <a href="@repo/blob/v0.0.18/framework/web/ISLANDS.md">island lifecycle and loading options</a>.</p>
-<p>For Hemocortex islands and automatic loading, check the <a href="/roadmap/#automatic">0.0.19 development notes</a>. That version bundles the Blood Web scripts. The 0.0.18 build above still needs <code>VAMP_BLOOD_WEB</code>.</p>
+<p>To change the filter, edit <code>app/interactions/archive_filter.blood</code> and run <code>vamp test test/archive_filter_tests.blood</code>. In projects with <code>// vamp:automatic v1</code> in <code>config/interactions.blood</code>, the CLI discovers matching Blood declarations. An explicit entry takes precedence. The page decides which components to render. Keep private fields and credentials out of browser inputs.</p>
+<p>To try server rendering, create a separate project with <code>--full-stack --islands</code> in place of <code>--static --islands</code>. The server route is <code>/archive</code> without the trailing slash. Use one frontend at a time. JSON APIs omit the frontend. See the <a href="@repo/blob/v0.0.19/framework/web/ISLANDS.md">island lifecycle and loading options</a>.</p>
+<p>To use Studio with the <a href="/roadmap/#automatic">0.0.19 starters</a>, run <code>vamp new library --static --hemocortex --islands</code> for a reading goal on the blog archive. Use <code>vamp new shelf --full-stack --hemocortex --islands</code> for the server with the filter examples.</p>
 
 <h2 id="hemocortex">Publish a static blog from Hemocortex</h2>
 <p>Suppose an editor asks whether a draft photo can appear in a public build. Start a separate project in an empty directory. Preview the files Vamp CLI plans to create before writing anything.</p>
