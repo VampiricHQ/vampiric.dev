@@ -25,7 +25,9 @@ test "release guides keep the automatic starter separate from development and ph
         let sections = cli.split(r#"<h2 id="development">Unreleased commands</h2>"#)
         assert sections.len() == 2
         assert sections[1].contains("outside the 0.0.19 release") && sections[1].contains("VAMP_COMING_SOON")
-        for example in ["vamp db schema check", "vamp db start", "vamp deploy --dry-run", "vamp blood pin"] {
+        for example in ["vamp db schema check", "vamp db start", "vamp deploy --dry-run", "vamp blood pin",
+                        "vamp blood default", "vamp blood remove", "vamp dev --with-db", "vamp db reset --environment test",
+                        "/local/schema", "VAMP_SCHEMA_KEY", "vamp db schema pull"] {
             assert !sections[0].contains(example) && sections[1].contains(example)
         }
         let database = fragment("hemocortex")?
