@@ -30,7 +30,7 @@ blood build --frozen field_notes.mixed.main -o "$work/notes"
 <div class="editor"><div class="filebar">@icon(terminal) Start the live version @copy</div><pre><code data-lang="shell">"$work/live/bin/server" serve "$work/live" "$work/posts.sqlite3" 43200</code></pre></div>
 <p>The server prints its loopback port. Open <code>http://127.0.0.1:PORT/posts/1/</code> with that port. Stop it with <kbd>Ctrl</kbd> + <kbd>C</kbd>. To try the file instead, change both occurrences of <code>live</code> in the last command to <code>snapshot</code>.</p>
 <h3>Use Vamp CLI in an app</h3>
-<p>First implement the <a href="@repo/blob/main/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview">mixed release entry point</a> and register the routes. In that app, change the marker in <code>config/mixed.blood</code> from <code>// vamp:mixed v1 static</code> to <code>// vamp:mixed v1 live</code>. Run <code>vamp build --release</code>. Change it back and rebuild from current data to return to files.</p>
+<p>First implement the <a href="@repo/blob/v0.0.18/framework/APPLICATIONS.md#keep-the-archive-static-and-add-a-private-preview">mixed release entry point</a> and register the routes. In that app, change the marker in <code>config/mixed.blood</code> from <code>// vamp:mixed v1 static</code> to <code>// vamp:mixed v1 live</code>. Run <code>vamp build --release</code>. Change it back and rebuild from current data to return to files.</p>
 <p>Look in <code>tmp/releases/mixed/</code>. Only <code>public/</code> belongs on the static host. Keep <code>mixed.json</code>, <code>bin/server</code> and the database private. <code>vamp preview</code> shows the static subset. Use the paired server for live URLs and private previews.</p>
 
 <h2 id="islands">Add a filter to one page</h2>
@@ -50,7 +50,8 @@ vamp preview</code></pre></div>
   <li>Disable JavaScript and reload. Submit the form to check the ordinary HTML fallback.</li>
 </ol>
 <p>To change the interaction, start with <code>app/interactions/archive_filter.blood</code>, its registration in <code>config/interactions.blood</code> and <code>test/archive_filter_tests.blood</code>. Keep private fields and credentials out of every browser input.</p>
-<p>To try server rendering, create a separate project with <code>--full-stack --islands</code> in place of <code>--static --islands</code>. The server route is <code>/archive</code> without the trailing slash. This starter uses fixed pages. Choose it separately from <code>--wasm</code>, <code>--preact</code>, the Hemocortex blog or API mode. See the <a href="@repo/blob/main/framework/web/ISLANDS.md">island lifecycle and loading options</a>.</p>
+<p>To try server rendering, create a separate project with <code>--full-stack --islands</code> in place of <code>--static --islands</code>. The server route is <code>/archive</code> without the trailing slash. In 0.0.18 this starter uses fixed pages. Choose it separately from <code>--wasm</code>, <code>--preact</code>, the Hemocortex blog or API mode. See the <a href="@repo/blob/v0.0.18/framework/web/ISLANDS.md">island lifecycle and loading options</a>.</p>
+<p>For Hemocortex islands and automatic loading, check the <a href="/roadmap/#automatic">0.0.19 development notes</a>. That version bundles the Blood Web scripts. The 0.0.18 build above still needs <code>VAMP_BLOOD_WEB</code>.</p>
 
 <h2 id="hemocortex">Publish a static blog from Hemocortex</h2>
 <p>Suppose an editor asks whether a draft photo can appear in a public build. Start a separate project in an empty directory. Preview the files Vamp CLI plans to create before writing anything.</p>

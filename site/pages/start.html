@@ -30,7 +30,7 @@ vamp version</code></pre></div>
 <p class="note"><strong>Upgrading from 0.0.1 or 0.0.2?</strong> Use the installer above once. Older updaters cannot read the new bundle format. Use <a href="/docs/conventions/#update"><code>vamp update</code></a> for future releases.</p>
 <h2 id="new">Create your first project</h2>
 <div class="editor"><div class="filebar">@icon(terminal) From your projects folder @copy</div><pre class="brief"><code data-lang="shell">vamp new field_notes</code></pre></div>
-<p>Use a lowercase project name with underscores. Press <kbd>Enter</kbd> at each prompt to accept the four defaults, or type a choice number.</p>
+<p>Use a lowercase project name with underscores. Press <kbd>Enter</kbd> at each prompt to accept the four defaults, or type a choice number. These prompts describe the 0.0.18 release. The <a href="/roadmap/#automatic">0.0.19 development version</a> changes the frontend default.</p>
 <dl>
   <dt>1. Mode</dt>
   <dd>Start with a <a href="/docs/static/#jamstack">static site</a> or choose <a href="/docs/conventions/">Server</a> for a full-stack app. The <a href="/docs/conventions/#api">JSON API</a> starter asks for a database and skips the two browser questions.</dd>
@@ -47,6 +47,10 @@ vamp doctor --browser
 vamp build --release
 vamp db studio</code></pre></div>
 <p>For a script, <code>vamp new field_notes --yes</code> takes all four defaults. Preview the files first with <code>--dry-run --json</code>. Follow the <a href="/docs/static/#jamstack">blog guide</a> to publish your first edit or <a href="/docs/conventions/#update">upgrade Web inside a project</a>.</p>
+<h3 id="automation">Give an agent a repeatable plan</h3>
+<p>Choose the mode and frontend explicitly when the result must stay the same across CLI versions. For a SQLite server with HTML and CSS, run this preview from a parent directory where <code>notebook</code> does not exist.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Preview without prompts @copy</div><pre class="brief"><code data-lang="shell">vamp new notebook --full-stack --no-wasm --dry-run --json</code></pre></div>
+<p>Check the exit status and read <code>ok</code> in the JSON response. On failure, inspect <code>errors</code> and stop. On success, review <code>data.changes</code> before repeating the command without <code>--dry-run</code>. In a generated app, commit <code>workspace.blood</code>, <code>package.lock</code> and the <a href="/docs/structure/#ownership">managed files</a>. Run <code>vamp ci --json</code> with the pinned Blood toolchain to check the app, run tests and build it.</p>
 <h2 id="source">Optional · Run the Web examples from source</h2>
 <p>You’ll also need Git for the examples. We tested these commands on Linux x86-64. Use fictional data while the framework is experimental.</p>
 <p>Open a terminal in a folder where you keep projects. Check your tools, then download the framework once.</p>

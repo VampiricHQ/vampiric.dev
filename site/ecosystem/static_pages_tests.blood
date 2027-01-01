@@ -113,6 +113,9 @@ test "all public pages use the Web route plan and the same catalog and report li
         let cli = std.sys.Fs.read_text(dir.join("docs/cli/index.html")?)?
         assert cli.contains("/assets/motion/vampiric-cli.svg")
         assert cli.contains("href=\"/cli/#install\"")
+        assert cli.contains("id=\"development\"") && cli.contains("vamp blood current --json")
+        assert cli.contains("vamp db health --json") && cli.contains("vamp deploy --dry-run")
+        assert cli.contains("VAMP_COMING_SOON")
         let landing = std.sys.Fs.read_text(dir.join("cli/index.html")?)?
         assert home.contains("href=\"/cli/\"") && home.contains("href=\"/cli/#install\"")
         assert landing.contains("href=\"/cli/\" aria-current=\"page\"")

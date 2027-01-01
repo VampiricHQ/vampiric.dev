@@ -58,7 +58,7 @@ vamp server --editor --port 0</code></pre>
       <p>From your projects folder, create Coast. Its two pages live in Blood files, so you can try a release build without a database or browser compiler.</p>
       <div class="editor">
         <div class="filebar">@icon(terminal) Coast @copy</div>
-        <pre class="brief"><code data-lang="shell">vamp new coast --static
+        <pre class="brief"><code data-lang="shell">vamp new coast --static --no-wasm
 cd coast
 vamp test
 vamp build --release

@@ -2,9 +2,20 @@
   <div class="eyebrow">@glyph(night-keep) Project status</div>
   <h1>The Vampiric Web <em>roadmap</em></h1>
   <p class="lede">Today you can publish a site or run a native Blood server. We’re working on a reader that follows the same story from a browser to an iPhone or Android phone.</p>
-  <p>As of <time datetime="2026-12-31">31 December 2026</time>, <a href="@repo/blob/main/ROADMAP.md">111 of 112 engineering tasks</a> have passed their stated checks. Those checks include experiments on Linux. The last open task is to run the readers on both mobile platforms.</p>
+  <p>As of <time datetime="2026-12-31">31 December 2026</time>, <a href="@repo/blob/main/ROADMAP.md">111 of the original 112 engineering tasks</a> have passed their stated checks. Those checks include experiments on Linux. Running the readers on both mobile platforms remains open.</p>
+  <h2 id="automatic">In development · Web and CLI 0.0.19</h2>
+  <p>The <a href="/cli/#install">public installer</a> currently provides 0.0.18. The changes below require matching 0.0.19 builds of <a href="@repo/blob/main/framework/web/ISLANDS.md">Web</a> and <a href="https://github.com/VampiricHQ/cli#build-from-source">Vamp CLI</a> with Blood 0.0.24.</p>
+  <dl>
+    <dt>Implemented in source</dt>
+    <dd>New static and full-stack apps choose browser code per page. In the default Hemocortex blog, the home page and articles load no scripts. The archive uses one small Blood Web script for its details button. The story list remains visible with JavaScript disabled.</dd>
+    <dt>Wasm when a page needs it</dt>
+    <dd>The wizard offers islands alongside HTML and CSS, Preact and the original Blood client. The CLI bundles the pinned Blood Web hosts and license. The <code>--islands</code> starter now works with <code>--hemocortex</code> for both static sites and servers. Existing apps keep their frontend.</dd>
+    <dt>Still to ship</dt>
+    <dd>Verify and publish the matching release packages, then check the installer against them. Until then, follow the <a href="/docs/modes/#frontend">0.0.18 starter choices</a> for an installed CLI.</dd>
+  </dl>
   <h2 id="mobile">Coming soon · iOS and Android</h2>
   <p>Imagine opening a story on your phone, switching apps and returning after the editor has taken the story down. The old story should disappear, even if a slow request finishes just as you come back.</p>
+  <p>Vamp CLI 0.0.18 can generate experimental reader code. In an app with a v1 JSON Post controller exposing title and body, first create the shared reader with <code>vamp generate client desktop Post</code>. Then preview the phone sources with <code>vamp generate mobile Post --dry-run --json</code>. This preview writes no files and installs no app.</p>
   <dl>
     <dt>Tested on Linux</dt>
     <dd>Two experimental Blood UI readers and Chromium read from one local service. They followed an edit and a withdrawal, retried after a dropped connection and cleared the screen on sign-out. The same change to a display rule reached all three.</dd>
@@ -25,7 +36,7 @@
     <li><h3>Extend the app</h3><p>Preview an extension before adding it. The directory has guides for sign-in, permissions, data filters, email and more.</p><a href="/ecosystem/">Browse the ecosystem @icon(arrow)</a></li>
     <li><h3>Check changes and measure speed</h3><p>Tests caught a deliberate one-second error in scheduled publishing. Separate server measurements compare identical responses across seven frameworks.</p><a href="/benchmarks/#maintenance">Read the maintenance test @icon(arrow)</a> · <a href="/benchmarks/">See server results</a></li>
   </ol>
-  <p>The <a href="https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md">Vamp CLI roadmap</a> covers tooling across the Blood ecosystem, including plans to manage Blood versions and deploy to Vampiric Cloud.</p>
+  <p>In the 0.0.18 release, <code>vamp blood pin</code> and <code>vamp deploy</code> are previews. Both return <code>VAMP_COMING_SOON</code> without changing a project. See the <a href="/docs/cli/#development">development commands</a> and the <a href="https://github.com/VampiricHQ/cli/blob/main/ROADMAP.md">Vamp CLI roadmap</a> for progress.</p>
   <h2>What still needs evidence</h2>
   <dl>
     <dt>Does the workflow help coding agents?</dt><dd>We have tasks and a scoring system. A fair comparison still needs the same models, budgets and tests run against each implementation. <a href="/benchmarks/#ai">How scoring works</a></dd>

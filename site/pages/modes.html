@@ -23,16 +23,19 @@
 <div class="editor"><div class="filebar">@icon(terminal) Catalog @copy</div><pre class="brief"><code data-lang="shell">vamp new catalog --api --hemocortex</code></pre></div>
 <p>Choose the <a href="/docs/conventions/#api">JSON preset</a> to skip the HTML pages, stylesheet and local editor. Write actions in <code>app/actions/</code> and queries in <code>app/data/</code> in both Notebook and Catalog. Blood derives a typed client from the JSON declarations. Catalog uses Hemocortex so you can edit rows in Studio. Omit <code>--hemocortex</code> to use SQLite as Notebook does.</p>
 <h2 id="frontend">Decide what runs in the browser</h2>
-<p>A reading-size control works on a static page. A form can submit to a full-stack server with JavaScript disabled. Choose the browser code independently of the publishing workflow.</p>
+<p>A reading-size control works on a static page. A form can submit to a full-stack server with JavaScript disabled. Choose the browser code independently of the publishing workflow. These choices describe Vamp CLI 0.0.18. Run <code>vamp version</code> before following them.</p>
 <dl>
   <dt>HTML and CSS</dt>
   <dd>Explicit <code>--static</code> starts here. Use <code>--no-wasm</code> with <code>--full-stack</code> to skip the browser module. Both HTML starters include precompiled Tailwind and daisyUI. Select <code>--style tailwind</code> for Tailwind alone.</dd>
   <dt>Blood WebAssembly</dt>
   <dd>Use <code>--wasm</code> for a portable rule such as a title hint. Explicit <code>--full-stack</code> includes the package by default. Static builds include a loader. On a server, <a href="/docs/cli/#assets">build the client</a> and connect it to your form. Validate the submitted values on the server too.</dd>
+  <dt>Wasm islands</dt>
+  <dd>Use <code>--static --islands</code> or <code>--full-stack --islands</code> for the <a href="/docs/delivery/#islands">archive filter</a>. The home page stays script-free. In 0.0.18 this starter needs a pinned Blood Web checkout and cannot be combined with <code>--hemocortex</code>.</dd>
   <dt>Preact</dt>
   <dd>Use <code>--preact</code> for a local JavaScript component. Start by changing the text-size control in <code>public/frontend/application.js</code>.</dd>
 </dl>
 <p class="note"><strong>Why did the wizard give me a different app?</strong> Accepting every prompt or passing <code>--yes</code> selects a static Hemocortex blog with Blood WASM and daisyUI. An explicit mode has its own defaults. Use the same flags when you <a href="/docs/cli/#new">preview and create</a> a project.</p>
+<p>Trying the <a href="/roadmap/#automatic">0.0.19 development version</a>? New static and full-stack projects use automatic per-page enhancement by default. Pass <code>--no-wasm</code> for HTML and CSS alone or <code>--wasm</code> for the original client. JSON APIs still skip the frontend.</p>
 <h2 id="mixed">Combine public pages and live data</h2>
 <p class="note">With <a href="/docs/delivery/">Vampiric Web 0.0.18</a>, a single project can package a static archive and a server for live pages. The choice of which pages run browser code stays separate.</p>
 <p>For the walking guide, publish the route descriptions as files. A small server can supply the closure status and handle saved walks. Serve the files and API under the same origin, for example by routing <code>/api/</code> to the server. The generated reader rejects requests from other origins. If the status request fails, show “status unavailable” in place of an old “open” label.</p>

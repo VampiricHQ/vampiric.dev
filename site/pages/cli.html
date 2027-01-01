@@ -13,6 +13,7 @@
   <a href="#tasks">Tasks and jobs</a>
   <a href="#release">Releases</a>
   <a href="#update">Updates</a>
+  <a href="#development">Development commands</a>
 </nav>
 <p><img src="/assets/motion/vampiric-cli.svg" width="42" height="42" alt=""> <a href="/cli/">Vamp CLI</a> ships separately from Blood. Create projects from their parent directory. For app commands, start in the folder containing <code>package.blood</code>. The Post examples assume the SQLite <a href="/docs/conventions/#scaffold">Notebook scaffold</a>.</p>
 <h2 id="help">Find a command</h2>
@@ -104,6 +105,12 @@ vamp db status</code></pre></div>
 </dl>
 <p>An upgraded app may still use its development database in <code>tmp/</code>. Check <code>vamp db status</code> before preparing another file or removing anything from that directory.</p>
 <p><strong>“Database missing or stale”</strong> usually means the server opened a different file or a migration is pending. If you prepared a custom database, pass the same <code>--database</code> value to status, preparation and the server.</p>
+<h3 id="backend-schema">Deploy a backend schema (development preview)</h3>
+<p>Start <code>vamp db studio --backend</code>. In Schema, download the definitions as <code>hemocortex.json</code>. Keep the file private because it includes hidden field names. Use matching development builds of Vamp CLI and Cloud.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Check the file and generate app types @copy</div><pre class="brief"><code data-lang="shell">vamp db schema check
+vamp db schema types &gt; database.ts</code></pre></div>
+<p>In the destination backend’s Settings, create a schema key and load it into <code>VAMP_SCHEMA_KEY</code> through your secret manager. Keep it out of client code. For a local Cloud server on port 4181 and project 2, review the additions with <code>vamp db schema push --origin http://127.0.0.1:4181 --project 2</code>.</p>
+<p>Check the destination and every addition. Repeat the same command with <code>--apply</code> and the returned review code to confirm. Additions are permanent. New tables start closed and new fields hidden. Configure app access separately.</p>
 <h2 id="dev">Run during development</h2>
 <div class="editor"><div class="filebar">@icon(terminal) Restart on edits @copy</div><pre class="brief"><code data-lang="shell">vamp dev --editor --port 0</code></pre></div>
 <p><code>vamp dev</code> watches source changes and keeps the last successful build serving when compilation fails. <code>vamp server</code> runs without the watcher. Both print the selected port. Open <code>/posts</code> on that port. A fresh scaffold can return 404 at <code>/</code> because it has no homepage.</p>
@@ -154,4 +161,17 @@ curl -i http://127.0.0.1:43210/posts</code></pre></div>
   <dt>vamp update --dry-run</dt>
   <dd>Check the latest CLI release and, inside a generated project, the app update too. Use <code>--cli-only</code> to limit the change to the tool.</dd>
 </dl>
-<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. Blood version management and Vampiric Cloud deployment are planned commands. Install Blood separately and use your host’s deployment process.</p>
+<p>Run tests and rebuild after an update. See the <a href="/docs/conventions/#update">upgrade walkthrough</a> for details. With CLI 0.0.18, install Blood separately and use your host’s deployment process.</p>
+<h2 id="development">Try the development commands</h2>
+<p>These examples require a development build. The 0.0.18 installer still ships previews. Check <code>vamp commands --json</code> for the available options before using them in CI.</p>
+<h3>Choose a compiler for a Blood project</h3>
+<p>Start with a Blood launcher on PATH. In a library or app, list installed compilers and check where the current selection comes from. A Web project needs a matching CLI and framework release. A plain Blood library needs neither Web nor a Cloud account.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Inspect the local toolchain @copy</div><pre class="brief"><code data-lang="shell">vamp blood list --json
+vamp blood current --json
+vamp blood install 0.0.24 --offline</code></pre></div>
+<p>The offline check fails if the compiler is missing. Omit <code>--offline</code> to install it through Blood. To change a project, review the diff after <code>vamp blood pin 0.0.24</code>. The pin belongs in <code>workspace.blood</code> or the standalone <code>package.blood</code>. For a shell selection, <code>vamp blood use 0.0.24</code> prints an export command for you to review and run.</p>
+<h3>Share a local Hemocortex database</h3>
+<p>From a Hemocortex project with the matching Studio binary, run <code>vamp db start --json</code> and <code>vamp db health --json</code>. Open <code>vamp db studio</code> to attach to the running database. Pass its loopback <code>hc://</code> address to commands that accept <code>--database</code>. Close Studio and run <code>vamp db stop</code> when finished. The data stays on disk. Review recent starts and stops with <code>vamp db logs</code>.</p>
+<h3>Preview a deployment locally</h3>
+<div class="editor"><div class="filebar">@icon(terminal) From a generated app @copy</div><pre class="brief"><code data-lang="shell">vamp deploy --dry-run --project garden --environment staging --json</code></pre></div>
+<p>Review the local inputs, build command and expected output under <code>data.deployment</code>. The plan runs offline. It cannot check project access, sign in, build or upload a release. Cloud sign-in and remote deployment still return <code>VAMP_COMING_SOON</code> with exit status 1.</p>

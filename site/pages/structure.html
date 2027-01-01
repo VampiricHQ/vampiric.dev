@@ -119,7 +119,8 @@ vamp test test/posts_tests.blood</code></pre></div>
 <p>The ID illustrates a route match. You can find the implementation without inserting row 42 or starting the server.</p>
 <h2 id="assets">Assets and clients</h2>
 <p><code>app/assets/manifest.json</code> lists files to publish. For the default stylesheet, <code>app/assets/vamp.css</code> is a Tailwind recipe and <code>public/assets/vamp.css</code> holds the compiled CSS. Editing the recipe alone won’t change the page. <a href="/docs/cli/#assets">Build the assets</a> after refreshing the compiled file.</p>
-<p>With Blood WASM, <code>clients/browser/</code> is a separate package. Put portable UI rules in <code>main.blood</code> there. A Preact project has <code>public/frontend/application.js</code> instead. Keep shared public types in <code>shared/</code> so clients can use them without importing database code.</p>
+<p>With <code>--wasm</code>, <code>clients/browser/</code> is a separate package. Put portable UI rules in <code>main.blood</code> there. A Preact project has <code>public/frontend/application.js</code> instead. Keep shared public types in <code>shared/</code> so clients can use them without importing database code.</p>
+<p>In the <a href="/docs/delivery/#islands">0.0.18 islands starter</a>, follow a filter from <code>app/interactions/archive_filter.blood</code> through <code>config/interactions.blood</code> to <code>app/pages/archive.blood</code>. Run <code>vamp test test/archive_filter_tests.blood</code> after changing its behavior.</p>
 <h2 id="starters">What changes between starters?</h2>
 <dl>
   <dt><a href="/docs/static/#fixed">Coast · fixed pages</a></dt>

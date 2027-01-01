@@ -55,13 +55,17 @@ curl -i 'http://127.0.0.1:3000/api/v1/posts?limit=0'</code></pre></div>
 <p>An empty list is a successful request. A missing or hidden post returns 404. The last request fails input validation before reading rows. Compare <code>vamp api schema</code> with <code>PublicPost</code> in <code>app/actions/posts.blood</code>. Catalog exposes <code>id</code> and <code>title</code>. The <code>published</code> flag stays private. Test both URLs before opening the reader rule in <code>app/data/post.blood</code>.</p>
 <p>To edit the records, stop the server and open <a href="/hemocortex/#studio">Studio</a> with <code>vamp db studio</code>. Pass Studio’s live <code>hc://</code> address to <code>vamp server --database</code>. For SQLite, omit <code>--hemocortex</code> at creation.</p>
 <p>How fast is the server? Our <a href="/benchmarks/#performance">local HTTP benchmark</a> measures fixed HTML and JSON responses. Measure your own routes with realistic queries and permission checks to see how those affect response time.</p>
+<h2 id="package">Run Notebook without the CLI</h2>
+<p>From Notebook, run <code>vamp build --release --json</code>. The CLI packages the app and reports the executable path in <code>data.binary</code>. Copy the whole release directory under <code>tmp/releases/</code> to a compatible Linux host. Keep <code>release.json</code>, the assets and <code>bin/notebook</code> together. The server runs without Vamp CLI or the Blood compiler.</p>
+<p><a href="/docs/cli/#release">Rehearse the release</a> with a disposable SQLite file outside that directory. Start the packaged binary from the release directory, then check <code>/up</code>, <code>/ready</code> and <code>/posts</code>. The local editor is disabled. For an existing database, back it up and apply migrations separately before switching traffic.</p>
+<p>A successful local build leaves the release on your machine. The <a href="https://vampiric.cloud/#demo">Vampiric Cloud demo</a> simulates a deployment in the browser. It has no access to your local release and does not publish it.</p>
 <h2 id="update">Update Notebook</h2>
 <p>For a project created before 0.0.8, <a href="/docs/structure/#upgrade">back up your database and port the app to the new layout</a> first. Updating a library won’t move your application files.</p>
 <p>In the new Notebook project, use <code>vamp web update</code> to refresh the libraries in <code>framework/</code>. The command checks the latest compatible stable release, leaves your global CLI in place and reports conflicts if you edited a managed file. Preview the changes first.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Update this project @copy</div><pre><code data-lang="shell">vamp web update --dry-run
 vamp web update
 vamp test</code></pre></div>
-<p>Without a network connection, use <code>vamp web update --offline</code> to use the installed runtime. Rebuild your static site or restart your server to use the new code.</p>
+<p>Without a network connection, use <code>vamp web update --offline</code> to use the installed runtime. Rebuild and publish the static files or <a href="#package">package and start a new server release</a>. Restarting an old binary keeps its compiled runtime.</p>
 <h3>Update the global CLI and the project together</h3>
 <p>On Linux x86-64, <code>vamp update</code> downloads the <a href="https://github.com/VampiricHQ/cli/releases/latest">latest release</a> using <code>curl</code>. Save a copy of Notebook or commit your changes first. Inside Notebook, preview the CLI installation and any app files that would change.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Preview the update @copy</div><pre><code data-lang="shell">vamp update --dry-run</code></pre></div>
