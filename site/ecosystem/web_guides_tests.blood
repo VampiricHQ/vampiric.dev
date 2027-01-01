@@ -27,7 +27,20 @@ test "release guides keep the automatic starter separate from development and ph
         assert sections[1].contains("outside the 0.0.19 release") && sections[1].contains("VAMP_COMING_SOON")
         for example in ["vamp db schema check", "vamp db start", "vamp deploy --dry-run", "vamp blood pin",
                         "vamp blood default", "vamp blood remove", "vamp dev --with-db", "vamp db reset --environment test",
-                        "/local/schema", "VAMP_SCHEMA_KEY", "vamp db schema pull"] {
+                        "/local/schema", "VAMP_SCHEMA_KEY", "vamp db schema pull", "vamp db schema diff",
+                        "vamp setup --dry-run", "vamp setup --offline", "vamp new orchard --blood workspace",
+                        "vamp pkg info orchard", "vamp pkg why orchard_lib", "vamp workspace --changed HEAD",
+                        "vamp pkg find html", "vamp pkg add html", "vamp pkg update html", "vamp pkg remove html",
+                        "vamp pkg add vamp_image --github VampiricHQ/vamp_image --tag v0.0.7 --caps Fs,Process --json",
+                        "vamp tasks run verify --dry-run", "vamp bench --save before", "vamp bench --compare before",
+                        "vamp build --workspace --reuse --dry-run",
+                        "vamp generate feature notify Comment body:str --dry-run", "vamp destroy feature Comment --dry-run",
+                        "vamp dev --with-db --profile full", "--trace 57", "vamp ci --review --base HEAD --asset-budget",
+                        "vamp profile --save before", "vamp profile --compare before", "vamp fmt --check",
+                        "vamp test --workspace --changed", "vamp check --member orchard", "vamp build --workspace",
+                        "vamp test --seed 0", "vamp test --replay", "vamp lint --fix --dry-run",
+                        "vamp run tools/report.blood", "vamp mail test signup", "vamp mail test reset", "vamp mail inbox",
+                        "vamp cloud login --origin", "vamp cloud link --project", "vamp deploy --rehearse"] {
             assert !sections[0].contains(example) && sections[1].contains(example)
         }
         let database = fragment("hemocortex")?
