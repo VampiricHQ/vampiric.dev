@@ -27,9 +27,25 @@ test "icon publishing accepts only the website subset of the release" {
                  "motion/mdi-home.svg", "motion/tabler-2fa.svg", "package.json", "index.html"] {
         assert !web_icon(path)
     }
-    assert icon_count(15304) == "15,304" && icon_count(1007) == "1,007"
+    assert icon_count(15308) == "15,308" && icon_count(1007) == "1,007"
     let group = icon_group("pulse", "scale(.9)")
     assert group.contains("&lt;style&gt;") && !group.contains("\"") && group.contains("vi-svg-pulse")
+}
+
+test "Cloud services have individual still and motion marks linked from the brand guide" {
+    provide { std.sys.SystemFs } {
+        let guide = std.sys.Fs.read_text("../pages/brand.html")?
+        let marks = "../../brand/library/marks"
+        for service in ["site", "hosting", "backend", "storage"] {
+            let slug = "vampiric-cloud-$service"
+            let still = std.sys.Fs.read_text("$marks/still/$slug.svg")?
+            let motion = std.sys.Fs.read_text("$marks/$slug.svg")?
+            assert web_icon("still/$slug.svg") && web_icon("motion/$slug.svg")
+            assert !still.contains("@keyframes") && !still.contains("<animate")
+            assert motion.contains("prefers-reduced-motion") && motion.contains("@keyframes")
+            assert guide.contains("/icons/?icon=$slug\"") && guide.contains("/assets/motion/$slug.svg")
+        }
+    }
 }
 
 test "incomplete releases cannot publish a partial icon count" {

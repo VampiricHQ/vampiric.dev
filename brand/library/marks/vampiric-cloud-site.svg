@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>Vampiric Site</title>
+<g transform="scale(.1875)">
+<desc>A rose pointer selects a star inside a lilac lancet window.</desc>
+<style>@media (prefers-reduced-motion:no-preference){
+.vc-pointer{animation:vc-pointer 4s ease-in-out infinite}.vc-site-star{animation:vc-site-star 4s ease-in-out infinite}
+@keyframes vc-pointer{0%{transform:translate(0px,0px)}15%{transform:translate(0px,0px)}32%{transform:translate(-9px,-10px)}37%{transform:translate(-6px,-7px)}41%{transform:translate(-9px,-10px)}65%{transform:translate(0px,0px)}100%{transform:translate(0px,0px)}}
+@keyframes vc-site-star{0%{transform:rotate(0deg) scale(1)}31%{transform:rotate(0deg) scale(1)}37%{transform:rotate(0deg) scale(0.68)}51%{transform:rotate(90deg) scale(1.22)}69%{transform:rotate(180deg) scale(1)}100%{transform:rotate(180deg) scale(1)}}
+}</style>
+<path fill="#BD93F9" d="M6 28Q6 15 19 15H109Q122 15 122 28V91Q122 104 109 104H19Q6 104 6 91Z"/>
+<path fill="#DDC5FF" d="M6 40V28Q6 15 19 15H109Q120 15 122 26Q119 20 108 20H20Q11 20 6 40"/>
+<path fill="#9063D4" d="M6 87L16 92H109L122 40V91Q122 104 109 104H19Q6 104 6 91Z"/>
+<path fill="#271C42" d="M15 39H113V90Q113 95 108 95H20Q15 95 15 90Z"/>
+<path fill="#594080" d="M19 90V79Q19 60 31 52Q43 60 43 79V90ZM85 90V79Q85 60 97 52Q109 60 109 79V90Z"/>
+<path fill="#BD93F9" d="M35 95V80Q35 53 64 36Q93 53 93 80V95H84V80Q84 60 64 46Q44 60 44 80V95Z"/>
+<path fill="#DDC5FF" d="M35 80Q35 53 64 36V46Q44 60 44 80L35 95Z"/>
+<g fill="#38265B"><circle cx="21" cy="28" r="4"/><circle cx="34" cy="28" r="4"/><circle cx="47" cy="28" r="4"/></g>
+<path stroke="#674599" stroke-width="6" stroke-linecap="round" d="M87 28H108"/>
+<g transform="translate(64 68)"><path class="vc-site-star" fill="#8BE9FD" d="M0 -17Q2 -3 14 0Q2 3 0 17Q-2 3 -14 0Q-2 -3 0 -17Z"/></g>
+<g class="vc-pointer">
+<path fill="#FF79C6" stroke="#271C42" stroke-width="6" stroke-linejoin="round" d="M77 70L120 93L102 98L114 114L101 123L89 105L78 117Z"/>
+<path fill="#FFB1DC" d="M77 70L120 93L93 87L78 117Z"/>
+<path fill="#D94893" d="M93 87L102 98L114 114L109 118Z"/>
+</g>
+</g>
+</svg>

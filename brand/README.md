@@ -71,7 +71,7 @@ Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/a
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 206 originals include 54 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 210 originals include 58 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
@@ -83,7 +83,16 @@ The [Vamp CLI mark](library/marks/vampiric-cli.svg) puts the agent’s eyes and 
 
 The [Vampiric Tech badge](library/marks/vampiric-tech.svg) frames the same mark with the team’s name and 20 and 26 on either side. Choose `vampiric-tech` for the badge or `vampiric-tech-icon` for the app tile. Download the [animated logo and wallpaper](https://vampiric.tech/brand/).
 
-The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. In the four-second loop, the bat beats its wings three times and glides as the cloud rises. The opening stays transparent throughout. Reduced motion shows the resting silhouette. Use `vampiric-cloud` for the [site builder](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
+The [Vampiric Cloud Cutout mark](library/marks/vampiric-cloud.svg) pairs a lilac cloud with the cyan North Star and a single pink drop. In the four-second loop, the bat beats its wings three times and glides as the cloud rises. The opening stays transparent throughout. Reduced motion shows the resting silhouette. Use `vampiric-cloud` for the [platform](https://vampiric.cloud/) and `vampiric-cloud-icon` for the [Night tile](library/marks/vampiric-cloud-icon.svg).
+
+For an individual service, pair the symbol with its name. Choose a still for a toolbar or print. The motion SVGs honor reduced motion.
+
+| Vampiric Cloud service | Symbol | Still | Motion |
+| --- | --- | --- | --- |
+| Site | Window and pointer | [SVG](library/marks/still/vampiric-cloud-site.svg) | [SVG](library/marks/vampiric-cloud-site.svg) |
+| Hosting | Winged rocket | [SVG](library/marks/still/vampiric-cloud-hosting.svg) | [SVG](library/marks/vampiric-cloud-hosting.svg) |
+| Backend | Database stack | [SVG](library/marks/still/vampiric-cloud-backend.svg) | [SVG](library/marks/vampiric-cloud-backend.svg) |
+| Storage | Chest and drop clasp | [SVG](library/marks/still/vampiric-cloud-storage.svg) | [SVG](library/marks/vampiric-cloud-storage.svg) |
 
 The [Hemocortex Keep mark](library/marks/hemocortex.svg) pairs a pink gatehouse with two lilac towers. Keep the arch open around the blood drop and the cyan North Star visible in the upper window. In the four-second Beacon loop, the drop falls, the windows light up in turn and the star spins. Reduced motion shows the still castle. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 

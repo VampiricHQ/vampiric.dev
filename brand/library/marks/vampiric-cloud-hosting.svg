@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>Vampiric Hosting</title>
+<g transform="scale(.1875)">
+<desc>A winged lilac rocket takes off with a star in its porthole and a rose flame.</desc>
+<style>@media (prefers-reduced-motion:no-preference){
+.vc-launch{animation:vc-launch 4s ease-in-out infinite}.vc-flame{animation:vc-flame 4s ease-in-out infinite}.vc-port{animation:vc-port 4s ease-in-out infinite}
+@keyframes vc-launch{0%{transform:translate(0px,0px)}19%{transform:translate(0px,2px)}34%{transform:translate(0px,-6px)}53%{transform:translate(0px,-4px)}64%{transform:translate(0px,-6px)}90%{transform:translate(0px,0px)}100%{transform:translate(0px,0px)}}
+@keyframes vc-flame{0%{transform:scale(1,1)}13%{transform:scale(0.91,0.75)}21%{transform:scale(0.85,0.62)}32%{transform:scale(1.15,1.24)}42%{transform:scale(0.96,0.88)}52%{transform:scale(1.08,1.15)}66%{transform:scale(1,0.9)}80%{transform:scale(1,1.12)}100%{transform:scale(1,1)}}
+@keyframes vc-port{0%{transform:rotate(0deg) scale(1)}18%{transform:rotate(0deg) scale(1)}38%{transform:rotate(90deg) scale(0.74)}54%{transform:rotate(180deg) scale(1)}100%{transform:rotate(180deg) scale(1)}}
+}</style>
+<g class="vc-launch">
+<g transform="translate(64 93)"><g class="vc-flame">
+<path fill="#FF79C6" d="M-13 0Q-15 12 0 30Q15 12 13 0Z"/>
+<path fill="#FFC2E3" d="M-6 0Q-7 8 0 17Q7 8 6 0Z"/>
+</g></g>
+<path fill="#9063D4" d="M43 47L44 90Q28 79 22 101Q20 84 5 87Q9 59 43 47ZM85 47L84 90Q100 79 106 101Q108 84 123 87Q119 59 85 47Z"/>
+<path fill="#BD93F9" d="M43 47L22 101Q20 84 5 87Q9 59 43 47ZM85 47L106 101Q108 84 123 87Q119 59 85 47Z"/>
+<path fill="#DDC5FF" d="M43 47L5 87Q9 59 43 47ZM85 47L123 87Q119 59 85 47Z"/>
+<path fill="#BD93F9" stroke="#271C42" stroke-width="5" stroke-linejoin="round" d="M64 11Q102 38 83 82H45Q26 38 64 11Z"/>
+<path fill="#DDC5FF" d="M64 13Q46 39 53 80H45Q29 39 64 13Z"/>
+<path fill="#9063D4" d="M64 13Q82 39 75 80H83Q99 39 64 13Z"/>
+<path fill="#FF79C6" d="M64 9Q76 18 82 30Q64 25 46 30Q52 18 64 9Z"/>
+<path fill="#FFB1DC" d="M64 9L57 28L46 30Q52 18 64 9Z"/>
+<circle cx="64" cy="53" r="18" fill="#271C42"/>
+<g transform="translate(64 53)"><path class="vc-port" fill="#8BE9FD" d="M0 -15Q2 -3 13 0Q2 3 0 15Q-2 3 -13 0Q-2 -3 0 -15Z"/></g>
+<path fill="#BD93F9" d="M48 85H80L84 93H44Z"/>
+</g>
+</g>
+</svg>

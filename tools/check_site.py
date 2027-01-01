@@ -57,6 +57,7 @@ def check_icons():
              'original-hemocortex-tidepool', 'original-hemocortex-tidepool-icon', 'original-hemocortex-tidepool-site',
              'original-hemocortex-skim', 'original-hemocortex-skim-icon', 'original-hemocortex-skim-site',
              'vampiric-cloud', 'vampiric-cloud-icon',
+             'vampiric-cloud-site', 'vampiric-cloud-hosting', 'vampiric-cloud-backend', 'vampiric-cloud-storage',
              'vampiric-web', 'vampiric-web-icon', 'original-vampiric', 'original-vampiric-icon',
              'original-hemocortex', 'original-hemocortex-icon', 'original-vampiric-cloud', 'original-vampiric-cloud-icon',
              'original-vampiric-cloud-sky', 'original-vampiric-cloud-sky-icon',

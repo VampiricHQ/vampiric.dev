@@ -21,11 +21,17 @@ Use a text label or an accessible name on icon-only buttons. For a small
 site, keep just the still/ files your pages use and the included notices.
 
 Use `vi-vampiric-web` for the framework’s winged V, `vi-vampiric-tech` for
-the 2026 team badge, `vi-vampiric-cloud` for the site builder’s lilac
+the 2026 team badge, `vi-vampiric-cloud` for the platform’s lilac
 cloud with a wing-shaped cutout and `vi-hemocortex` for the database’s
 Keep mark, a Gothic castle with a cyan North Star above a pink blood drop.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
+
+Use `vi-vampiric-cloud-site` for the Site builder, `vi-vampiric-cloud-hosting`
+for app releases, `vi-vampiric-cloud-backend` for a managed backend and
+`vi-vampiric-cloud-storage` for files. Pair each with a visible service name.
+For example, animate the rocket beside Hosting with
+`<span class="vi vi-vampiric-cloud-hosting vi-motion" aria-hidden="true"></span> Hosting`.
 
 Choose `vi-ship-it` for Nightliner, the pixel airship from the Vampiric Web
 homepage. Use it beside a deployment button label or in a release note.

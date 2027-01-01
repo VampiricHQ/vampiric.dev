@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>Vampiric Storage</title>
+<g transform="scale(.1875)">
+<desc>A lilac vault chest with a rose drop clasp and a cyan glint on the lid.</desc>
+<style>@media (prefers-reduced-motion:no-preference){
+.vc-lid{animation:vc-lid 4s ease-in-out infinite}.vc-clasp{animation:vc-clasp 4s ease-in-out infinite}.vc-glint{animation:vc-glint 4s ease-in-out infinite}
+@keyframes vc-lid{0%{transform:translate(0px,0px)}47%{transform:translate(0px,0px)}59%{transform:translate(0px,-8px)}70%{transform:translate(0px,-8px)}80%{transform:translate(0px,1px)}85%{transform:translate(0px,0px)}100%{transform:translate(0px,0px)}}
+@keyframes vc-clasp{0%{transform:translate(0px,0px)}37%{transform:translate(0px,0px)}48%{transform:translate(0px,7px)}80%{transform:translate(0px,7px)}91%{transform:translate(0px,0px)}100%{transform:translate(0px,0px)}}
+@keyframes vc-glint{0%{transform:rotate(0deg) scale(1)}32%{transform:rotate(0deg) scale(1)}44%{transform:rotate(90deg) scale(0.68)}60%{transform:rotate(180deg) scale(1.15)}77%{transform:rotate(180deg) scale(1)}100%{transform:rotate(180deg) scale(1)}}
+}</style>
+<path fill="#38265B" d="M10 41H118V100L105 113H23L10 100Z"/>
+<path fill="#8BE9FD" d="M13 54H115V62H13Z"/>
+<path fill="#9063D4" d="M10 68H118V100L105 113H23L10 100Z"/>
+<path fill="#BD93F9" d="M10 68H118L104 82V100H24V82Z"/>
+<path fill="#DDC5FF" d="M10 68H25V96L36 106H21L10 95ZM103 68H118V95L107 106H92L103 96Z"/>
+<path fill="#614494" d="M34 73L64 88L94 73L88 91L64 105L40 91Z"/>
+<g class="vc-lid">
+<path fill="#BD93F9" d="M6 62V48Q6 22 32 22H96Q122 22 122 48V62Z"/>
+<path fill="#9063D4" d="M6 47H122V62H6Z"/>
+<path fill="#DDC5FF" d="M6 47Q6 22 32 22H96Q114 22 120 37Q111 29 96 29H32Q16 29 6 47Z"/>
+<path fill="#614494" d="M20 62V47Q20 32 34 22H47Q35 31 35 47V62ZM93 62V47Q93 31 81 22H94Q108 32 108 47V62Z"/>
+<path fill="#DDC5FF" d="M6 47H20V55H6ZM35 47H93V55H35ZM108 47H122V55H108Z"/>
+<g transform="translate(93 28)"><path class="vc-glint" stroke="#271C42" stroke-width="4" stroke-linejoin="round" fill="#8BE9FD" d="M0 -17Q2 -3 16 0Q2 3 0 17Q-2 3 -16 0Q-2 -3 0 -17Z"/></g>
+</g>
+<g class="vc-clasp">
+<path fill="#271C42" d="M40 48L64 39L88 48V72Q88 91 64 101Q40 91 40 72Z"/>
+<path fill="#FF79C6" d="M64 48C59 58 50 65 50 73A14 14 0 0 0 78 73C78 65 69 58 64 48Z"/>
+<path fill="#FFC2E3" d="M63 60Q57 69 60 79Q49 74 63 60Z"/>
+</g>
+</g>
+</svg>

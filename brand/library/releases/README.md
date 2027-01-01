@@ -1,4 +1,8 @@
-# Vampiric Icons 1.5.9
+# Vampiric Icons 1.5.10
+
+The four Vampiric Cloud services join the Signature family. Choose [Site](https://vampiric.dev/icons/?icon=vampiric-cloud-site), [Hosting](https://vampiric.dev/icons/?icon=vampiric-cloud-hosting), [Backend](https://vampiric.dev/icons/?icon=vampiric-cloud-backend) or [Storage](https://vampiric.dev/icons/?icon=vampiric-cloud-storage) to download a still or animated SVG. The website icons keep their existing names. The picker now has 15,308 icons, including 58 Signature designs.
+
+## 1.5.9
 
 [Ship it!](https://vampiric.dev/icons/?icon=ship-it) brings the Nightliner airship to release notes and deployment buttons. Use `vi-ship-it` for the still or add `vi-motion` to animate it. Search the picker for “blimp”, “Nightliner” or “ship it!”. The library now includes 15,304 icons, with 54 in Signature.
 
@@ -40,11 +44,14 @@ This patch updates `hemocortex` and `hemocortex-icon` to Tidepool. The cyan Nort
 
 Keep the bundled [notices](NOTICES.txt) with any redistributed set. The source drawings and family licenses are in the parent directory.
 
+To refresh just the Cloud service marks, run `blood run tools/cloud_marks.blood -- /path/to/vampiric.cloud/brand/logo` at the checkout root with reviewed [public Cloud masters](https://github.com/VampiricHQ/vampiric.cloud/tree/main/brand/logo). This scales each 128-unit drawing onto the 24-unit icon grid. Normal builds use the committed copies.
+
 Run `python3 site/library.py` at the repository root to regenerate the downloads. Update `VERSION` in that file and `ICON_PACKAGE` in `site/ecosystem/icons.blood` together for each new release. Verify the [site build](../../../site/README.md), hashes and complete offline picker before publishing. The Blood exporter reads the icons, stylesheet, catalog and notices from the ZIP. It expects ordinary DEFLATE entries with sizes in the local headers.
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `d592bb37a362aa41d7014953d4aa34a01dc8e106f34e7725bedaa606637c1128` |
+| `vampiric.zip` | `1a372af12cc0ef2da17acb765634f803cf79fd2f329415285ec90aa8bcd07014` |
+| `vampiric-icons-1.5.10.tgz` | `4c317f9f33909dbb3d8084884a0c860f53dc0e6465afa530b7ae31eb0c774a2a` |
 | `vampiric-icons-1.5.9.tgz` | `796a1aed5158bf7d6284240b515d23634f7528410d342cbc028fda1d7bf42402` |
 | `vampiric-icons-1.5.8.tgz` | `1ac5748a7ef2f8dbced058a5cfeccd4bf9450940d687fc51eb4957a33af92115` |
 | `vampiric-icons-1.5.7.tgz` | `1afe5058e18e485a16a313a513d07ea9a232783ca6c62af997d1aafd3e59c693` |
