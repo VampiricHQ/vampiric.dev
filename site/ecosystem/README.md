@@ -2,26 +2,41 @@
 
 Each entry in [catalog.json](catalog.json) generates a directory listing, installation instructions and a worked use case. One catalog edit is enough to propose a community package. You can also [import a Markdown guide](#import-a-markdown-guide) from the package repository. The site builds offline and never runs submitted packages.
 
-The [source package directory](https://vampiric.dev/ecosystem/#source) covers local trials in the [Web checkout](https://github.com/VampiricHQ/web/tree/main/extensions). Each entry in [source_packages.blood](source_packages.blood) names the Web integration test, its observed result and its limits. Verify the standalone commands from the package directory before listing it. When a package gets a reviewed release, move it to the tagged catalog using the same short name to preserve its guide URL. Update the directory tests and dated roadmap as appropriate.
+## Install a starter
+
+Use [Vamp CLI 0.0.22](https://github.com/VampiricHQ/cli/releases/tag/v0.0.22) with Blood 0.0.24 to try the 25 new starters. From a generated Web app, preview the exact version, grants and starter files before installing. For an existing app, review `vamp web update --dry-run` first. The Theme and Job Dashboard starters need HTML apps.
+
+```sh
+vamp docs search
+vamp add search --dry-run --json
+vamp add search
+vamp check
+vamp test
+```
+
+Use the manual Blood instructions on a package page to skip the starter. In a generated app, Content, Media, Redis, Retrieval, Sign-in and Webhooks require additional workspace grants. Add each target only once, even across multiple extensions. Remove the transitive grant if you make the target a direct dependency. Sign-in uses Botan 3 through Auth and OpenID Connect. The native permissions belong on those two dependencies.
+
+The [Web trials](https://vampiric.dev/ecosystem/#source) exercise the [Web checkout](https://github.com/VampiricHQ/web/tree/main/extensions). Their results describe local tests with specific fixtures. Keep results and limits together with the tagged listing. A trial can use a development CLI independently of how users install the released package.
 
 ## Before opening a pull request
 
 1. Search the catalog and `vamp docs extensions` for an existing solution. If a package covers the same job, propose a change there first.
 2. Publish a public Blood 0.0.24 repository named `vamp_<name>` with a version tag, license, installation instructions, a working example and tests. Describe each host capability and native dependency. Use synthetic examples and keep provider tests offline.
 3. [Declare local setup](#extension-setup) in the package and explain any manual prerequisites in its README.
-4. Copy one object in [catalog.json](catalog.json). Remove any copied `guide`, `cli` and `setup` fields. Use these fields and plain text. The builder escapes prose and constructs links and commands from validated metadata.
+4. Copy one object in [catalog.json](catalog.json). Remove any copied `guide`, `cli`, `setup` and `trial` fields. Use these fields and plain text. The builder escapes prose and constructs links and commands from validated metadata.
 
 | Fields | Accepted values |
 | --- | --- |
 | `name` | Unique short name such as `events`. Start with a lower-case letter and use lower-case letters, digits and underscores. Omit the `vamp_` prefix. Maximum 48 characters. |
 | `title`, `summary` | Display name and one sentence describing what works in the tagged version. |
-| `category` | `Access`, `Data`, `Integrations` or `Publishing`. |
+| `category` | `Access`, `Data`, `Integrations`, `Publishing`, `Teams`, `Commerce`, `APIs` or `Operations`. |
 | `owner`, `version` | GitHub account or organization and an exact release tag such as `v0.1.0`. |
 | `cli` | Omit this optional flag for a community entry. Only reviewed first-party packages in the [Vamp CLI registry](https://github.com/VampiricHQ/cli) can set it to `true`. |
 | `setup` | Optional plain-text description of changes made by the reviewed CLI setup script. Requires `cli: true`. Omit for extensions with no prompt. The website uses this text for documentation only. |
 | `use_case`, `steps`, `check` | A real task, an array of three instructions and an observable check for that task. |
 | `caps`, `allow_ffi` | Unique Blood host capabilities such as `["Clock", "Fs"]` or `[]`, plus a boolean declaring native bindings. |
 | `guide` | Optional object with the full Git `commit` and file `sha256` printed by the importer. |
+| `trial` | Optional for reviewed CLI entries. Include `file` relative to Web’s `framework/test/`, the observed `result`, a `limit` and optionally the `example` directory name under `examples/`. |
 
 ## Extension setup
 
@@ -90,7 +105,7 @@ The directory preview appears in `../../_site/ecosystem/`. For the complete site
 - Confirm the listing solves a distinct task, links to the intended owner and tag, and describes the tagged code accurately.
 - Compare the listing’s setup instructions with the reviewed `setup.blood`, CLI bundle and actual changes in a fresh app. Check the no-prompt path for packages with an empty summary.
 - For a guide, run the importer's `--check` command, review the actual Markdown and test the examples. Check the links and code blocks at `/ecosystem/<name>/#guide`.
-- Review the manifest and source before running anything. Compare the listed grants against the package, including dependencies, native symbols and platform requirements.
+- Review the manifest and source before running anything. Compare the listed grants against the package, including dependencies, native symbols and platform requirements. Verify the manual instructions in a fresh generated app and update `manual_grants` in [catalog.blood](catalog.blood) if needed.
 - Run the package’s checks and offline tests in an isolated workspace. Install the reviewed tag in a fresh generated app. Run the example, verify the expected outcome, then run `vamp check` and `vamp test`.
 - Run the site checks above. Confirm the page makes no unsupported installation or production claims.
 

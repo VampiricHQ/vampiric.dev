@@ -52,22 +52,100 @@ test "one catalog entry produces a directory link and a matching package guide" 
     }
 }
 
-test "source guides have unique routes outside the installable catalog" {
+test "the 25 Web trials have tagged starters at their original guide URLs" {
     provide { std.sys.SystemFs } {
-        let tagged = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
         let names = Vec.new<str>()
-        for item in tagged { names.push(item.name.clone()) }
-        let sources = source_packages()
-        assert sources.len() == 25
-        for item in sources {
-            assert valid_name(item.name) && !names.contains(item.name)
+        let list = directory(items)
+        assert !list.contains("Source only")
+        for item in items {
+            let trial = item.trial ?? continue
+            assert item.cli && item.owner == "VampiricHQ" && item.version == "v0.0.1"
             names.push(item.name.clone())
-            assert source_categories().contains(item.category)
-            assert item.trial.ends_with("_tests.blood")
-            assert !item.result.trim().is_empty() && !item.limit.trim().is_empty()
-            let page = source_guide(item, sources)
-            assert page.contains(escape(item.result)) && page.contains(escape(item.limit))
-            assert page.contains("Source only") && !page.contains("vamp add ") && !page.contains("blood pkg add ")
+            assert list.count("href=\"/ecosystem/${item.name}/\"") == 1
+            let page = guide(item, items, read_guide(item)?)
+            assert page.contains(escape(trial.result)) && page.contains(escape(trial.limit))
+            assert page.contains("Vamp CLI 0.0.22") && page.contains("vamp web update --dry-run")
+            assert page.contains("vamp docs ${item.name}") && page.contains("vamp add ${item.name}</code>")
+            assert page.contains("needs an HTML app") == (item.name == "theme" || item.name == "job_dashboard")
+            assert !page.contains("Source only") && !page.contains("no tagged release")
+        }
+        assert names.len() == 25
+        for name in ["analytics", "audit", "billing", "cart", "cms", "content", "feeds", "flags", "graphql",
+                     "job_dashboard", "mail_ingress", "maps", "media", "notifications", "openapi", "otel",
+                     "presence", "recurrence", "redis", "reports", "retrieval", "search", "signin", "theme", "webhooks"] {
+            assert names.contains(name)
+        }
+    }
+}
+
+test "community packages add to the catalog without changing the starter count" {
+    let first = sample()
+    first.owner = "VampiricHQ"
+    first.cli = true
+    let second = sample()
+    second.name = "visits"
+    let items: Vec<Extension> = [first, second]
+    assert starter_count(items) == 1
+    let list = directory(items)
+    assert list.contains("2 tagged extensions") && !list.contains("2 editable starters")
+}
+
+test "a trial links to a Web integration test and optional app with reviewed names only" {
+    let item = sample()
+    let trial = WebTrial { file: "browser/events_tests.blood", example: "my_events", result: "Counted <two>.", limit: "Local." }
+    item.trial = .Some(trial.clone())
+    assert !validate([item.clone()]).is_empty()
+    item.owner = "VampiricHQ"
+    item.cli = true
+    assert validate([item.clone()]).is_empty()
+    assert guide(item, [item.clone()], "").contains("Counted &lt;two&gt;.")
+    for bad in ["../file_tests.blood", "extra/doc_tests.blood", "doc.blood", "browser/<doc>_tests.blood"] {
+        trial.file = bad.clone()
+        item.trial = .Some(trial.clone())
+        assert !validate([item.clone()]).is_empty()
+    }
+    trial.file = "events_tests.blood"
+    trial.example = "../example"
+    item.trial = .Some(trial.clone())
+    assert !validate([item.clone()]).is_empty()
+    trial.example = ""
+    trial.limit = " "
+    item.trial = .Some(trial)
+    assert !validate([item]).is_empty()
+}
+
+test "manual installs show reviewed grants before the command and limit native access to sign-in dependencies" {
+    provide { std.sys.SystemFs } {
+        let items = decode_catalog(std.sys.Fs.read_text("catalog.json")?)?
+        for item in items {
+            if item.trial is .None { continue }
+            let dependencies: Vec<str> = match item.name {
+                "content" => ["image"],
+                "media" => ["image", "s3"],
+                "redis" => ["throttle"],
+                "retrieval" => ["llm", "mcp"],
+                "signin" => ["auth", "oidc"],
+                "webhooks" => ["resend", "stripe"],
+                _ => [],
+            }
+            let page = guide(item, items, "")
+            let before = page.split_once(install(item))?.before
+            assert before.count("Grant { via:") == dependencies.len()
+            for name in dependencies {
+                let dep = for entry in items {
+                    if entry.name == name { break entry.clone() }
+                } else { fail std.sys.io(.Invalid, "Missing grant target $name") }
+                let grant = "Grant { via: [\"vamp_${item.name}\", \"vamp_$name\"]"
+                if !dep.caps.is_empty() { grant.push(", caps: [.${std.text.join(dep.caps, ", .")}]") }
+                if dep.allow_ffi { grant.push(", allow_ffi: true") }
+                grant.push(" },")
+                assert before.contains(escape(grant))
+            }
+            assert !install(item).contains("--allow-ffi")
+            if item.name == "signin" {
+                assert before.contains("Botan 3") && before.count("allow_ffi: true") == 2
+            }
         }
     }
 }

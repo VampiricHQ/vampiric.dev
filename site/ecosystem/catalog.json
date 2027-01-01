@@ -526,5 +526,598 @@
     "check": "Open the resulting archive and verify its file names and text. Confirm that a revoked requester cannot download a previously prepared export.",
     "caps": [],
     "allow_ffi": false
+  },
+  {
+    "name": "theme",
+    "title": "Site themes",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Share layouts and styles across brands while keeping each site’s own header.",
+    "use_case": "Give a studio portfolio and a campaign a shared footer but different headers.",
+    "steps": [
+      "Define a base Layer with the footer, header and color palette.",
+      "Create one child per brand and list the header in each child’s replace slots.",
+      "Resolve each leaf with vamp_theme.resolve and render its page against the site’s asset manifest."
+    ],
+    "check": "Change the base footer and rebuild both sites. Both footers should change while each brand keeps its own header.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "theme_tests.blood",
+      "example": "portfolio",
+      "result": "Two sites passed keyboard and contrast checks. A custom header survived a theme upgrade. Removing the first brand left every byte of the second site unchanged.",
+      "limit": "The trial covers two local sites at viewport widths of 390 and 1280 pixels."
+    }
+  },
+  {
+    "name": "content",
+    "title": "Markdown collections",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Build pages from Markdown and check links to authors, images and headings.",
+    "use_case": "Turn plant notes and an author directory into an illustrated handbook.",
+    "steps": [
+      "Give each Markdown page a stable ID and a reference to an author in the JSON collection.",
+      "Read the files with Source.read and pass the pages, authors and image manifest entries to vamp_content.compile.",
+      "Render each page body and use navigation for the current language to build the menu."
+    ],
+    "check": "Break a link to the fern page’s heading. The build should identify the problem. Repair the link and check that it opens the right section.",
+    "caps": ["Fs", "Process"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "content_source_tests.blood",
+      "example": "field_guide",
+      "result": "Across five editions, the builder tracked a page move, caught a broken anchor and picked up the repair in the generated HTML and navigation.",
+      "limit": "Use flat front matter and a collection that is already safe to publish."
+    }
+  },
+  {
+    "name": "cms",
+    "title": "Headless CMS sync",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Import a snapshot in batches and keep drafts separate from the public edition.",
+    "use_case": "Keep a newsroom online while the next edition imports.",
+    "steps": [
+      "Create a Channel in private storage for one provider, site and language.",
+      "Call sync with ordered JSON pages. Use stable row IDs and increasing revisions for edits and withdrawals.",
+      "Build public routes from published and keep a separate channel for authorized previews."
+    ],
+    "check": "Interrupt a multi-page import. The last complete edition should still open offline, with no draft or partial article visible.",
+    "caps": ["Fs"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "cms_source_tests.blood",
+      "example": "newsroom",
+      "result": "A generated Hemocortex app matched the published posts in a recorded feed. The tests interrupted a sync, broke an author link and retried an expired cursor.",
+      "limit": "The trial uses recorded API responses. It does not transfer media or connect to a hosted CMS."
+    }
+  },
+  {
+    "name": "feeds",
+    "title": "Feeds and sitemaps",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Publish RSS, Atom, JSON Feed and sitemaps from the same localized routes.",
+    "use_case": "Offer a bilingual journal to feed readers and search engines.",
+    "steps": [
+      "Set the public origin, mount path, title, author and update time for one edition.",
+      "Give translations a shared group and each article its own stable key. Pass the routes and dated articles to vamp_feeds.publish.",
+      "Write the generated feeds and sitemap with the same release as the pages and their canonical links."
+    ],
+    "check": "Rename a story. Its feed identifier should stay the same, while the sitemap and feed link both point to its new URL.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "feed_tests.blood",
+      "example": "handbook",
+      "result": "After a translation, a rename and a withdrawal, the parsed feeds, alternate links and sitemaps agreed with the pages served by Web.",
+      "limit": "The SEO extension supplies canonical URLs. Withdrawing a story cannot recall a copy that a reader already downloaded."
+    }
+  },
+  {
+    "name": "search",
+    "title": "Site search",
+    "category": "Publishing",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Ship a small public search index and an alphabetical directory that works without scripts.",
+    "use_case": "Let visitors find a trail by its title or habitat, even on a static site.",
+    "steps": [
+      "Collect only public titles, headings, excerpts and URLs for one language.",
+      "Build the edition with vamp_search.publication and render the finder beside an alphabetical directory.",
+      "For live filtering, load the matching Blood Web host and finder module. Republish the index with every withdrawal."
+    ],
+    "check": "Search for a trail and then turn scripts off. Its directory link should still open the same page. A withdrawn trail should appear in neither view after rebuilding.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "search_tests.blood",
+      "example": "handbook",
+      "result": "Chromium ran the Blood Wasm finder and opened the directory with scripts disabled. Separate server checks covered private results and withdrawal.",
+      "limit": "Each language can include up to 256 visible documents in a 64 KiB public index. Keep private search on the server."
+    }
+  },
+  {
+    "name": "signin",
+    "title": "Linked sign-in",
+    "category": "Teams",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Let a signed-in member confirm a link between a local account and a verified OpenID Connect identity.",
+    "use_case": "Link a member’s existing account to a verified identity for one organization.",
+    "steps": [
+      "Install Botan 3, apply vamp_signin.schema in a migration and bind membership and device revocation to the app’s Accounts provider.",
+      "Configure the trusted issuer per organization. Complete a browser-bound OpenID Connect login and retain the verified issuer and subject on the server.",
+      "Ask the member to confirm the identity with a fresh second factor before calling link. Recheck eligibility with resolve at sign-in."
+    ],
+    "check": "Use two recorded identities with the same email and different issuers. Only the confirmed issuer and subject should resolve to the account.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "identity_adapter_tests.blood",
+      "result": "After a second factor, the member confirmed an issuer and subject. Tests covered cancellation, a changed issuer, unlinking, recovery and disabled accounts across two organizations.",
+      "limit": "Install Botan 3 before testing. The trial uses recorded identities. Live issuers and passkey verification remain untested."
+    }
+  },
+  {
+    "name": "audit",
+    "title": "Admin audit history",
+    "category": "Teams",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Save a staff edit, its history and the job’s place in a batch together.",
+    "use_case": "Let an editor review a batch of draft events before publishing them.",
+    "steps": [
+      "Migrate vamp_audit.schema and define a named draft-to-published operation in Store.",
+      "Apply membership and ownership checks in the selection and update queries. Call prepare and show the reviewer the saved selection.",
+      "On approval, save the run and enqueue its ID in one transaction. Process each batch with the edit, history and progress in the same transaction."
+    ],
+    "check": "Interrupt one batch before commit and retry. The history should show one change per applied edit, with conflicts reported separately.",
+    "caps": ["Clock", "Fs", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "admin_audit_tests.blood",
+      "example": "staff",
+      "result": "The first attempt rolled back all three writes. After a retry, a conflict, a revoked membership and a restart, the reviewer saw one applied change, one conflict and two skipped rows.",
+      "limit": "The app decides which records each reviewer can see and which fields belong in the history."
+    }
+  },
+  {
+    "name": "presence",
+    "title": "Live presence",
+    "category": "Teams",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Show who is viewing a shared workspace and let inactive entries expire.",
+    "use_case": "Show who is reading or typing on a shared project board.",
+    "steps": [
+      "Create one Room for the trusted tenant and board. Resolve the actor and session on the server.",
+      "Give each tab its own lease and send presence and typing updates while it is active.",
+      "Read the roster with current membership checks and call sign_out when the session ends."
+    ],
+    "check": "Open two tabs as one member. The name should appear once. Close both and wait for the leases to expire to see it disappear.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "browser/presence_tests.blood",
+      "example": "project_board",
+      "result": "Three Chromium tabs in two profiles followed the roster through suspension, revoked access and sign-out. Members of another organization stayed out of the list.",
+      "limit": "Temporary leases and polling run in one process. The roster does not store messages."
+    }
+  },
+  {
+    "name": "notifications",
+    "title": "Notifications",
+    "category": "Teams",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Keep an inbox entry available when email delivery fails or preferences change.",
+    "use_case": "Notify a team about a ticket reply without losing the inbox entry when mail is unavailable.",
+    "steps": [
+      "Add vamp_notifications.schema to a migration and resolve current membership, language and destination through Directory.",
+      "Save the reply and call publish with a stable event ID in the same transaction. Enqueue references for the returned deliveries.",
+      "In the worker, resolve each reference again before sending. Save the outcome with finish before acknowledging the job."
+    ],
+    "check": "Publish the same reply twice and simulate an email failure. Each eligible reader should see one inbox entry, and opting out should stop a later email retry.",
+    "caps": ["Clock", "Fs", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "notification_tests.blood",
+      "example": "help_desk",
+      "result": "Replaying one event kept five inbox entries and four jobs. The worker picked up the latest French destination and skipped delivery after opt-out or loss of membership.",
+      "limit": "A local HTTP stub handled email, including a simulated service outage."
+    }
+  },
+  {
+    "name": "mail_ingress",
+    "title": "Incoming mail",
+    "category": "Teams",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Attach a verified email reply to the right conversation and filter automatic responses.",
+    "use_case": "Turn a customer’s email reply into a message on the original help ticket.",
+    "steps": [
+      "Verify the provider signature on the original bytes, deduplicate by delivery ID and enqueue only the receipt reference.",
+      "Load the authenticated sender’s current grants and call vamp_mail_ingress.route with the verified envelope. Require a single matching parent.",
+      "Recheck the conversation and participant in the write transaction before saving the reply and its private attachments."
+    ],
+    "check": "Deliver a direct reply and then an automatic reply. Only the direct message should reach the ticket.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "mail_ingress_tests.blood",
+      "example": "help_desk",
+      "result": "The mailbox accepted a signed reply. It rejected altered messages, ambiguous recipients, unknown senders, bounces, automatic replies and oversized attachments.",
+      "limit": "The parser handles a limited set of MIME messages. The trial receives mail from local fixtures."
+    }
+  },
+  {
+    "name": "billing",
+    "title": "Subscription billing",
+    "category": "Commerce",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Reconcile checkout, renewal and refund events against an independent subscription record.",
+    "use_case": "Decide when a paid workspace membership can begin and end.",
+    "steps": [
+      "Migrate vamp_billing.schema and bind the expected account, customer, subscription, currency and amount to a trusted order with expect.",
+      "Fetch an independent test checkout and subscription snapshot outside the transaction. Save the verified snapshot with reconcile.",
+      "Read as_of for the requested time and apply the app’s policy for trials, renewals and cancellations."
+    ],
+    "check": "Replay a renewal after a newer cancellation. The current decision should still deny access after the cancellation takes effect.",
+    "caps": ["Clock", "Fs", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "billing_tests.blood",
+      "example": "memberships",
+      "result": "A customer mismatch left the purchase pending. A late renewal, cancellation and repeated refund produced the same state as a fresh provider snapshot.",
+      "limit": "The Stripe checkout is simulated. The application decides when to grant or revoke access."
+    }
+  },
+  {
+    "name": "cart",
+    "title": "Shopping cart",
+    "category": "Commerce",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Price product variants on the server and reserve stock while a buyer checks out.",
+    "use_case": "Reserve the last notebook while a buyer completes a test checkout.",
+    "steps": [
+      "Accept only variant IDs and quantities. Bind Pricing to the server catalog and save an expiring quote.",
+      "Call reserve before contacting the provider. Attach the checkout session to the order and schedule expiry for abandoned holds.",
+      "Load the current checkout independently after a verified event. Pass the matching sandbox evidence to confirm."
+    ],
+    "check": "Submit two reservations for the last item. Only one should succeed. Replay its payment event and check for a single fulfillment.",
+    "caps": ["Clock", "Fs", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "cart_tests.blood",
+      "example": "storefront",
+      "result": "The shop rejected prices from the form. Two buyers tried to reserve the last item. Only one hold succeeded, and replaying the payment event fulfilled the order once.",
+      "limit": "The trial uses a fictional store and recorded payment events. It places no live orders."
+    }
+  },
+  {
+    "name": "recurrence",
+    "title": "Recurring events",
+    "category": "Commerce",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Keep weekly classes, reminders and calendar entries in sync across clock changes.",
+    "use_case": "Keep a weekly class at the same local time when clocks change.",
+    "steps": [
+      "Define a Series with a local start, IANA time zone and a bounded number of weekly occurrences.",
+      "Use expand to schedule the classes and calendar to produce the downloadable calendar from the same series.",
+      "Record moves and cancellations against the original occurrences. Recheck the current occurrence before sending each reminder."
+    ],
+    "check": "Schedule a Toronto class across a daylight saving change. Verify the local start time stays fixed and a cancelled class sends no reminder.",
+    "caps": ["Fs"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "recurrence_tests.blood",
+      "example": "classes",
+      "result": "The scheduler moved one class and cancelled another after a worker had claimed it. Calendar dates matched queued reminders across both Toronto clock changes.",
+      "limit": "Use weekly schedules of 1 to 104 occurrences. The tests need current IANA time zone data for America/Toronto."
+    }
+  },
+  {
+    "name": "maps",
+    "title": "Map directories",
+    "category": "Commerce",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Show the same permitted locations in a linked SVG map and a paginated list.",
+    "use_case": "Let someone choose a workshop from either a list or an interactive map.",
+    "steps": [
+      "Register a neighborhood with its center and bounds. Pass only visible venues through the policy callback to nearby.",
+      "Render list with the venue detail path for the selected page of results.",
+      "Call linked_map with the same path and a descriptive label to make each marker keyboard accessible. Use the default map for a decorative image."
+    ],
+    "check": "Tab through the markers and compare their destinations with the list. Change neighborhoods and verify that both views update together.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "map_directory_tests.blood",
+      "example": "classes",
+      "result": "The map pins matched list links in two languages, including results across the date line. A revoked member lost access to the same locations in both views.",
+      "limit": "The trial uses local map artwork and a fictional geocoder."
+    }
+  },
+  {
+    "name": "reports",
+    "title": "Imports and reports",
+    "category": "Commerce",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Resume a CSV import and let authorized staff download a filtered report.",
+    "use_case": "Let a manager review a stock import and export a filtered report.",
+    "steps": [
+      "Define the accepted columns and call vamp_reports.preview on the UTF-8 input.",
+      "Bind the preview key to the current tenant and actor. Save the approved selection and worker progress with the imported rows.",
+      "Use one authorized row selection for the report and CSV. Recheck membership and expiry before every download."
+    ],
+    "check": "Resume an interrupted import and compare totals in the table and CSV. Removing the manager’s access should block the saved download URL.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "report_tests.blood",
+      "example": "staff",
+      "result": "The stock import recovered after a rollback and a lost worker lease. Both the table and CSV totaled 19. Expiry and loss of membership each blocked the private download.",
+      "limit": "The trial checks local UTF-8 files and ZIP contents. It has no connection to a spreadsheet service."
+    }
+  },
+  {
+    "name": "openapi",
+    "title": "OpenAPI contracts",
+    "category": "APIs",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Export an OpenAPI 3.1.1 contract from the declarations for a versioned JSON API.",
+    "use_case": "Give a shipping partner the contract for just the endpoints it can use.",
+    "steps": [
+      "Export the application’s versioned API schema, including its request examples and validation responses.",
+      "Choose each public operation by its method, mounted path and operation name in a Publish record.",
+      "Run vamp_openapi.publish and save specification and page as the JSON contract and HTML reference."
+    ],
+    "check": "Submit a request with a blank required field. Compare the 422 response with the published example and check that internal operations are absent.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "openapi_tests.blood",
+      "example": "dispatch",
+      "result": "Two exports matched byte for byte. A mounted SQLite endpoint returned the documented write example and the declared 422 response for blank input.",
+      "limit": "The exporter covers explicitly declared v1 endpoints. An internal controller stayed out of the schema."
+    }
+  },
+  {
+    "name": "graphql",
+    "title": "GraphQL reads",
+    "category": "APIs",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Read related records with named queries and check visibility before counting results.",
+    "use_case": "Return authors and their visible posts without loading a separate list for every author.",
+    "steps": [
+      "Define public JSON records for the parent and child. Keep tenant IDs and join keys in storage records.",
+      "Call vamp_graphql.bind with the allowed operation names and the posts relationship. Set page, cost, row and query limits in plan.",
+      "Apply the current reader’s policy in both queries before counting and paging the results."
+    ],
+    "check": "Hide a post and request the author list again. The hidden post should contribute neither a row nor a count. An unknown operation should issue no query.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "graphql_reader_tests.blood",
+      "result": "Two SQLite queries returned two authors and 160 visible posts. Hidden records left totals unchanged. Rejected requests issued no queries.",
+      "limit": "The reader accepts literal pagination and one list relationship. Variables, directives, introspection, writes and subscriptions are outside its scope."
+    }
+  },
+  {
+    "name": "webhooks",
+    "title": "Webhooks",
+    "category": "APIs",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Verify incoming events and retry outgoing deliveries without applying the same change twice.",
+    "use_case": "Receive a checkout event and notify a partner even when a delivery acknowledgement goes missing.",
+    "steps": [
+      "Install the receipt and job schemas in one SQLite database. Bind Queue.enqueue to the same transaction.",
+      "Choose the account and secret from trusted configuration and verify the unmodified body with the Stripe or Resend adapter.",
+      "Queue the receipt ID, reconcile current state in the worker and use a stable event ID when retrying outbound delivery."
+    ],
+    "check": "Replay an identical signed event after a restart. It should reuse the receipt. A retry at the partner should cause no second business change.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "webhook_tests.blood",
+      "example": "dispatch",
+      "result": "Signed Stripe and Resend events survived a restart. When a delivery acknowledgement went missing, the local receiver rejected duplicate and older changes.",
+      "limit": "Recorded events and a local receiver exercise the workflow without a public endpoint."
+    }
+  },
+  {
+    "name": "media",
+    "title": "Private media",
+    "category": "APIs",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Resume uploads in parts, prepare image sizes in a worker and check access on every read.",
+    "use_case": "Let a member resume a private photo upload after losing the connection.",
+    "steps": [
+      "Save a Web upload reservation with the member, tenant, full digest, byte count and expiry. Create a Plan from that record.",
+      "Send numbered parts to private storage. After a reconnect, ask missing which parts to retry.",
+      "Call complete and keep the assembled bytes private until digest verification, review and authorization succeed. Check access on every variant read."
+    ],
+    "check": "Interrupt a multi-part upload and resume it. Check that the image opens for the member and returns 404 after membership is revoked.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "media_adapter_tests.blood",
+      "example": "help_desk",
+      "result": "The app received PNGs in 256 KiB parts while other SQLite writes continued. Chromium loaded 128 and 512 pixel variants. Anonymous and revoked requests returned 404.",
+      "limit": "The S3 adapter used recorded HTTP responses. The trial needs no hosted bucket."
+    }
+  },
+  {
+    "name": "retrieval",
+    "title": "Answers with citations",
+    "category": "APIs",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Build answers from documents the reader can open and link back to the cited revisions.",
+    "use_case": "Answer a team question with links to the exact document revisions used.",
+    "steps": [
+      "Search within the active member’s permissions and pass ranked IDs and revisions to prepare. Stop if no current evidence remains.",
+      "Implement Reader.read to recheck access and return the passage and its local revision URL. Use messages with a recorded provider.",
+      "Pass the completed reply to accept and render each frame from next. Cancel when the reader leaves and authorize each citation when opened."
+    ],
+    "check": "Revoke access during playback. Further frames and citations should stop. A question with no visible sources should never call the provider.",
+    "caps": ["Clock", "Fs", "Net", "Process", "Random", "Scheduler"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "retrieval_tests.blood",
+      "example": "knowledge_desk",
+      "result": "Two teams received separate sets of sources. The app checked access as it delivered each part of an answer and stopped delivery when a reader lost access.",
+      "limit": "The local model completes a reply before delivery begins. Live provider token streaming remains untested."
+    }
+  },
+  {
+    "name": "flags",
+    "title": "Feature flags",
+    "category": "Operations",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Keep one rollout decision across HTML and JSON during the same request.",
+    "use_case": "Roll out a new ticket summary to selected members of one team.",
+    "steps": [
+      "Define a Flag for the application, tenant and summary feature.",
+      "Build the Viewer from the authenticated request and call resolve once for that viewer.",
+      "Reuse the decision with enabled in the HTML and JSON handlers. Check access independently before returning ticket data."
+    ],
+    "check": "Change the rollout during a request. Both representations should agree. A decision from one account should fail for another.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "rollout_tests.blood",
+      "result": "Changing a policy during a request left the decision consistent. A different account or a revoked grant prevented the old decision from carrying over.",
+      "limit": "The trial keeps rollout state in one process."
+    }
+  },
+  {
+    "name": "analytics",
+    "title": "Usage analytics",
+    "category": "Operations",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Count feature usage with consent and discard expired records.",
+    "use_case": "Count how many consenting readers open or finish a guide.",
+    "steps": [
+      "Create a Store for the tenant with only the opened and completed events and a one-hour retention period.",
+      "After explicit opt-in, take a permit for the current subject and supply it to record at the event.",
+      "Call withdraw when consent ends and discard expired observations. Keep reading available even if a count is refused."
+    ],
+    "check": "Withdraw consent and try to record another event with the previous permit. Existing observations should disappear and the old permit should fail.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "rollout_tests.blood",
+      "result": "The rollout trial recorded permitted usage, withdrew consent and checked that the records disappeared. Expiry also cleared records.",
+      "limit": "Counters stay in process. The trial sends no usage data to an external service."
+    }
+  },
+  {
+    "name": "redis",
+    "title": "Shared Redis state",
+    "category": "Operations",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Share counters and expiry across processes and handle a temporary outage.",
+    "use_case": "Share a request budget between two app processes.",
+    "steps": [
+      "Run a local Redis instance and give both processes the same trusted application, tenant, port and generation in Binding.",
+      "Use Budget for counters and Fragments for public cached bytes. Validate visibility and dependencies before every cache read.",
+      "Define the failure policy for the route. Deny a protected request if its budget cannot be checked."
+    ],
+    "check": "Use the budget from both processes and check one shared count. Stop Redis to exercise denial, then restart it and verify recovery.",
+    "caps": ["Clock", "Fs", "Net", "Stdio"],
+    "allow_ffi": false,
+    "trial": {
+      "file": "shared_store_tests.blood",
+      "result": "Two processes shared a local Redis 7.4.12 instance. They checked concurrent counts, expiry, denied access during an outage, withdrawal and recovery alongside a SQLite baseline.",
+      "limit": "The separate Web trial requires local Redis. Hosted failover, authentication and TLS remain untested."
+    }
+  },
+  {
+    "name": "otel",
+    "title": "OpenTelemetry export",
+    "category": "Operations",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Prepare OTLP JSON for a collector and keep requests moving during an outage.",
+    "use_case": "Export request and job telemetry without holding up page responses.",
+    "steps": [
+      "Give Web’s service event recorder bounded channels for spans and failures.",
+      "Create an Exporter on a separate consumer and supply a Collector that accepts the OTLP JSON.",
+      "Drain the channels and send a snapshot for one queue. Track rejected and dropped events separately."
+    ],
+    "check": "Disconnect the collector and fill the buffer. Requests should still complete. Reconnect and confirm the next events reach the collector.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "operations_tests.blood",
+      "result": "With the collector disconnected, all 256 requests returned 204. Eight events reached the collector and the queue dropped 248. Reporting resumed after reconnection.",
+      "limit": "The in-memory collector uses no network connection. The exporter accepts at most two attributes per event."
+    }
+  },
+  {
+    "name": "job_dashboard",
+    "title": "Job dashboard",
+    "category": "Operations",
+    "owner": "VampiricHQ",
+    "cli": true,
+    "version": "v0.0.1",
+    "summary": "Follow a request through job attempts and review a retry before confirming it.",
+    "use_case": "Let a queue operator review a parked job before requesting a retry.",
+    "steps": [
+      "Apply the queue control and job trace migrations. Use enqueue_traced to connect the job to its request.",
+      "Authorize the operator and use Queue.inspect for that queue, request and job. Render preview on a private, uncached page.",
+      "On POST, verify the session, form token and origin. Recheck access and pass the submitted revision to confirm for an audited retry."
+    ],
+    "check": "Open the same preview twice. Confirm one retry and then submit the stale form. Check for one retry and one audit entry.",
+    "caps": [],
+    "allow_ffi": false,
+    "trial": {
+      "file": "operations_tests.blood",
+      "result": "An operator traced one request to two attempts. A stale confirmation failed, and the accepted retry produced one audit entry. A revoked operator could no longer act.",
+      "limit": "The dashboard ran behind a private HTTP route in the trial. The package does not expose a public dashboard."
+    }
   }
 ]

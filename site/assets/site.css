@@ -516,10 +516,10 @@ dt { color:var(--accent); margin:22px 0 6px; font-weight:700 }
 .eco-group:has(#data) { --mark:var(--vw-cyan) }
 .eco-group:has(#integrations) { --mark:var(--vw-mint) }
 .eco-group:has(#publishing) { --mark:var(--accent) }
-.eco-source { --mark:var(--vw-mint) }
-.eco-source>p { max-width:72ch; color:var(--muted) }
-.eco-source .eyebrow { margin:36px 0 14px; color:var(--mark) }
-.eco-source .eco-list+p { margin-top:24px }
+.eco-group:has(#commerce) { --mark:var(--vw-cyan) }
+.eco-group:has(#apis) { --mark:var(--vw-mint) }
+.eco-group:has(#operations) { --mark:var(--accent) }
+.eco-group>p { max-width:72ch; color:var(--muted) }
 .eco-group h2 { display:flex; align-items:center; gap:14px; font-size:clamp(26px,2.75vw,34px); margin:0 0 23px 3px }
 .eco-group h2::before { content:""; width:11px; height:11px; background:var(--mark); transform:rotate(45deg) }
 .eco-list { border-top:1px solid var(--line) }

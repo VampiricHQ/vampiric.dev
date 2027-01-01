@@ -88,16 +88,11 @@ priv fn read_guide(item: Extension) -> str needs { std.sys.Fs } fails { std.sys.
 priv fn add_extensions(mut pages: SitePages, layout: Layout, items: Vec<Extension>)
     needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     register_extension_page(mut pages, layout, "/ecosystem/", .{ title: "Ecosystem",
-        description: "Install tagged Vampiric extensions or test new packages from source. Browse guides, example uses and local test results." }, directory(items))?
+        description: "Install tagged Vampiric extensions with Vamp CLI or Blood. Browse setup guides, example apps and local test results." }, directory(items))?
     for item in items {
         let body = guide(item, items, read_guide(item)?)
         register_extension_page(mut pages, layout, "/ecosystem/${item.name}/",
             .{ title: item.title.clone(), description: item.summary.clone() }, body)?
-    }
-    let sources = source_packages()
-    for item in sources {
-        register_extension_page(mut pages, layout, "/ecosystem/${item.name}/",
-            .{ title: item.title.clone(), description: item.summary.clone() }, source_guide(item, sources))?
     }
 }
 
@@ -131,6 +126,6 @@ pub fn main() -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError,
         std.sys.Stdio.eprintln("Expected the shared navigation and main element in the site layout.")
         return 1
     }
-    std.sys.Stdio.write_out("Built _site/ecosystem/ with ${items.len()} tagged extensions and ${source_packages().len()} source packages.\n")?
+    std.sys.Stdio.write_out("Built _site/ecosystem/ with ${items.len()} tagged extensions.\n")?
     0
 }

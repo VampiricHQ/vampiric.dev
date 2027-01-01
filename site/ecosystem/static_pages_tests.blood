@@ -29,7 +29,6 @@ test "all public pages use the Web route plan and the same catalog and report li
             "/benchmarks/", "/benchmarks/report/", "/benchmarks/databases/recovery/",
         ]
         for item in items { expected.push("/ecosystem/${item.name}/") }
-        for item in source_packages() { expected.push("/ecosystem/${item.name}/") }
         for source in db_sources() {
             expected.push(db_path(source.app, ""))
             for action in db_actions(source.app) { expected.push(db_path(source.app, action)) }
@@ -88,7 +87,8 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert roadmap.contains("id=\"mobile\"") && roadmap.contains("Android 14 emulator")
         assert roadmap.contains("iOS Simulator") && roadmap.contains("171 of 172")
         assert home.contains("href=\"/roadmap/#progress\"") && home.contains("href=\"/ecosystem/#source\"")
-        assert home.contains("${items.len()} installable extensions") && home.contains("${source_packages().len()} source packages")
+        assert home.contains("${items.len()} installable extensions") && home.contains("vamp add cart --dry-run")
+        assert roadmap.contains("${starter_count(items)} CLI starters") && roadmap.contains("vamp add search")
         assert roadmap.contains("href=\"/examples/#app-trials\"")
         let trials = std.sys.Fs.read_text(dir.join("examples/index.html")?)?.split_once("id=\"app-trials\"")?.after
         for app in ["portfolio", "handbook", "newsroom", "staff", "memberships", "storefront", "classes",
@@ -136,7 +136,8 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert landing.contains("href=\"/cli/\" aria-current=\"page\"")
         assert landing.contains("id=\"install\"") && landing.contains("href=\"/docs/cli/\"")
         let install = "<code data-lang=\"shell\">curl -fsSL https://vampiric.dev/cli/install.sh | bash</code>"
-        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.19")
+        assert landing.contains(install) && landing.contains("Vamp CLI 0.0.22")
+        assert landing.contains("48 extension starters") && landing.contains("vamp update --cli-only")
         let installer = std.sys.Fs.read_text(dir.join("cli/install.sh")?)?
         assert installer.contains("/latest/download/SHA256SUMS") && installer.contains("sha256sum -c -")
         assert std.sys.Fs.read(dir.join("cli/install.sh")?)? == std.sys.Fs.read("../install.sh")?
@@ -222,18 +223,21 @@ test "all public pages use the Web route plan and the same catalog and report li
         let directory_page = std.sys.Fs.read_text(dir.join("ecosystem/index.html")?)?
         assert directory_page.contains("/ecosystem/hemocortex/") && directory_page.contains("/ecosystem/image/")
         assert directory_page.contains("href=\"#source\"") && directory_page.contains("id=\"source\"")
-        for item in source_packages() {
+        assert directory_page.contains("${items.len()} tagged extensions") && !directory_page.contains("Source only")
+        for item in items {
+            let trial = item.trial ?? continue
             let url = "/ecosystem/${item.name}/"
             assert directory_page.count("href=\"$url\"") == 1
             let page = std.sys.Fs.read_text(dir.join("ecosystem/${item.name}/index.html")?)?
             assert page.contains("href=\"$url\" aria-current=\"page\"")
             assert page.contains("cd extensions/vamp_${item.name}") && page.contains("blood test --frozen --engine native")
-            assert page.contains("/extensions/vamp_${item.name}/README.md") && page.contains("/framework/test/${item.trial}")
-            if !item.example.is_empty() {
-                let example = "$FRAMEWORK/blob/main/examples/${item.example}/README.md"
+            assert page.contains("/extensions/vamp_${item.name}/README.md") && page.contains("/framework/test/${trial.file}")
+            if !trial.example.is_empty() {
+                let example = "$FRAMEWORK/blob/main/examples/${trial.example}/README.md"
                 assert trials.contains(example) && page.contains(example)
             }
-            assert !page.contains("vamp add ${item.name}") && !page.contains("blood pkg add")
+            assert page.contains("vamp add ${item.name}") && page.contains("vamp_${item.name}@${item.version}")
+            assert page.contains("releases/tag/v0.0.22") && page.contains("id=\"trial\"")
         }
         assert directory_page.contains("/docs/contributing/#extension-guides")
         assert directory_page.contains("/docs/contributing/#extension-setup")

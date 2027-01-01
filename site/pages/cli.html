@@ -1,4 +1,4 @@
-<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.19 with Blood 0.0.24.</p>
+<p class="lede">Use <code>vamp</code> to create a Web project, find the code behind a URL, run checks and build a release. This reference covers Vamp CLI 0.0.19 with Blood 0.0.24 and the <a href="#extension-setup">expanded extension catalog in 0.0.22</a>.</p>
 <nav class="guide-index" aria-label="On this page">
   <a href="#help">Help</a>
   <a href="#new">New projects</a>
@@ -34,6 +34,11 @@ vamp about
 vamp doctor</code></pre></div>
 <p>Use a fresh directory name. The CLI stages the project, locks dependencies and runs boot tests before handing you the <a href="/docs/structure/">generated tree</a>. Use <code>--yes</code> by itself for a static Hemocortex blog with automatic per-page enhancement and daisyUI. Both <code>--static</code> and <code>--full-stack</code> use automatic enhancement unless you choose <code>--no-wasm</code>, <code>--preact</code>, <code>--islands</code> or <code>--wasm</code>. A developer testing a matching framework checkout can add <code>--local /absolute/path/to/framework/web</code> to an explicit starter.</p>
 <h2 id="extension-setup">Install an extension</h2>
+<p><a href="https://github.com/VampiricHQ/cli/releases/tag/v0.0.22">Vamp CLI 0.0.22</a> adds 25 starters for a total of <a href="/ecosystem/">48 extensions</a>. Run <code>vamp update --cli-only</code> to update the CLI. In an older app, preview <code>vamp web update --dry-run</code> before applying <code>vamp web update</code>.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Add site search @copy</div><pre class="brief"><code data-lang="shell">vamp docs search
+vamp add search --dry-run --json
+vamp add search
+vamp check</code></pre></div>
 <p>Choose an <a href="/ecosystem/">extension</a> in <code>vamp docs extensions</code>. From an HTML app, preview <a href="/ecosystem/image/">Vampiric Image</a> and check your CLI’s options.</p>
 <div class="editor"><div class="filebar">@icon(terminal) Preview offline @copy</div><pre class="brief"><code data-lang="shell">vamp help add
 vamp add image --dry-run --json</code></pre></div>

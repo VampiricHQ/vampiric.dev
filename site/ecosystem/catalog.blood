@@ -6,6 +6,15 @@ priv struct GuideSource { commit: str, sha256: str }
 
 @derive(std.Json)
 @std.Json(deny_unknown_fields)
+priv struct WebTrial {
+    file: str
+    example: str = ""
+    result: str
+    limit: str
+}
+
+@derive(std.Json)
+@std.Json(deny_unknown_fields)
 priv struct Extension {
     name: str
     title: str
@@ -15,6 +24,7 @@ priv struct Extension {
     setup: str = ""
     version: str
     guide: Option<GuideSource> = .None
+    trial: Option<WebTrial> = .None
     summary: str
     use_case: str
     steps: Vec<str>
@@ -23,7 +33,15 @@ priv struct Extension {
     allow_ffi: bool
 }
 
-priv fn categories() -> Vec<str> { ["Access", "Data", "Integrations", "Publishing"] }
+priv fn categories() -> Vec<str> {
+    ["Access", "Data", "Integrations", "Publishing", "Teams", "Commerce", "APIs", "Operations"]
+}
+
+priv fn starter_count(items: Vec<Extension>) -> u64 {
+    let total = 0u64
+    for item in items { if item.cli { total += 1 } }
+    total
+}
 
 priv fn valid_name(name: str) -> bool {
     if name.is_empty() || name.len() > 48 || !std.text.is_ascii_lower(name.byte(0)) || name.starts_with("vamp_") { return false }
@@ -78,7 +96,17 @@ priv fn issue(item: Extension) -> str {
             return "Import GUIDE.md with a full commit and SHA-256 in lowercase hex."
         }
     }
-    if !categories().contains(item.category) { return "Choose Access, Data, Integrations or Publishing." }
+    if item.trial is .Some(trial) {
+        let file = trial.file.strip_prefix("browser/") ?? trial.file
+        let stem = file.strip_suffix("_tests.blood") ?? ""
+        if !item.cli || !valid_name(stem) || (!trial.example.is_empty() && !valid_name(trial.example)) {
+            return "Link a reviewed CLI entry to a Web test file and optional example directory."
+        }
+        if trial.result.trim().is_empty() || trial.limit.trim().is_empty() {
+            return "Describe the observed Web trial result and its limits."
+        }
+    }
+    if !categories().contains(item.category) { return "Choose a category from ${std.text.join(categories(), ", ")}." }
     if item.title.trim().is_empty() || item.summary.trim().is_empty() || item.use_case.trim().is_empty() ||
        item.check.trim().is_empty() || item.steps.len() != 3 { return "Supply a title, summary, use case, three steps and a check." }
     for step in item.steps {
@@ -114,4 +142,25 @@ priv fn install(item: Extension) -> str {
     if !item.caps.is_empty() { cmd.push(" --caps ${std.text.join(item.caps, ",")}") }
     if item.allow_ffi { cmd.push(" --allow-ffi") }
     cmd
+}
+
+// Additional grants for the pinned packages in a fresh generated Web workspace.
+// The app already provides SQL, HTTP and time. Vamp CLI manages these edges itself.
+priv fn manual_grants(item: Extension) -> str {
+    if item.owner != "VampiricHQ" { return "" }
+    match item.name {
+        "hemocortex" => r#"Grant { via: ["vamp_hemocortex", "hemocortex"], caps: [.Clock, .Fs] },
+Grant { via: ["vamp_hemocortex", "hc_client"], caps: [.Clock, .Net] },"#,
+        "content" => r#"Grant { via: ["vamp_content", "vamp_image"], caps: [.Fs, .Process] },"#,
+        "media" => r#"Grant { via: ["vamp_media", "vamp_image"], caps: [.Fs, .Process] },
+Grant { via: ["vamp_media", "vamp_s3"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] },"#,
+        "redis" => r#"Grant { via: ["vamp_redis", "vamp_throttle"], caps: [.Clock, .Fs, .Stdio] },"#,
+        "retrieval" => r#"Grant { via: ["vamp_retrieval", "vamp_llm"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] },
+Grant { via: ["vamp_retrieval", "vamp_mcp"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] },"#,
+        "signin" => r#"Grant { via: ["vamp_signin", "vamp_auth"], allow_ffi: true },
+Grant { via: ["vamp_signin", "vamp_oidc"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true },"#,
+        "webhooks" => r#"Grant { via: ["vamp_webhooks", "vamp_resend"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] },
+Grant { via: ["vamp_webhooks", "vamp_stripe"], caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] },"#,
+        _ => "",
+    }
 }
