@@ -14,7 +14,7 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
         .{ file: "static", title: "Build a static site", summary: "Render HTML in Blood, source public content from Hemocortex, publish dist to a CDN and switch to server mode." },
         .{ file: "conventions", title: "Build a server", summary: "Build a blog with an editor, follow a post through the generated files and serve JSON from the same app." },
         .{ file: "web", title: "Inside Vampiric Web", summary: "Follow an HTML request from route to response. Test a publication rule and share it with a typed JSON API." },
-        .{ file: "delivery", title: "Mixed releases and islands", summary: "Use the Web 0.0.18 development sources to switch a single route from a file to a live response and add an optional Wasm filter." },
+        .{ file: "delivery", title: "Mixed releases and islands", summary: "Use Vampiric Web 0.0.18 to switch a single route from a file to a live response and add an optional Wasm filter." },
         .{ file: "cli", title: "Vamp CLI", summary: "Generate a project, preview a permission rule, find your development database, run tests and package a release." },
         .{ file: "journal", title: "Night Journal", summary: "Follow a post from draft to published and back again in the interactive browser demo." },
         .{ file: "contributing", title: "Contributing", summary: "Help shape Vampiric by trying the example and reporting where the workflow gets in the way." },
@@ -34,7 +34,7 @@ priv fn add_guides(mut pages: SitePages, out: str) needs { std.sys.Fs } fails { 
         if current.file == "static" {
             content = static_comparisons(content, out)?
         }
-        let status = if current.file == "delivery" { "0.0.18 in development" } else { "Experimental release" }
+        let status = if current.file == "delivery" { "Web 0.0.18 · Experimental release" } else { "Experimental release" }
         let body = """
             <div class="wrap docs"><aside><div class="eyebrow">Documentation</div><nav aria-label="Documentation">$links</nav><a class="source" href="$SOURCE/blob/main/site/pages/${current.file}.html">Edit on GitHub $external</a></aside>
             <article><div class="status">$status</div><h1>${current.title}</h1>$content

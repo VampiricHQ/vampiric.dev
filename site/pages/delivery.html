@@ -1,5 +1,5 @@
 <p class="lede">When should a page read its data? Which controls need code in the browser? These examples let you change one decision at a time.</p>
-<p class="note"><strong>Development guide.</strong> Use Blood 0.0.24 on Linux x86-64 and matching 0.0.18 sources for <a href="@repo">Vampiric Web</a> and <a href="https://github.com/VampiricHQ/cli#build-from-source">Vamp CLI</a>. The downloadable 0.0.17 CLI covers the <a href="/docs/static/">static tutorial</a> and <a href="/docs/conventions/">server tutorial</a>. Mixed releases and islands need the development builds.</p>
+<p class="note"><a href="/cli/#install">Install Vamp CLI 0.0.18</a> and Blood 0.0.24 on Linux x86-64. The CLI bundles the Web runtime for the island and Hemocortex starters. The mixed example uses a sample app in the <a href="@repo/tree/v0.0.18/framework/probes/publication">Web 0.0.18 source tree</a>.</p>
 <nav class="actions" aria-label="Examples">
   <a href="#mixed">Pair files and a server</a>
   <a href="#islands">Try a Wasm filter</a>
@@ -8,14 +8,17 @@
 </nav>
 
 <h2 id="mixed">Serve a story at the same URL in two ways</h2>
-<p>Start in <code>framework/</code> in the Web checkout. Field Notes is a self-contained example. Its sample clock stays at Unix second <code>43200</code> so both builds see the same published posts. The commands use a temporary folder and a fictional SQLite database.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Build both versions @copy</div><pre><code data-lang="shell">work=$(mktemp -d)
+<p>Clone the Web 0.0.18 source in a new folder. Field Notes is a self-contained example. Its sample clock stays at Unix second <code>43200</code> so both builds see the same published posts. The commands use a temporary folder and a fictional SQLite database.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Build both versions @copy</div><pre><code data-lang="shell">git clone --depth 1 --branch v0.0.18 https://github.com/VampiricHQ/web.git
+git -C web describe --tags --exact-match
+cd web/framework
+work=$(mktemp -d)
 blood run field_notes.sample.main -- "$work/posts.sqlite3"
 blood build --frozen field_notes.mixed.main -o "$work/notes"
 "$work/notes" package "$work/posts.sqlite3" 43200 "$work/snapshot" static
 "$work/notes" package "$work/posts.sqlite3" 43200 "$work/live" live
 "$work/notes" inspect "$work/live"</code></pre></div>
-<p>Compare the two directories. The inspection lists the owner of each route, the access rule, the view and the test. Follow the paths from the <a href="@repo/tree/main/framework/probes/publication">Field Notes project</a>.</p>
+<p>Compare the two directories. The inspection lists the owner of each route, the access rule, the view and the test. Follow the paths from the <a href="@repo/tree/v0.0.18/framework/probes/publication">Field Notes project</a>.</p>
 <dl>
   <dt><code>/</code> · Public archive</dt>
   <dd>Both builds write <code>public/index.html</code>. After a withdrawal, rebuild and replace the public tree to remove a listing. Check any caches too.</dd>
@@ -32,10 +35,11 @@ blood build --frozen field_notes.mixed.main -o "$work/notes"
 
 <h2 id="islands">Add a filter to one page</h2>
 <p>For zero JavaScript by default, start with <code>vamp new coast --static</code>. For a server with HTML and CSS, use <code>vamp new notebook --full-stack --no-wasm</code>. The <a href="/docs/modes/#frontend">wizard and frontend presets</a> have different defaults.</p>
-<p>For the interactive example, start in a new folder with the development <code>vamp</code> on your path. Install a Wasm linker and WABT’s <code>wasm-validate</code>. Set the two absolute paths below to your Web checkout and a <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web checkout at 6c5bf35</a>. The CLI verifies the original DOM host and its license.</p>
-<div class="editor"><div class="filebar">@icon(terminal) Create Soundings @copy</div><pre><code data-lang="shell">export VAMP_BLOOD_WEB=/absolute/path/to/blood-web
-WEB=/absolute/path/to/web/framework/web
-vamp new soundings --static --islands --local "$WEB"
+<p>Start in a fresh directory with <code>wasm-ld</code> and WABT’s <code>wasm-validate</code> on your path. This starter needs two files from <a href="https://github.com/anomalyco/blood-web/tree/6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa">Blood Web at 6c5bf35</a>. Vamp CLI verifies the DOM host and license against pinned checksums. Keep <code>VAMP_BLOOD_WEB</code> set when you build.</p>
+<div class="editor"><div class="filebar">@icon(terminal) Create Soundings @copy</div><pre><code data-lang="shell">git clone https://github.com/anomalyco/blood-web.git
+git -C blood-web checkout --detach 6c5bf35a295272aa863b7b6f11ff21ebdbd56eaa
+export VAMP_BLOOD_WEB="$PWD/blood-web"
+vamp new soundings --static --islands
 cd soundings
 blood test test/archive_filter_tests.blood test/compact_tests.blood
 vamp build --release
@@ -69,4 +73,4 @@ vamp build --release</code></pre></div>
   <dt>Native server assets</dt>
   <dd>With the request-aware asset route, add <code>["gzip"]</code> to <code>app/assets/encodings.json</code> and rebuild the release to offer smaller versions of eligible CSS and Wasm files. See the <a href="@repo/blob/main/framework/server/ENCODING.md">gzip guide</a> for the route and public HTML rules.</dd>
 </dl>
-<p>Read <a href="/blog/web-0-0-18/">what happens when you unpublish a story</a> or follow the <a href="/roadmap/#mobile">experimental iOS and Android readers</a>.</p>
+<p>Read <a href="/blog/web-0-0-18/">how Vampiric and Blood Web handle a withdrawn story</a> or follow the <a href="/roadmap/#mobile">experimental iOS and Android readers</a>.</p>

@@ -2,7 +2,7 @@
 
 [Visit vampiric.dev](https://vampiric.dev/) · [Docs](https://vampiric.dev/docs/) · [Vamp CLI](https://vampiric.dev/cli/) · [Why Blood?](https://vampiric.dev/why-blood/) · [Benchmarks](https://vampiric.dev/benchmarks/)
 
-This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. The [manual installation guide](https://vampiric.dev/docs/#manual) uses Vamp CLI 0.0.17. To reproduce a deployment, use the archive and checksum pinned in the [deployment workflow](../.github/workflows/deploy.yml). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
+This site is a [Vampiric Web](https://github.com/VampiricHQ/web) static application. Install Blood 0.0.24 and [Vamp CLI](https://vampiric.dev/cli/#install) separately. The [manual installation guide](https://vampiric.dev/docs/#manual) uses Vamp CLI 0.0.18. To reproduce a deployment, use the archive and checksum pinned in the [deployment workflow](../.github/workflows/deploy.yml). You can also [build the CLI from source](https://github.com/VampiricHQ/cli#build-from-source).
 
 The website builds offline with its included assets. Start in this repository’s root.
 
@@ -36,7 +36,7 @@ Use the same `register_page` helper for new pages and update [the route coverage
 
 ## Edit a page
 
-The [roadmap](pages/roadmap.html) separates released tools, development work and installed platform tests. Keep its mobile section in sync with the [homepage](pages/home.html) and the [reader evidence](https://github.com/VampiricHQ/web/blob/main/framework/probes/connected/MOBILE.md). The [blog index](pages/blog.html) links to the [0.0.18 development post](pages/web-0-0-18.html). Its examples are in the [delivery guide](pages/delivery.html). Add new posts to the index, register their URLs in the site pages and update the route coverage test.
+The [roadmap](pages/roadmap.html) separates released tools, development work and installed platform tests. Keep its mobile section in sync with the [homepage](pages/home.html) and the [reader evidence](https://github.com/VampiricHQ/web/blob/main/framework/probes/connected/MOBILE.md). The [blog index](pages/blog.html) links to the [0.0.18 comparison with Blood Web](pages/web-0-0-18.html). Its examples are in the [delivery guide](pages/delivery.html). Add new posts to the index, register their URLs in the site pages and update the route coverage test.
 
 The [Vamp CLI page](pages/cli-home.html) serves the [installer](install.sh) at `/cli/install.sh`. It reads the latest GitHub release’s `SHA256SUMS` and downloads the matching Linux x64 archive. Test with a temporary `HOME`. The [deployment workflow](../.github/workflows/deploy.yml) pins its own version and checksum.
 
