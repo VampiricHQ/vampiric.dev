@@ -131,6 +131,43 @@ test "all public pages use the Web route plan and the same catalog and report li
         assert cli.contains("id=\"development\"") && cli.contains("vamp blood current --json")
         assert cli.contains("vamp db health --json") && cli.contains("vamp deploy --dry-run")
         assert cli.contains("VAMP_COMING_SOON")
+        let commands = cli.split(r#"<h2 id="development">Unreleased commands</h2>"#)
+        assert commands.len() == 2 && !commands[0].contains("vamp cloud backend")
+        let local = commands[1].split(r#"<h3 id="backend-runtime">"#)
+        assert local.len() == 2
+        let runtime = local[1].split("<h3")[0]
+        for verb in ["init", "status", "serve"] {
+            assert runtime.contains("vamp cloud backend $verb --runtime /opt/backend/editor --directory ../field-notes --project 7")
+        }
+        assert runtime.contains("--owner owner@example.test") && runtime.contains("owner.key") && runtime.contains("No Cloud login")
+        assert runtime.contains("--schema hemocortex.json --access hemocortex-access.json --client-name Web --app-origin http://localhost:3000 --json")
+        assert runtime.contains("data.backend_runtime.tables") && runtime.contains("data.backend_runtime.clients")
+        assert runtime.contains("href=\"#backend-setup\"") && runtime.contains("--client 1")
+        assert runtime.contains("--editor") && runtime.contains("stderr") && runtime.contains("stdout")
+        assert runtime.contains("off by default") && runtime.contains("--realtime sse") && runtime.contains("--realtime off")
+        let services = commands[1].split(r#"<h3 id="backend-service">"#)
+        assert services.len() == 2
+        let background = services[1].split("<h3")[0]
+        for verb in ["start", "inspect", "stop"] {
+            assert background.contains("vamp cloud backend $verb --runtime /opt/backend/editor --directory ../field-notes --project 7")
+        }
+        assert background.contains("--ttl 300 --json") && background.contains("1 to 604800 seconds")
+        assert background.contains("data.backend_service.state") && background.contains("data.backend_service.url")
+        let recovery = commands[1].split(r#"<h3 id="backend-recovery">"#)
+        assert recovery.len() == 2
+        let offline = recovery[1].split("<h3")[0]
+        for verb in ["backup", "verify", "restore"] {
+            assert offline.contains("vamp cloud backend $verb --runtime /opt/backend/editor --maintenance /opt/backend/hc_maintain")
+        }
+        assert offline.contains("Save the checkpoint ID separately") && offline.contains("data.backend_recovery.checkpoint")
+        assert offline.contains("--maintenance /opt/backend/hc_maintain --project 7 --checkpoint ../field-backup --checkpoint-id SAVED_ID --owner owner@example.test --json")
+        assert offline.contains("Omit <code>--directory</code>") && offline.contains("data.backend_verification.status")
+        assert offline.contains("--checkpoint-id SAVED_ID --owner owner@example.test") && offline.contains("client registrations and project grants")
+        let sections = commands[1].split(r#"<h3 id="cloud-backend">"#)
+        assert sections.len() == 2
+        let backend = sections[1].split("<h3")[0]
+        assert backend.contains("vamp cloud backend --help") && backend.contains("vamp cloud backend create")
+        assert backend.contains("href=\"#backend-setup\"") && backend.contains("href=\"#backend-schema\"") && backend.contains("href=\"#backend-access\"")
         let landing = std.sys.Fs.read_text(dir.join("cli/index.html")?)?
         assert home.contains("href=\"/cli/\"") && home.contains("href=\"/cli/#install\"")
         assert landing.contains("href=\"/cli/\" aria-current=\"page\"")

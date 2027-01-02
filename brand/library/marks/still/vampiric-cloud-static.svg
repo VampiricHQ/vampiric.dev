@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>Static site hosting</title>
+<g transform="scale(.1875)">
+<desc>A lilac browser window lifts from a stack of pages. A rose trail sweeps across the night mountains beneath a cyan North Star.</desc>
+<path fill="#8555C6" d="M20 96H108V105Q108 116 96 116H32Q20 116 20 105Z"/>
+<path fill="#BD93F9" stroke="#271C42" stroke-width="5" d="M12 84H116V93Q116 105 104 105H24Q12 105 12 93Z"/>
+<g>
+<rect x="5" y="16" width="118" height="80" rx="13" fill="#BD93F9" stroke="#271C42" stroke-width="5"/>
+<path fill="#DDC5FF" d="M5 33V29Q5 16 18 16H110Q121 16 123 29Q119 21 108 21H20Q10 21 5 33Z"/>
+<path fill="#9867D9" d="M5 76L15 86H113L123 71V83Q123 96 110 96H18Q5 96 5 83Z"/>
+<g fill="#38265B"><circle cx="19" cy="28" r="4"/><circle cx="32" cy="28" r="4"/><circle cx="45" cy="28" r="4"/></g>
+<path stroke="#674599" stroke-width="6" stroke-linecap="round" d="M86 28H109"/>
+<path fill="#271C42" d="M14 40H114V81Q114 86 109 86H19Q14 86 14 81Z"/>
+<g transform="translate(86 58)"><path fill="#8BE9FD" d="M0 -16Q2 -3 16 0Q2 3 0 16Q-2 3 -16 0Q-2 -3 0 -16Z"/></g>
+<path fill="#69499B" d="M15 81L44 49L62 69L69 62L90 86H19Q15 86 15 81Z"/>
+<path fill="#BD93F9" d="M22 86L44 49L41 70L60 86Z"/>
+<path fill="#9063D4" d="M65 86L104 68L114 75V81Q114 86 109 86Z"/>
+<g><path fill="#FF79C6" d="M19 72L45 56L36 67Z"/><circle cx="45" cy="59" r="5" fill="#FFB1DC"/></g>
+</g>
+</g>
+</svg>

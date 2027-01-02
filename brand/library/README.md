@@ -27,11 +27,13 @@ Keep mark, a Gothic castle with a cyan North Star above a pink blood drop.
 Append `-icon` for each app tile. Keep the corresponding motion/ files for
 their custom animations.
 
-Use `vi-vampiric-cloud-site` for the Site builder, `vi-vampiric-cloud-hosting`
-for app releases, `vi-vampiric-cloud-backend` for a managed backend and
-`vi-vampiric-cloud-storage` for files. Pair each with a visible service name.
+Use `vi-vampiric-cloud-static` for Static site hosting, `vi-vampiric-cloud-hosting`
+for Server hosting, `vi-vampiric-cloud-embedded` for Embedded DB and
+`vi-vampiric-cloud-backend` for Server backend. Use `vi-vampiric-cloud-storage`
+for standalone web assets or a connected storage project. The former `vi-vampiric-cloud-site` remains for
+compatibility. Pair each with a visible service name.
 For example, animate the rocket beside Hosting with
-`<span class="vi vi-vampiric-cloud-hosting vi-motion" aria-hidden="true"></span> Hosting`.
+`<span class="vi vi-vampiric-cloud-hosting vi-motion" aria-hidden="true"></span> Server hosting`.
 
 Choose `vi-ship-it` for Nightliner, the pixel airship from the Vampiric Web
 homepage. Use it beside a deployment button label or in a release note.

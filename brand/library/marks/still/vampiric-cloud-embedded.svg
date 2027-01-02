@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img">
+<title>Embedded DB</title>
+<g transform="scale(.1875)">
+<desc>A cyan star shines on the cover of a lilac ledger as a rose quill writes a line and a ribbon drops.</desc>
+<path fill="#9063D4" d="M13 30Q13 14 30 14H93Q101 14 101 22V110Q101 115 94 115H30Q13 115 13 98Z"/>
+<path fill="#DDC5FF" d="M29 88H95V107H29Q20 107 20 98Q20 88 29 88Z"/>
+<path d="M29 99H96" stroke="#9063D4" stroke-width="4" stroke-linecap="round"/>
+<path fill="#FF79C6" stroke="#271C42" stroke-linejoin="round" stroke-width="4" d="M36 84H57V119L46 111L36 119Z"/>
+<path fill="#BD93F9" d="M12 28Q12 12 29 12H94Q101 12 101 19V80Q101 89 94 89H28Q16 89 12 100Z"/>
+<path fill="#DDC5FF" d="M15 32Q12 12 29 12H94Q101 12 101 19H31Q20 19 15 32Z"/>
+<path fill="#704EAA" d="M24 14V89L32 88V12Z"/>
+<path fill="#38265B" d="M39 24H91V80H39Z"/>
+<path fill="#8BE9FD" d="M58 29Q61 43 74 46Q61 49 58 63Q55 49 42 46Q55 43 58 29Z"/>
+<g transform="translate(47 71)"><path d="M0 0H25" stroke="#DDC5FF" stroke-width="6" stroke-linecap="round"/></g>
+<g>
+<path fill="#FF79C6" stroke="#271C42" stroke-width="5" stroke-linejoin="round" d="M72 71L79 45Q87 18 120 10Q121 23 114 34L104 39L113 39Q108 56 86 61Z"/>
+<path fill="#FFC2E3" d="M79 55Q88 22 117 15Q96 25 79 55Z"/>
+<path fill="#D94893" d="M76 67Q91 39 111 24Q99 38 88 57Z"/>
+</g>
+</g>
+</svg>

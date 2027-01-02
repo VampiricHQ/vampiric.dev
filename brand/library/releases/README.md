@@ -1,4 +1,8 @@
-# Vampiric Icons 1.5.10
+# Vampiric Icons 1.5.11
+
+The five current Cloud choices have stills and four-second loops. Use `vampiric-cloud-static` for Static site hosting, `vampiric-cloud-hosting` for Server hosting, `vampiric-cloud-embedded` for Embedded DB and `vampiric-cloud-backend` for Server backend. Use the `vampiric-cloud-storage` chest for Vampiric Storage, the standalone web asset service. Existing integrations can keep the legacy Site identifier. The picker includes 15,310 icons with 60 Signature designs.
+
+## 1.5.10
 
 The four Vampiric Cloud services join the Signature family. Choose [Site](https://vampiric.dev/icons/?icon=vampiric-cloud-site), [Hosting](https://vampiric.dev/icons/?icon=vampiric-cloud-hosting), [Backend](https://vampiric.dev/icons/?icon=vampiric-cloud-backend) or [Storage](https://vampiric.dev/icons/?icon=vampiric-cloud-storage) to download a still or animated SVG. The website icons keep their existing names. The picker now has 15,308 icons, including 58 Signature designs.
 
@@ -50,7 +54,8 @@ Run `python3 site/library.py` at the repository root to regenerate the downloads
 
 | File | SHA-256 |
 |---|---|
-| `vampiric.zip` | `1a372af12cc0ef2da17acb765634f803cf79fd2f329415285ec90aa8bcd07014` |
+| `vampiric.zip` | `c5fcfa0dd105901dc9662d2bf7d256815a7b0176c008a92077ec2d0256568e8e` |
+| `vampiric-icons-1.5.11.tgz` | `44c19a4f401a11da83dbc6d4644b4b4a545c4f48e6bcf1f2d27c00dd62b20ad4` |
 | `vampiric-icons-1.5.10.tgz` | `4c317f9f33909dbb3d8084884a0c860f53dc0e6465afa530b7ae31eb0c774a2a` |
 | `vampiric-icons-1.5.9.tgz` | `796a1aed5158bf7d6284240b515d23634f7528410d342cbc028fda1d7bf42402` |
 | `vampiric-icons-1.5.8.tgz` | `1ac5748a7ef2f8dbced058a5cfeccd4bf9450940d687fc51eb4957a33af92115` |
