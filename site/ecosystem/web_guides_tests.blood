@@ -31,6 +31,24 @@ test "release guides keep the automatic starter separate from development and ph
         for example in ["vamp db schema check", "vamp db start", "vamp deploy --dry-run", "vamp blood pin",
                         "vamp blood default", "vamp blood remove", "vamp dev --with-db", "vamp db reset --environment test",
                         "/local/schema", "VAMP_SCHEMA_KEY", "vamp db schema pull", "vamp db schema diff",
+                        "vamp db schema check --file hemocortex.json --access hemocortex-access.json",
+                        "vamp db schema types --file hemocortex.json --access hemocortex-access.json</code>",
+                        "vamp db schema types --file hemocortex.json --access hemocortex-access.json --lang ruby",
+                        "vamp db schema diff --access --source expected-access.json --target cloud-access.json --check --json",
+                        "vamp db access pull --origin http://127.0.0.1:45217 --project 2 --output hemocortex-access.json",
+                        "vamp db access push --origin http://127.0.0.1:4181 --project 2",
+                        "vamp db access pull --from-env --check hemocortex-access.json --json",
+                        "vamp db access push --from-env --check --json",
+                        "vamp db studio --sandbox --app-origin http://localhost:3000 --port 45217 --no-open",
+                        "--approve-test-users", "--schema hemocortex.json --access hemocortex-access.json",
+                        "vamp db connect --origin http://127.0.0.1:45217 --project 2 --client 1 --app-origin http://localhost:3000 --setup nextjs --dry-run",
+                        "vamp db connect --origin http://127.0.0.1:45217 --project 2 --client 1 --app-origin http://localhost:3000 --setup rails --dry-run",
+                        "vamp db connect --from-env --setup javascript --dry-run",
+                        "vamp db connect --from-env --setup rails --dry-run",
+                        "vamp db query --origin http://127.0.0.1:45217 --project 2 --client 1 --app-origin http://localhost:3000 --table notes",
+                        "vamp db query --from-env --table notes --query 'field=score&amp;gte=-2&amp;lt=10' --json",
+                        "vamp db query --from-env --table notes --count --query 'field=score&amp;is_null=true' --json",
+                        "vamp db query --from-env --table notes --row 42 --json",
                         "vamp setup --dry-run", "vamp setup --offline", "vamp new orchard --blood workspace",
                         "vamp pkg info orchard", "vamp pkg why orchard_lib", "vamp workspace --changed HEAD",
                         "vamp pkg find html", "vamp pkg add html", "vamp pkg update html", "vamp pkg remove html",
@@ -45,6 +63,38 @@ test "release guides keep the automatic starter separate from development and ph
                         "vamp run tools/report.blood", "vamp mail test signup", "vamp mail test reset", "vamp mail inbox",
                         "vamp cloud login --origin", "vamp cloud link --project", "vamp deploy --rehearse"] {
             assert !sections[0].contains(example) && sections[1].contains(example)
+        }
+        for detail in ["backend-sandbox", "Omit <code>--database</code>", "removes it on normal shutdown",
+                       "owner-only <code>notes</code>", "public-read <code>posts</code>", "--table posts",
+                       "ordinary sign-ins for fictional <code>.test</code> addresses only on project 2, client 1",
+                       "Recovery still requires manual approval", "replace the sample tables",
+                       "same complete set of tables and fields with matching types", "For CI, add <code>--json</code>",
+                       "<code>ready</code> event", "without the Studio key"] {
+            assert sections[1].contains(detail)
+        }
+        for setup in ["backend-setup", "app/api/session/route.ts", "lib/hemocortex-schema.d.ts", "hemocortex.mjs",
+                      ".env.hemocortex", "draw :hemocortex", "leaves existing files untouched", "skips environment file creation"] {
+            assert sections[1].contains(setup)
+        }
+        for detail in ["backend-query", "API clients → Explore", "ignores bearer tokens, schema keys and Studio credentials",
+                       "--ca PATH", "data.query", "is_null=false", r#"{"count":3}"#] {
+            assert sections[1].contains(detail)
+        }
+        for detail in ["Download schema", "Download access", "Keep both files private",
+                       "Every table and field must match by name and type", "omits closed tables and hidden fields",
+                       "includes hidden definitions", "the destination project owner can open",
+                       "A schema grant cannot change access", "Review access file", "Apply access",
+                       "by name, ignoring order", "exits 1 with <code>VAMP_ACCESS_DRIFT</code>",
+                       "omits table and field names", "owner to public reads", "even when the generated types match",
+                       "Omit <code>--check</code> to inspect the details privately"] {
+            assert sections[1].contains(detail)
+        }
+        for detail in ["backend-access", "Transfer API access (unreleased)", "VAMP_ACCESS_KEY",
+                       "Reveal access reader key", "Reveal access publish key", "Settings → API access deployment",
+                       "Create access reader", "Create access key", "Project keys", "open access to existing rows immediately",
+                       "The first push only reviews changes", "--apply CODE --confirm 'PHRASE'", "'WIDEN 1 TABLE'",
+                       "Neither check applies changes or prints definitions"] {
+            assert sections[1].contains(detail)
         }
         let database = fragment("hemocortex")?
         assert database.contains("defaults to Hemocortex") && database.contains("use SQLite unless")

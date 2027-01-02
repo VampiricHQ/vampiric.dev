@@ -125,7 +125,7 @@ fn samples() -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed 
         index += 1
     }
     icons.push("""
-        <text x="48" y="543" fill="#BD93F9">15,308 icons   /   210 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
+        <text x="48" y="543" fill="#BD93F9">15,310 icons   /   212 Vampiric originals, 2,212 Lucide, 5,708 Tabler and 7,178 Material Design Icons</text>
         <text x="48" y="572" fill="#8BE9FD">Search the library at vampiric.dev/icons/   •   Credits and licenses in NOTICES.txt</text>
         """)
     icons
@@ -191,16 +191,18 @@ fn field_guide() needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError, 
         """)
     sheet(4, "ART DIRECTION", "Icons in motion", motion)?
     sheet(5, "VAMPIRIC ICONS", "A selection of 32 originals", samples()?)?
-    let services = comparison(180, "Site", "vampiric-cloud-site", "A pointer selects the", "star in a window.")?
-    services.push(comparison(444, "Hosting", "vampiric-cloud-hosting", "A winged rocket lifts", "on a pink flame.")?)
-    services.push(comparison(708, "Backend", "vampiric-cloud-backend", "A pink drop sits over", "the database stack.")?)
-    services.push(comparison(972, "Storage", "vampiric-cloud-storage", "A drop fastens the", "lid of a chest.")?)
+    let services = comparison(156, "Static site hosting", "vampiric-cloud-static", "A shooting star crosses", "a stack of pages.")?
+    services.push(comparison(420, "Server hosting", "vampiric-cloud-hosting", "A winged rocket lifts", "on a pink flame.")?)
+    services.push(comparison(684, "Embedded DB", "vampiric-cloud-embedded", "A quill writes in the", "Studio ledger.")?)
+    services.push(comparison(948, "Server backend", "vampiric-cloud-backend", "A pink drop pulses over", "the database stack.")?)
+    services.push(comparison(1212, "Vampiric Storage", "vampiric-cloud-storage", "The vault opens for", "your web assets.")?)
+    services = "<g transform=\"translate(8 24) scale(.83)\">$services</g>"
     services.push("""
-        <path d="M48 502H1104" stroke="#44475A"/>
-        <text x="48" y="538">Pair each symbol with its service name. Keep the winged cloud for the whole platform.</text>
-        <text x="48" y="569">Use stills for toolbars and print. For motion, choose <tspan fill="#8BE9FD">Animate icon</tspan> at vampiric.dev/icons/.</text>
+        <path d="M48 461H1104" stroke="#44475A"/>
+        <text x="48" y="507">Pair each symbol with its service name. Keep the winged cloud for the whole platform.</text>
+        <text x="48" y="550">Use stills for toolbars and print. For motion, choose <tspan fill="#8BE9FD">Animate icon</tspan> at vampiric.dev/icons/.</text>
         """)
-    sheet(6, "VAMPIRIC CLOUD", "Four service marks", services)?
+    sheet(6, "VAMPIRIC CLOUD", "Five service marks", services)?
     render(["-f", "pdf", "-o", "site/assets/field-guide.pdf", "$STAGE/01.svg", "$STAGE/02.svg",
             "$STAGE/03.svg", "$STAGE/04.svg", "$STAGE/05.svg", "$STAGE/06.svg"])?
 }

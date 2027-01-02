@@ -22,8 +22,10 @@ pub fn main() needs { std.sys.Env, std.sys.Fs } fails { std.sys.IoError, std.Mal
     let args = std.os.args()
     if args.len() != 1 { fail std.sys.io(.Invalid, "Expected the Cloud brand/logo directory") }
     let dest = "brand/library/marks"
-    for service in ["site", "hosting", "backend", "storage"] {
-        let path = "${args[0]}/vampiric-$service"
+    // Keep the original Site slug available for earlier installs.
+    for service in ["static", "hosting", "embedded", "backend", "storage"] {
+        let master = if service == "backend" { "database" } else { service.clone() }
+        let path = "${args[0]}/vampiric-$master"
         let still = mark("$path.svg")?
         let moving = mark("$path-animated.svg")?
         if still.contains("@keyframes") || !moving.contains("prefers-reduced-motion") {

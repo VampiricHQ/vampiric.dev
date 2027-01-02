@@ -4,7 +4,9 @@
 
 [Download the two-page reference](guide.pdf) · [Edit the usage sheet](previews/usage.svg) · [CSS tokens](tokens.css)
 
-Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Vampiric Cloud** for the site builder and CMS, **Hemocortex** for the database, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
+Use **Vampiric Web** for the framework, **Vampiric Tech** for the team, **Vampiric Cloud** for developer app hosting and managed Hemocortex databases, **Hemocortex** for the database, **Blood** for the language and `vamp` for the command-line tool. Link to `VampiricHQ/web` and use `vampiric-web` for the local checkout directory.
+
+**Voxel Sites** uses Voxel North branding for the Canvas visual builder, Site and Site + CMS. Reserve the Cloud mark for Vampiric Cloud.
 
 ## Positioning
 
@@ -71,7 +73,7 @@ Edit the SVGs in [logo](logo/) and [previews](previews/). Run `blood run tools/a
 
 [Illustrated field guide](../site/assets/field-guide.pdf) · [Signature drawings](library/signatures.txt) · [Gallery source](../site/pages/icons.html)
 
-The 210 originals include 58 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
+The 212 originals include 60 Signature icons, 80 [Nocturne drawings](library/nocturne.txt), 64 [Workbench drawings](library/workbench.txt) and eight Framework icons.
 
 The [Web mark](library/marks/vampiric-web.svg) and [Web tile](library/marks/vampiric-web-icon.svg) use `vampiric-web` and `vampiric-web-icon`. For historical use, see [original-vampiric](original-vampiric/) or choose `original-vampiric` and `original-vampiric-icon` in the picker.
 
@@ -89,10 +91,13 @@ For an individual service, pair the symbol with its name. Choose a still for a t
 
 | Vampiric Cloud service | Symbol | Still | Motion |
 | --- | --- | --- | --- |
-| Site | Window and pointer | [SVG](library/marks/still/vampiric-cloud-site.svg) | [SVG](library/marks/vampiric-cloud-site.svg) |
-| Hosting | Winged rocket | [SVG](library/marks/still/vampiric-cloud-hosting.svg) | [SVG](library/marks/vampiric-cloud-hosting.svg) |
-| Backend | Database stack | [SVG](library/marks/still/vampiric-cloud-backend.svg) | [SVG](library/marks/vampiric-cloud-backend.svg) |
-| Storage | Chest and drop clasp | [SVG](library/marks/still/vampiric-cloud-storage.svg) | [SVG](library/marks/vampiric-cloud-storage.svg) |
+| Static site hosting | Page stack | [SVG](library/marks/still/vampiric-cloud-static.svg) | [SVG](library/marks/vampiric-cloud-static.svg) |
+| Server hosting | Winged rocket | [SVG](library/marks/still/vampiric-cloud-hosting.svg) | [SVG](library/marks/vampiric-cloud-hosting.svg) |
+| Embedded DB | Studio ledger and quill | [SVG](library/marks/still/vampiric-cloud-embedded.svg) | [SVG](library/marks/vampiric-cloud-embedded.svg) |
+| Server backend | Database stack | [SVG](library/marks/still/vampiric-cloud-backend.svg) | [SVG](library/marks/vampiric-cloud-backend.svg) |
+| Vampiric Storage | Asset vault | [SVG](library/marks/still/vampiric-cloud-storage.svg) | [SVG](library/marks/vampiric-cloud-storage.svg) |
+
+Vampiric Storage can serve web assets independently or alongside a hosted app or database. Keep the [old window and pointer](library/marks/vampiric-cloud-site.svg) for compatibility. Voxel Sites owns visual site building.
 
 The [Hemocortex Keep mark](library/marks/hemocortex.svg) pairs a pink gatehouse with two lilac towers. Keep the arch open around the blood drop and the cyan North Star visible in the upper window. In the four-second Beacon loop, the drop falls, the windows light up in turn and the star spins. Reduced motion shows the still castle. Choose `hemocortex` for the mark or `hemocortex-icon` for the [Night tile](library/marks/hemocortex-icon.svg). Get the full [Hemocortex brand kit](https://hemocortex.com/brand/) for wordmarks and wallpapers.
 
